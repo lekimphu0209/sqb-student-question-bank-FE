@@ -1,13 +1,19 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { postApi } from '@/api/endpoints'
+import { useAuthStore } from '@/store/auth'
 import { countWords, LIMITS, validatePostContent } from '@/lib/validation'
 import { uploadImages, validateImages } from '@/lib/upload'
 import { applyEmotes, insertAtCursor } from '@/lib/emote'
 import EmoteButton from './EmoteButton'
-import { ImagePlus, X } from 'lucide-react'
+import { Avatar, Modal } from './ui'
+import { useNavigate } from 'react-router-dom'
+import { ImagePlus, PenLine, X } from 'lucide-react'
 
 export default function PostComposer() {
+  const me = useAuthStore((s) => s.user)
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
   const [content, setContent] = useState('')
   const [files, setFiles] = useState<File[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -25,6 +31,7 @@ export default function PostComposer() {
       setContent('')
       setFiles([])
       setError(null)
+      setOpen(false)
       qc.invalidateQueries({ queryKey: ['feed'] })
       qc.invalidateQueries({ queryKey: ['my-posts'] })
     },
@@ -52,11 +59,45 @@ export default function PostComposer() {
   const words = countWords(content)
 
   return (
-    <div className="card space-y-2">
+    <div className="card space-y-3">
+      {/* Pill collapsed kiểu Facebook: avatar + ô tròn -> mở modal đăng bài */}
+      <div className="flex items-center gap-2">
+        <Avatar src={me?.avatar_url} name={me?.username ?? '?'} size={40} />
+        <button
+          className="input-pill !h-10 text-left text-textMuted flex-1 hover:bg-border/50"
+          onClick={() => setOpen(true)}
+        >
+          {me?.username ? `${me.username} ơi, bạn đang nghĩ gì?` : 'Bạn đang nghĩ gì?'}
+        </button>
+      </div>
+      <div className="border-t border-border pt-1.5 flex">
+        <button
+          className="flex-1 flex items-center justify-center gap-1.5 h-9 rounded-md text-[15px] font-semibold text-textMuted hover:bg-hoverBg transition-colors duration-150"
+          onClick={() => setOpen(true)}
+        >
+          <ImagePlus size={18} className="text-success" />Ảnh/video
+        </button>
+        <button
+          className="flex-1 flex items-center justify-center gap-1.5 h-9 rounded-md text-[15px] font-semibold text-textMuted hover:bg-hoverBg transition-colors duration-150"
+          onClick={() => navigate('/questions/propose')}
+        >
+          <PenLine size={18} className="text-primary" />Đề xuất câu hỏi
+        </button>
+      </div>
+
+      <Modal open={open} onClose={() => setOpen(false)} title="Tạo bài viết">
+      <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <Avatar src={me?.avatar_url} name={me?.username ?? '?'} size={40} />
+        <div className="leading-tight">
+          <div className="font-semibold">{me?.username}</div>
+          <span className="inline-flex items-center gap-1 rounded-md bg-secondaryBtn px-1.5 py-0.5 text-[11px] font-medium">Công khai</span>
+        </div>
+      </div>
       <textarea
         ref={textRef}
-        className="input min-h-[90px] resize-y"
-        placeholder="Bạn đang nghĩ gì?"
+        className="w-full min-h-[140px] resize-y bg-transparent text-lg outline-none placeholder:text-textMuted/70"
+        placeholder={`${me?.username ?? 'Bạn'} ơi, bạn đang nghĩ gì?`}
         value={content}
         onChange={(e) => setContent(e.target.value)}
       />
@@ -82,13 +123,16 @@ export default function PostComposer() {
         </div>
       )}
 
-      <div className="flex items-center justify-between text-xs text-textMuted">
-        <div className="flex items-center gap-3">
-          <span className={words > LIMITS.postWords ? 'text-danger' : ''}>
-            {words}/{LIMITS.postWords} từ
-          </span>
-          <button className="btn-ghost px-2" onClick={() => fileRef.current?.click()} disabled={files.length >= LIMITS.maxImages}>
-            <ImagePlus size={16} className="mr-1" />Ảnh ({files.length}/{LIMITS.maxImages})
+      <div className="flex items-center justify-between rounded-md border border-border px-3 py-2">
+        <span className="text-sm font-semibold text-textMuted">Thêm vào bài viết</span>
+        <div className="flex items-center gap-1">
+          <button
+            className="w-9 h-9 rounded-full hover:bg-hoverBg flex items-center justify-center"
+            onClick={() => fileRef.current?.click()}
+            disabled={files.length >= LIMITS.maxImages}
+            aria-label="Thêm ảnh"
+          >
+            <ImagePlus size={18} className="text-success" />
           </button>
           <EmoteButton onPick={(emoji) => { setContent((t) => insertAtCursor(textRef.current, t, emoji)); textRef.current?.focus() }} />
           <input
@@ -103,11 +147,18 @@ export default function PostComposer() {
             }}
           />
         </div>
-        <button className="btn-primary" onClick={submit} disabled={create.isPending || !content.trim()}>
-          {create.isPending ? 'Đang đăng...' : 'Đăng'}
-        </button>
       </div>
-      {error && <p className="error-text">{error}</p>}
+      <div className="flex items-center justify-between text-xs text-textMuted">
+        <span className={words > LIMITS.postWords ? 'text-danger' : ''}>
+          {words}/{LIMITS.postWords} từ · ảnh {files.length}/{LIMITS.maxImages}
+        </span>
+        {error && <span className="error-text !mt-0">{error}</span>}
+      </div>
+      <button className="btn-primary w-full" onClick={submit} disabled={create.isPending || !content.trim()}>
+        {create.isPending ? 'Đang đăng...' : 'Đăng'}
+      </button>
+      </div>
+      </Modal>
     </div>
   )
 }

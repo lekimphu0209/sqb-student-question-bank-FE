@@ -12,10 +12,22 @@ export interface Author {
   frame_url: string
 }
 
+export interface MediaItem {
+  key: string
+  url: string
+  type: 'IMAGE' | 'VIDEO' | 'DOCUMENT'
+  width?: number
+  height?: number
+  size?: number
+  duration?: number
+  name?: string
+  thumbnail_url?: string
+}
+
 export interface Post {
   post_id: number
   content: string
-  media_urls: string[]
+  media_urls: MediaItem[]
   author: Author
   react_count: number
   comment_count: number
@@ -93,6 +105,17 @@ export interface ProposeQuestion {
   confidence?: number
 }
 
+// Câu hỏi trong body PUT /sessions/my-submissions/{id}
+// question_id có sẵn = sửa câu cũ; bỏ trống = thêm câu mới. Backend thay thế toàn bộ danh sách (min 3).
+export interface UpdateQuestion {
+  question_id?: number
+  content: string
+  options: QuestionOption[]
+  explanation?: string
+  source?: 'LLM' | 'HOMO_SAPIENS'
+  confidence?: number
+}
+
 export interface Submission {
   session_id: number
   subject_id: number
@@ -137,7 +160,7 @@ export interface PostSearchResult {
   author_name: string
   author_avatar_url: string
   post_type: string
-  media_urls: string[]
+  media_urls: MediaItem[]
   react_count: number
   comment_count: number
   created_at: string
@@ -247,6 +270,19 @@ export interface ConversationList {
   total_conversations: number
 }
 
+export interface ConvMember {
+  user_id: number
+  full_name: string
+  avatar_url: string
+  role: 'ADMIN' | 'MEMBER'
+  joined_at?: string
+}
+
+export interface ConvMembersPage {
+  items: ConvMember[]
+  pagination?: Pagination
+}
+
 export interface ReplyPreview {
   message_id: number
   sender_id: number
@@ -262,7 +298,7 @@ export interface ChatMessage {
   frame_url: string
   content: string
   message_type: 'TEXT' | 'IMAGE' | 'VIDEO' | 'GIF'
-  media_urls: string[]
+  media_urls: MediaItem[]
   reply_to_message: ReplyPreview | null
   created_at: string
   edited: boolean
@@ -442,7 +478,74 @@ export interface SubmissionDetail {
   reviewed_by_lecturer: string
   reviewed_at: string
   created_at: string
+  source_url?: string
   questions: SubmissionQuestion[]
+}
+
+// ---- Cosmetics (cửa hàng vật phẩm trang trí) ----
+export type CosmeticType = 'AVATAR_FRAME' | 'CHAT_BUBBLE'
+export type CosmeticRarity = 'COMMON' | 'RARE' | 'EPIC' | 'LEGENDARY'
+
+export interface ShopItem {
+  cosmetic_id: number
+  name: string
+  description: string
+  type: CosmeticType
+  rarity: CosmeticRarity
+  asset_url: string
+  price: number
+  original_price?: number
+  available_until?: string | null
+  owned: boolean
+}
+
+export interface ShopResponse {
+  user_points: number
+  items: ShopItem[]
+  pagination: Pagination
+}
+
+export interface EquippedItem {
+  cosmetic_id: number
+  name: string
+  asset_url: string
+}
+
+export interface InventoryItem {
+  cosmetic_id: number
+  name: string
+  description: string
+  type: CosmeticType
+  rarity: CosmeticRarity
+  asset_url: string
+  unlocked_at: string
+  acquire_method: 'ACHIEVEMENT' | 'SHOP_PURCHASE' | 'EVENT' | 'SYSTEM_GIFT'
+  available_until?: string | null
+}
+
+export interface InventoryResponse {
+  summary: {
+    total_unlocked: number
+    by_rarity: Record<string, number>
+    collection_completion_percent: number
+  }
+  currently_equipped: Record<string, EquippedItem>
+  inventory: InventoryItem[]
+  pagination: Pagination
+}
+
+// ---- Question ratings (đánh giá câu hỏi) ----
+export interface RatingItem {
+  user_id: number
+  rating: number
+  is_error: boolean
+  comment?: string
+  created_at: string
+}
+
+export interface QuestionRatings {
+  items: RatingItem[]
+  pagination: Pagination
 }
 
 // ---- Lecturer review ----
@@ -500,6 +603,24 @@ export interface CourseClass {
   total_students: number
 }
 
+// Sinh viên trong lớp học phần (GET /lecturer/course-classes/{id}/students)
+export interface ClassStudent {
+  user_id: number
+  student_lecturer_code: string
+  full_name: string
+  avatar_url?: string
+  email?: string
+}
+
+// Giảng viên (GET /lecturer/course-classes/lecturers)
+export interface LecturerInfo {
+  user_id: number
+  student_lecturer_code: string
+  full_name: string
+  avatar_url?: string
+  faculty?: string
+}
+
 // ---- Games / Gamification ----
 export interface CheckInStatus {
   current_streak: number
@@ -539,6 +660,18 @@ export interface Leaderboard {
     frame_url: string
   } | null
   pagination: Pagination
+}
+
+// GET /games/prediction/game-1/classes — lớp học phần user đang tham gia (dùng lấy course_class_id)
+export interface GameClassInfo {
+  course_class_id: number
+  class_code: string
+  semester: string
+  subject_id: number
+  subject_name: string
+  lecturer_name: string
+  already_predicted?: boolean
+  predicted_count?: number | null
 }
 
 export interface GamePrediction {
@@ -599,18 +732,6 @@ export interface ReportBody {
 }
 
 // ---- Video posts (video bài giảng của giảng viên) ----
-export interface MediaItem {
-  key: string
-  url: string
-  type: 'IMAGE' | 'VIDEO' | 'DOCUMENT'
-  width?: number
-  height?: number
-  size?: number
-  duration?: number
-  name?: string
-  thumbnail_url?: string
-}
-
 export interface VideoPostItem {
   post_id: number
   content: string
@@ -624,4 +745,48 @@ export interface VideoPostItem {
   subject_id?: number
   subject_name?: string
   subject_code?: string
+}
+
+// ---- Badge catalog (GET /badges) — danh mục huy hiệu đang hoạt động ----
+export interface BadgeCatalog {
+  badge_id: number
+  name: string
+  description: string
+  badge_tier: 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM'
+  icon_url?: string
+  badge_trigger_event?: string
+  holders_count?: number
+  earned?: boolean
+}
+
+// ---- Exam detail (GET /exams/{examId}) ----
+export interface ExamQuestion {
+  question_id: number
+  order: number
+  content: string
+  image_urls?: string[]
+  options: PracticeOption[]
+  correct_answer?: string
+  explanation?: string
+  difficulty?: string
+  source?: string
+}
+export interface ExamDetail {
+  exam_id: number
+  title: string
+  subject_id: number
+  subject_name?: string
+  question_count: number
+  include_answer_key: boolean
+  created_at: string
+  expires_at?: string | null
+  questions: ExamQuestion[]
+}
+
+// ---- Game 6 active session (GET /games/prediction/active-session) ----
+export interface Game6Session {
+  minigame_session_id: number
+  status: string
+  questions?: { question_id: number; content: string }[]
+  expires_at?: string | null
 }

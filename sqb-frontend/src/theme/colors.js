@@ -13,6 +13,14 @@ export const themes = {
     success: '#31A24C',
     warning: '#F7B928',
     like: '#1877F2',
+    // Nút phụ / hover / bong bóng tin (FB 2023+)
+    secondaryBtn: '#E4E6EB',
+    secondaryBtnHover: '#D8DADF',
+    hoverBg: '#F0F2F5',
+    sent: '#0084FF',
+    // Nút xanh "Tạo tài khoản mới" trang đăng nhập (FB)
+    signup: '#42B72A',
+    signupHover: '#36A420',
   },
   dark: {
     primary: '#2374E1',
@@ -26,6 +34,12 @@ export const themes = {
     warning: '#F7B928',
     success: '#45BD62',
     like: '#5890FF',
+    secondaryBtn: '#3A3B3C',
+    secondaryBtnHover: '#4E4F50',
+    hoverBg: '#3A3B3C',
+    sent: '#0084FF',
+    signup: '#42B72A',
+    signupHover: '#36A420',
   },
 }
 

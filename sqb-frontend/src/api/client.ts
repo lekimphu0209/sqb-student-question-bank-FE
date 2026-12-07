@@ -130,6 +130,10 @@ export async function put<T>(url: string, body?: unknown): Promise<T> {
   const res = await api.put<Envelope<T>>(url, body)
   return res.data.data
 }
+export async function patch<T>(url: string, body?: unknown): Promise<T> {
+  const res = await api.patch<Envelope<T>>(url, body)
+  return res.data.data
+}
 export async function del<T>(url: string, body?: unknown): Promise<T> {
   const res = await api.delete<Envelope<T>>(url, { data: body })
   return res.data.data

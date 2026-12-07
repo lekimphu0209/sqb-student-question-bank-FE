@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { commentApi, postApi } from '@/api/endpoints'
 import type { Comment } from '@/api/types'
 import PostCard from '@/components/PostCard'
@@ -56,8 +56,8 @@ function CommentItem({
     <div className="flex gap-2 group">
       <Avatar src={c.author.avatar_url} name={c.author.full_name} size={32} />
       <div className="flex-1">
-        <div className="bg-bg rounded-2xl px-3 py-2 inline-block">
-          <div className="text-sm font-semibold">{c.author.full_name}</div>
+        <div className="bg-secondaryBtn rounded-2xl px-3 py-2 inline-block">
+          <div className="text-[13px] font-semibold">{c.author.full_name}</div>
           {editing ? (
             <div className="flex items-center gap-2 mt-1">
               <input
@@ -78,11 +78,11 @@ function CommentItem({
           )}
           {c.media_url && <img src={c.media_url} alt="" className="mt-1 max-h-48 rounded" />}
         </div>
-        <div className="text-xs text-textMuted pl-3 mt-0.5 flex items-center gap-2">
-          {timeAgo(c.created_at)}
-          <button className="hover:underline opacity-0 group-hover:opacity-100" onClick={() => setReplyOpen((o) => !o)}>
-            Trả lời
+        <div className="text-xs text-textMuted pl-3 mt-0.5 flex items-center gap-2 font-medium">
+          <button className="hover:underline" onClick={() => setReplyOpen((o) => !o)}>
+            Phản hồi
           </button>
+          <span>{timeAgo(c.created_at)}</span>
           {mine ? (
             <>
               <button className="hover:underline opacity-0 group-hover:opacity-100" onClick={() => { setEditing(true); setEditText(c.content ?? '') }}>
@@ -133,6 +133,7 @@ export default function PostDetailPage() {
   const { id = '' } = useParams()
   const postId = Number(id)
   const qc = useQueryClient()
+  const me = useAuthStore((s) => s.user)
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -141,9 +142,11 @@ export default function PostDetailPage() {
   const fileRef = useRef<HTMLInputElement>(null)
 
   const post = useQuery({ queryKey: ['post', postId], queryFn: () => postApi.byId(postId) })
-  const comments = useQuery({
+  const comments = useInfiniteQuery({
     queryKey: ['comments', 'POST', postId],
-    queryFn: () => commentApi.list('POST', postId),
+    queryFn: ({ pageParam }) => commentApi.list('POST', postId, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => (last.pagination.has_next ? last.pagination.after : undefined),
   })
 
   const del = useMutation({
@@ -191,7 +194,9 @@ export default function PostDetailPage() {
     onSuccess: invalidate,
     onError: (e: Error) => setError(e.message),
   })
+const allComments = comments.data?.pages.flatMap((p) => p.items) ?? []
 
+  
   function submit() {
     const err = validateComment(text)
     if (err) return setError(err)
@@ -219,44 +224,51 @@ export default function PostDetailPage() {
             </button>
           </div>
         )}
-        <div className="flex gap-2 items-center">
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              e.target.value = ''
-              if (!f) return
-              const msg = validateImages([f], 1)
-              if (msg) setError(msg)
-              else setFile(f)
-            }}
-          />
-          <button className="btn-ghost !p-2 text-textMuted" onClick={() => fileRef.current?.click()} aria-label="Đính kèm ảnh">
-            <ImagePlus size={18} />
-          </button>
-          <input
-            ref={inputRef}
-            className="input"
-            placeholder="Viết bình luận... (gõ :) hoặc :smile: để chèn cảm xúc)"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && submit()}
-          />
-          <EmoteButton onPick={(emoji) => { setText((t) => insertAtCursor(inputRef.current, t, emoji)); inputRef.current?.focus() }} />
-          <button className="btn-primary" onClick={submit} disabled={add.isPending || !text.trim()}>
-            Gửi
-          </button>
+        {/* Ô nhập kiểu FB: avatar + pill chứa icon bên trong */}
+        <div className="flex gap-2 items-start">
+          <Avatar src={me?.avatar_url} name={me?.username ?? '?'} size={32} />
+          <div className="relative flex-1">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (!f) return
+                const msg = validateImages([f], 1)
+                if (msg) setError(msg)
+                else setFile(f)
+              }}
+            />
+            <input
+              ref={inputRef}
+              className="input-pill !pr-20"
+              placeholder="Viết bình luận..."
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && submit()}
+            />
+            <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center">
+              <button
+                className="w-8 h-8 rounded-full text-textMuted hover:bg-hoverBg flex items-center justify-center"
+                onClick={() => fileRef.current?.click()}
+                aria-label="Đính kèm ảnh"
+              >
+                <ImagePlus size={16} />
+              </button>
+              <EmoteButton onPick={(emoji) => { setText((t) => insertAtCursor(inputRef.current, t, emoji)); inputRef.current?.focus() }} />
+            </div>
+          </div>
         </div>
         {error && <p className="error-text">{error}</p>}
 
         {comments.isPending && <Spinner />}
         {comments.isError && <ErrorBox error={comments.error} onRetry={() => comments.refetch()} />}
-        {comments.isSuccess && comments.data.items.length === 0 && <EmptyState>Chưa có bình luận nào.</EmptyState>}
+        {comments.isSuccess && allComments.length === 0 && <EmptyState>Chưa có bình luận nào.</EmptyState>}
         <div className="space-y-3">
-          {comments.data?.items.map((c) => (
+          {allComments.map((c) => (
             <CommentItem
               key={c.comment_id}
               c={c}
@@ -267,6 +279,15 @@ export default function PostDetailPage() {
             />
           ))}
         </div>
+        {comments.hasNextPage && (
+          <button
+            className="text-sm font-semibold text-textMuted hover:underline"
+            onClick={() => comments.fetchNextPage()}
+            disabled={comments.isFetchingNextPage}
+          >
+            {comments.isFetchingNextPage ? 'Đang tải...' : 'Xem thêm bình luận'}
+          </button>
+        )}
       </div>
       {reportId !== null && (
         <ReportModal open onClose={() => setReportId(null)} targetType="COMMENT" targetId={reportId} />

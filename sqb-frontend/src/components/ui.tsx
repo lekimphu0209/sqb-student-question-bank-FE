@@ -1,7 +1,20 @@
-import type { ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Award, X } from 'lucide-react'
 import { ApiError } from '@/api/client'
 import { MESSAGES } from '@/i18n/messages'
+
+// Logo chữ SQB — vòng tròn xanh giống favicon, dùng thống nhất navbar/login
+export function Logo({ size = 40 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-label="SQB" role="img">
+      <rect width="64" height="64" rx="14" fill="#0866FF" />
+      <path
+        d="M40 24c-1.6-3.2-5-5-9.6-5-5.8 0-9.9 3-9.9 7.9 0 2.4 1.1 4.4 3.2 5.7 1.9 1.2 4.4 1.9 7.5 2.4 4.1.7 6.1 1.6 6.1 3.4 0 2-2.2 3.4-5.7 3.4-3.1 0-5.4-1.4-6.4-3.9l-4.5 2.4c1.7 4 5.8 6.2 11 6.2 6.4 0 10.7-3.2 10.7-8.1 0-2.7-1.2-4.7-3.4-6-1.9-1.2-4.5-1.9-7.7-2.4-3.8-.6-5.7-1.5-5.7-3.2 0-1.7 1.9-3 5-3 2.8 0 4.7 1.2 5.6 3.6z"
+        fill="white"
+      />
+    </svg>
+  )
+}
 
 export function Spinner({ label = 'Đang tải...' }: { label?: string }) {
   return (
@@ -28,44 +41,135 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
 
 export function EmptyState({ children = MESSAGES.empty, icon }: { children?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="card text-center text-textMuted text-sm py-10">
-      {icon && <div className="mb-3 flex justify-center text-textMuted/60">{icon}</div>}
+    <div className="card text-center text-textMuted text-sm py-12">
+      {icon && (
+        <div className="mb-4 mx-auto w-16 h-16 rounded-full bg-secondaryBtn flex items-center justify-center text-textMuted">
+          {icon}
+        </div>
+      )}
       {children}
     </div>
   )
 }
 
-export function Avatar({ src, name, size = 40 }: { src?: string; name: string; size?: number }) {
-  const initials = name
-    .split(' ')
-    .filter(Boolean)
+// Màu nền avatar cố định theo tên — mỗi user một tông riêng, không đổi giữa các phiên
+const AVATAR_TONES = [
+  'bg-[#0866FF]',
+  'bg-[#00A6A6]',
+  'bg-[#E7B916]',
+  'bg-[#E37B33]',
+  'bg-[#D34C4C]',
+  'bg-[#8C51C7]',
+  'bg-[#2D9B51]',
+  'bg-[#C74274]',
+] as const
+
+export function Avatar({ src, name, size = 40 }: { src?: string | null; name: string; size?: number }) {
+  // Bỏ phần email, lấy ký tự đầu họ + tên (VD: "Đỗ Hồng Nhân" -> "ĐN")
+  const clean = name.replace(/@.*$/, '')
+  const parts = clean.split(' ').filter(Boolean)
+  const initials = parts
     .slice(-2)
     .map((s) => s[0])
     .join('')
     .toUpperCase()
+  let hash = 0
+  for (const ch of clean) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0
+  const tone = AVATAR_TONES[hash % AVATAR_TONES.length]
   return src ? (
-    <img src={src} alt={name} style={{ width: size, height: size }} className="rounded-full object-cover" />
+    <img
+      src={src}
+      alt={name}
+      width={size}
+      height={size}
+      loading="lazy"
+      className="rounded-full object-cover shrink-0"
+    />
   ) : (
     <div
       style={{ width: size, height: size, fontSize: size / 2.5 }}
-      className="rounded-full bg-primary/15 text-primary font-semibold flex items-center justify-center"
+      className={`rounded-full ${tone} text-white font-semibold flex items-center justify-center shrink-0 select-none`}
+      aria-label={name}
     >
       {initials || '?'}
     </div>
   )
 }
 
+// Badge icon với fallback khi ảnh không load được (relative path /badges/*.png)
+export function BadgeIcon({ src, name, size = 96 }: { src?: string | null; name: string; size?: number }) {
+  const [error, setError] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+
+  // Reset state khi src thay đổi
+  useEffect(() => {
+    setError(false)
+    setLoaded(false)
+  }, [src])
+
+  if (!src || error) {
+    return (
+      <div
+        style={{ width: size, height: size }}
+        className="rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg"
+        aria-label={name}
+      >
+        <Award size={size * 0.5} className="text-white" />
+      </div>
+    )
+  }
+
+  return (
+    <div className="relative" style={{ width: size, height: size }}>
+      {!loaded && (
+        <div className="absolute inset-0 rounded-full bg-border/30 animate-pulse" />
+      )}
+      <img
+        src={src}
+        alt={name}
+        width={size}
+        height={size}
+        loading="lazy"
+        onLoad={() => setLoaded(true)}
+        onError={() => setError(true)}
+        className={`rounded-full object-contain drop-shadow-md transition-opacity ${loaded ? 'opacity-100' : 'opacity-0'}`}
+      />
+    </div>
+  )
+}
+
 export function timeAgo(iso: string) {
-  const diff = (Date.now() - new Date(iso).getTime()) / 1000
+  const d = new Date(iso)
+  const diff = (Date.now() - d.getTime()) / 1000
   if (diff < 60) return 'Vừa xong'
   if (diff < 3600) return `${Math.floor(diff / 60)} phút`
   if (diff < 86400) return `${Math.floor(diff / 3600)} giờ`
-  return new Date(iso).toLocaleDateString('vi-VN')
+  const yesterday = new Date()
+  yesterday.setDate(yesterday.getDate() - 1)
+  if (d.toDateString() === yesterday.toDateString())
+    return `Hôm qua lúc ${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
+  return d.toLocaleDateString('vi-VN')
+}
+
+// Số đếm gọn kiểu FB: 1.2K, 3.4N (nghìn), phần thập phân chỉ giữ khi < 10
+export function formatCount(n: number) {
+  if (n < 1000) return String(n)
+  const k = n / 1000
+  return `${k < 10 ? k.toFixed(1).replace(/\.0$/, '') : Math.round(k)}K`
 }
 
 // Skeleton cho trạng thái loading (yêu cầu phi chức năng)
 export function Skeleton({ className = 'h-4 w-full' }: { className?: string }) {
-  return <div className={`animate-pulse rounded bg-border/50 ${className}`} />
+  return <div className={`skeleton ${className}`} />
+}
+
+// Fallback toàn màn cho route lazy-load: spinner giữa màn hình
+export function PageLoader() {
+  return (
+    <div className="flex items-center justify-center min-h-[40vh]">
+      <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-border border-t-primary" />
+    </div>
+  )
 }
 
 export function CardSkeleton() {
@@ -122,17 +226,39 @@ export function Modal({
   children: ReactNode
 }) {
   if (!open) return null
+  // Esc đóng modal (yêu cầu a11y)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative card w-full max-w-md space-y-3 max-h-[85vh] overflow-y-auto">
-        <div className="flex items-center justify-between">
-          <h3 className="font-semibold">{title}</h3>
-          <button className="btn-ghost px-2" onClick={onClose} aria-label="Đóng">
+      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
+      <div className="relative card !p-0 w-full max-w-[500px] max-h-[90vh] overflow-y-auto animate-modal-pop shadow-[0_12px_28px_rgba(0,0,0,0.2)]">
+        {title ? (
+          <div className="relative flex items-center justify-center border-b border-border px-4 py-3">
+            <h3 className="font-bold text-xl">{title}</h3>
+            <button
+              className="absolute right-3 w-9 h-9 rounded-full bg-secondaryBtn hover:bg-secondaryBtnHover flex items-center justify-center transition-colors duration-150"
+              onClick={onClose}
+              aria-label="Đóng"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        ) : (
+          <button
+            className="absolute right-3 top-3 z-10 w-9 h-9 rounded-full bg-secondaryBtn hover:bg-secondaryBtnHover flex items-center justify-center transition-colors duration-150"
+            onClick={onClose}
+            aria-label="Đóng"
+          >
             <X size={18} />
           </button>
-        </div>
-        {children}
+        )}
+        <div className="p-4 space-y-3">{children}</div>
       </div>
     </div>
   )

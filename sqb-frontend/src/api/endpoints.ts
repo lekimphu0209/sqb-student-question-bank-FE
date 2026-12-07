@@ -1,18 +1,23 @@
-import { api, get, post, put, del } from './client'
+import { api, get, post, put, del, patch } from './client'
 import type {
   AuthUser,
 } from '@/store/auth'
 import type {
   AnswerResult,
+  BadgeCatalog,
   BlockedUser,
   ChatMessage,
   CheckInResult,
   CheckInStatus,
+  ClassStudent,
   Comment,
   Conversation,
   ConversationList,
+  ConvMembersPage,
   CourseClass,
   CursorPage,
+  ExamDetail,
+  Game6Session,
   Device,
   ExamExport,
   ExamItem,
@@ -21,13 +26,17 @@ import type {
   FriendsPage,
   FriendRequestsPage,
   FollowUser,
+  GameClassInfo,
   GamePrediction,
+  InventoryResponse,
   Leaderboard,
+  LecturerInfo,
   MediaPurpose,
   MediaUploadResult,
   MessageList,
   MyBadge,
   NotificationList,
+  Pagination,
   PendingSession,
   Post,
   PracticeQuestion,
@@ -36,6 +45,7 @@ import type {
   Profile,
   ProposeQuestion,
   PushSettings,
+  QuestionRatings,
   QuestionStats,
   RateResult,
   RefreshTokenData,
@@ -47,9 +57,11 @@ import type {
   SearchType,
   SessionQuestions,
   SessionReview,
+  ShopResponse,
   Subject,
   Submission,
   SubmissionDetail,
+  UpdateQuestion,
   VideoPostItem,
 } from './types'
 
@@ -78,6 +90,17 @@ export const userApi = {
   byId: (id: number | string) => get<Profile>(`/users/${id}`),
   updateMe: (body: Partial<Pick<Profile, 'full_name' | 'bio' | 'avatar_url' | 'cover_url'>>) =>
     put<Profile>('/users/me', body),
+  // Danh sách phiên đề xuất của một user (người khác chỉ thấy phiên RESOLVED)
+  sessions: (user_id: number | string, after?: number | string | null, limit = 10, status?: string) =>
+    get<{ contents: Submission[]; pagination: Pagination }>(`/users/${user_id}/sessions`, { after, limit, status }),
+  // GET /users/{userId}/questions — danh sách câu hỏi đã đề xuất của user
+  questions: (user_id: number | string, after?: string | null, limit = 10) =>
+    get<CursorPage<PracticeQuestion>>(`/users/${user_id}/questions`, { after, limit }),
+  // DELETE /users/me — xoá tài khoản vĩnh viễn
+  deleteMe: () => del<null>('/users/me'),
+  // POST /users/me/hidden-chat-pin — cài đặt/đổi mã PIN kho chat ẩn
+  setHiddenChatPin: (pin: string, old_pin?: string) =>
+    post<null>('/users/me/hidden-chat-pin', { pin, old_pin }),
 }
 
 // ---- Posts ----
@@ -91,13 +114,16 @@ export const postApi = {
   mine: (after?: string | null, limit = 10) => get<CursorPage<Post>>('/posts/me', { after, limit }),
   ofUser: (userId: number | string, after?: string | null, limit = 10) =>
     get<CursorPage<Post>>(`/users/${userId}/posts`, { after, limit }),
+  // Ghi chú chuyên môn của GV trên bài viết (PUT /posts/{id}/lecturer-notes)
+  lecturerNotes: (post_id: number | string, content: string) =>
+    put<null>(`/posts/${post_id}/lecturer-notes`, { content }),
 }
 
 // ---- Feed ----
 export const feedApi = {
   list: (after?: string | null, limit = 10) =>
     get<CursorPage<FeedItem>>('/activity-feeds', { after, limit }),
-  newCount: (since: number) => get<{ total_new: number }>('/activity-feeds/new-count', { since }),
+  newCount: (since: number) => get<{ new_count: number }>('/activity-feeds/new-count', { since }),
 }
 
 // ---- Video posts (video bài giảng, GET /video-posts, limit tối đa 3) ----
@@ -121,14 +147,15 @@ export const commentApi = {
   remove: (comment_id: number) => del<null>(`/comments/${comment_id}`),
 }
 export const reactApi = {
-  toggle: (target_type: 'POST' | 'SESSION' | 'QUESTION', target_id: number, reaction_type: 'LIKE' | 'NONE') =>
-    post<{ my_reaction: string; total_count: number }>('/react', { target_type, target_id, reaction_type }),
+  // POST /react là toggle: gửi reaction muốn đặt, gửi lại lần 2 để gỡ (backend tự xử lý)
+  toggle: (target_type: 'POST' | 'SESSION' | 'QUESTION', target_id: number, reaction_type: 'LIKE' = 'LIKE') =>
+    post<{ my_reaction: string | null; total_count: number }>('/react', { target_type, target_id, reaction_type }),
 }
 
 // ---- Question bank ----
 export const sessionApi = {
   enrolledSubjects: () => get<Subject[]>('/sessions/my-enrolled-subjects'),
-  propose: (body: { title: string; content?: string; subject_id: number; questions: ProposeQuestion[] }) =>
+  propose: (body: { title: string; content?: string; subject_id: number; course_class_id?: number; questions: ProposeQuestion[] }) =>
     post<{ session_id: number; questions_count: number; status: string; duplicate_warnings: unknown[] | null }>(
       '/sessions/propose',
       body,
@@ -198,6 +225,24 @@ export const notiApi = {
 export const convApi = {
   list: (after?: string | number | null, limit = 20) => get<ConversationList>('/conversations', { after, limit }),
   createDirect: (target_user_id: number) => post<Conversation>('/conversations/direct', { target_user_id }),
+  createGroup: (name: string, member_ids: number[]) =>
+    post<Conversation>('/conversations/group', { name, member_ids }),
+  // Kho trò chuyện ẩn (hidden chats) + PIN
+  hidden: () => get<ConversationList>('/conversations/hidden'),
+  unlock: (pin: string) => post<null>('/conversations/hidden/unlock', { pin }),
+  hide: (conversation_id: number | string) => patch<null>(`/conversations/${conversation_id}/hide`, {}),
+  unhide: (conversation_id: number | string) => patch<null>(`/conversations/${conversation_id}/unhide`, {}),
+  updateConv: (conversation_id: number | string, body: { name?: string; avatar_url?: string }) =>
+    put<Conversation>(`/conversations/${conversation_id}`, body),
+  leave: (conversation_id: number | string) => post<null>(`/conversations/${conversation_id}/leave`, {}),
+  members: (conversation_id: number | string, after?: string | number | null, limit = 50) =>
+    get<ConvMembersPage>(`/conversations/${conversation_id}/members`, { after, limit }),
+  addMembers: (conversation_id: number | string, userIds: number[]) =>
+    post<null>(`/conversations/${conversation_id}/members`, { userIds }),
+  removeMember: (conversation_id: number | string, user_id: number) =>
+    del<null>(`/conversations/${conversation_id}/members/${user_id}`),
+  setMemberRole: (conversation_id: number | string, user_id: number, role: 'ADMIN' | 'MEMBER') =>
+    put<null>(`/conversations/${conversation_id}/members/${user_id}/role`, { role }),
   messages: (conversation_id: number | string, after?: string | number | null, limit = 30) =>
     get<MessageList>(`/conversations/${conversation_id}/messages`, { after, limit }),
   deleteMessage: (message_id: number, scope: 'ME' | 'EVERYONE') =>
@@ -226,11 +271,14 @@ export const practiceApi = {
   questions: (session_id: number | string) => get<SessionQuestions>(`/sessions/${session_id}/questions`),
   answer: (question_id: number, selected_options: string[], question_updated_at?: string) =>
     post<AnswerResult>(`/questions/${question_id}/answer`, { selected_options, question_updated_at }),
-  rate: (question_id: number, rating: number, is_error = false, comment?: string) =>
-    post<RateResult>(`/questions/${question_id}/rate`, { rating, is_error, comment }),
+  // Body chỉ nhận {rating: 0-4, comment?} — báo lỗi câu hỏi = rating 0 + mô tả (Game 5)
+  rate: (question_id: number, rating: number, comment?: string) =>
+    post<RateResult>(`/questions/${question_id}/rate`, { rating, comment }),
   statistics: (question_id: number) => get<QuestionStats>(`/questions/${question_id}/statistics`),
-  reactQuestion: (question_id: number, reaction_type: 'LIKE' | 'NONE') =>
-    post<{ my_reaction: string; total_count: number }>('/react', {
+  ratings: (question_id: number, after?: string | number | null, limit = 10) =>
+    get<QuestionRatings>(`/questions/${question_id}/ratings`, { after, limit }),
+  reactQuestion: (question_id: number, reaction_type: 'LIKE' = 'LIKE') =>
+    post<{ my_reaction: string | null; total_count: number }>('/react', {
       target_type: 'QUESTION',
       target_id: question_id,
       reaction_type,
@@ -240,6 +288,11 @@ export const practiceApi = {
 // ---- Submission detail (student) ----
 export const submissionApi = {
   detail: (session_id: number | string) => get<SubmissionDetail>(`/sessions/my-submissions/${session_id}`),
+  // questions[] = thay thế toàn bộ danh sách (question_id có sẵn = sửa, không có = thêm mới; min 3)
+  update: (
+    session_id: number | string,
+    body: { title?: string; content?: string; source_url?: string; subject_id?: number; questions?: UpdateQuestion[] },
+  ) => put<null>(`/sessions/my-submissions/${session_id}`, body),
   remove: (session_id: number | string) => del<null>(`/sessions/my-submissions/${session_id}`),
 }
 
@@ -254,15 +307,37 @@ export const reviewApi = {
   completeReview: (session_id: number | string) => post<null>(`/sessions/${session_id}/complete-review`),
   editQuestion: (question_id: number, body: Partial<PracticeQuestion>) =>
     put<null>(`/questions/${question_id}`, body),
+  // Game 5: GV thẩm định báo lỗi câu hỏi (rating 0 sao của SV)
+  reviewError: (question_id: number, rating_user_id: number, is_error: boolean, note?: string) =>
+    post<null>(`/questions/${question_id}/ratings/${rating_user_id}/review-error`, { is_error, note }),
+  // AI: GV nhờ AI gợi ý/áp dụng chỉnh sửa câu hỏi
+  aiRefine: (question_id: number, instruction?: string) =>
+    post<{ refined: unknown }>(`/questions/${question_id}/ai-refine`, { instruction }),
+  aiApply: (question_id: number, refined: unknown) =>
+    post<null>(`/questions/${question_id}/ai-apply`, refined as object),
 }
 
 export const classApi = {
   myClasses: () => get<CourseClass[]>('/lecturer/course-classes/my-classes'),
+  // Quản lý lớp học phần (GV)
+  all: (after?: string | number | null, limit = 50) =>
+    get<{ items: CourseClass[]; pagination?: Pagination } | CourseClass[]>('/lecturer/course-classes', { after, limit }),
+  detail: (course_class_id: number | string) => get<CourseClass>(`/lecturer/course-classes/${course_class_id}`),
+  students: (course_class_id: number | string, after?: string | number | null, limit = 50) =>
+    get<{ items: ClassStudent[]; pagination?: Pagination } | ClassStudent[]>(
+      `/lecturer/course-classes/${course_class_id}/students`,
+      { after, limit },
+    ),
+  assignStudents: (course_class_id: number | string, body: { studentCodes?: string[]; studentUserIds?: number[] }) =>
+    post<null>(`/lecturer/course-classes/${course_class_id}/students`, body),
+  lecturers: () => get<LecturerInfo[] | { items: LecturerInfo[] }>('/lecturer/course-classes/lecturers'),
 }
 
 export const examApi = {
   myExams: (after?: string | number | null, limit = 10, subject_id?: number) =>
     get<CursorPage<ExamItem>>('/exams/my-exams', { after, limit, subject_id }),
+  // GET /exams/{examId} — chi tiết đề thi (câu hỏi + đáp án nếu include_answer_key)
+  detail: (exam_id: number | string) => get<ExamDetail>(`/exams/${exam_id}`),
   generate: (body: {
     subject_id: number
     title?: string
@@ -286,11 +361,38 @@ export const gameApi = {
     get<Leaderboard>('/games/leaderboard', { period, subject_id, after, limit }),
   myPredictions: (after?: string | number | null, limit = 20) =>
     get<{ contents: GamePrediction[]; pagination: unknown }>('/games/my-predictions', { after, limit }),
+  // Lớp học phần user tham gia — dùng lấy course_class_id cho propose (my-enrolled-subjects backend 404)
+  game1Classes: () => get<GameClassInfo[]>('/games/prediction/game-1/classes'),
+  // Đặt dự đoán minigame (verified prod: body snake_case)
+  predictParticipants: (course_class_id: number, predicted_count: number) =>
+    post<GamePrediction>('/games/prediction/participants', { course_class_id, predicted_count }),
+  predictApprovedQuestions: (session_id: number, predicted_llm_count: number, predicted_human_count: number) =>
+    post<GamePrediction>('/games/prediction/approved-questions', { session_id, predicted_llm_count, predicted_human_count }),
+  predictBankSize: (subject_id: number, predicted_bank_size: number) =>
+    post<GamePrediction>('/games/prediction/bank-size', { subject_id, predicted_bank_size }),
+  // Game 6: phiên đang mở (thứ 7) + nộp dự đoán câu AI
+  game6Active: () => get<Game6Session>('/games/prediction/active-session'),
+  game6Submit: (minigame_session_id: number, selected_llm_question_ids: number[]) =>
+    post<GamePrediction>('/games/prediction/submit', { minigame_session_id, selected_llm_question_ids }),
 }
 
 export const badgeApi = {
+  // GET /badges — danh mục tất cả huy hiệu đang hoạt động
+  all: () => get<BadgeCatalog[]>('/badges'),
+  detail: (badge_id: number) => get<BadgeCatalog>(`/badges/${badge_id}`),
   me: () => get<MyBadge[]>('/badges/me'),
   ofUser: (user_id: number | string) => get<MyBadge[]>(`/badges/users/${user_id}`),
+}
+
+// ---- Cosmetics (cửa hàng vật phẩm trang trí) ----
+export const cosmeticApi = {
+  shop: (opts?: { type?: string; sort_by?: string; after?: number | null; limit?: number }) =>
+    get<ShopResponse>('/cosmetics/shop', opts ?? {}),
+  inventory: (after?: number | null, limit = 20) =>
+    get<InventoryResponse>('/cosmetics/my-inventory', { after, limit }),
+  buy: (cosmetic_id: number) => post<null>(`/cosmetics/${cosmetic_id}/buy`, {}),
+  equip: (cosmetic_id: number) => put<null>('/cosmetics/equip', { cosmetic_id }),
+  unequip: (cosmetic_id: number) => put<null>('/cosmetics/unequip', { cosmetic_id }),
 }
 
 // ---- Devices / Push settings ----

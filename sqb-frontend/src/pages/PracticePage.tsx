@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { practiceApi } from '@/api/endpoints'
 import type { AnswerResult, PracticeQuestion } from '@/api/types'
 import CommentThread from '@/components/CommentThread'
-import { Badge, CardSkeleton, EmptyState, ErrorBox, Spinner } from '@/components/ui'
-import { BarChart3, Check, CheckCircle2, MessageCircle, Star, ThumbsUp, XCircle } from 'lucide-react'
+import { Badge, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo } from '@/components/ui'
+import { BarChart3, Check, CheckCircle2, FlagTriangleRight, MessageCircle, Star, ThumbsUp, XCircle } from 'lucide-react'
 
 const DIFF_LABEL: Record<string, string> = { EASY: 'Dễ', MEDIUM: 'Trung bình', HARD: 'Khó', UNCLASSIFIED: 'Chưa phân loại' }
 
@@ -14,19 +14,19 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
   const [selected, setSelected] = useState<string[]>([])
   const [result, setResult] = useState<AnswerResult | null>(null)
   const [rating, setRating] = useState<number | null>(null)
-  const [isError, setIsError] = useState(false)
   const [rateComment, setRateComment] = useState('')
   const [rated, setRated] = useState(q.my_interaction?.rated ?? false)
   const [liked, setLiked] = useState(false)
   const [likeCount, setLikeCount] = useState(q.react_count)
   const [statsOpen, setStatsOpen] = useState(false)
   const [commentsOpen, setCommentsOpen] = useState(false)
+  const [ratingsOpen, setRatingsOpen] = useState(false)
 
   const answered = q.my_interaction?.answered || !!result
 
   // Like/unlike câu hỏi (POST /react target QUESTION)
   const like = useMutation({
-    mutationFn: () => practiceApi.reactQuestion(q.question_id, liked ? 'NONE' : 'LIKE'),
+    mutationFn: () => practiceApi.reactQuestion(q.question_id, 'LIKE'),
     onMutate: () => {
       setLiked(!liked)
       setLikeCount((c) => c + (liked ? -1 : 1))
@@ -44,6 +44,13 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
     enabled: statsOpen,
   })
 
+  // Danh sách đánh giá câu hỏi (GET /questions/{id}/ratings)
+  const ratings = useQuery({
+    queryKey: ['q-ratings', q.question_id],
+    queryFn: () => practiceApi.ratings(q.question_id),
+    enabled: ratingsOpen,
+  })
+
   const answer = useMutation({
     mutationFn: () => practiceApi.answer(q.question_id, selected, q.updated_at),
     onSuccess: (d) => {
@@ -53,7 +60,7 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
   })
 
   const rate = useMutation({
-    mutationFn: () => practiceApi.rate(q.question_id, rating!, isError, rateComment.trim() || undefined),
+    mutationFn: () => practiceApi.rate(q.question_id, rating!, rateComment.trim() || undefined),
     onSuccess: () => setRated(true),
   })
 
@@ -91,7 +98,7 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
                     ? 'border-danger bg-danger/10'
                     : isSel
                       ? 'border-primary bg-primary/5'
-                      : 'border-border hover:bg-bg'
+                      : 'border-border hover:bg-hoverBg'
               }`}
             >
               <input
@@ -148,18 +155,12 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-2 text-sm text-danger">
-            <input type="checkbox" checked={isError} onChange={(e) => setIsError(e.target.checked)} />
-            Câu hỏi có lỗi (sai đáp án/sai nội dung)
-          </label>
-          {isError && (
-            <input
-              className="input"
-              placeholder="Mô tả lỗi bạn phát hiện..."
-              value={rateComment}
-              onChange={(e) => setRateComment(e.target.value)}
-            />
-          )}
+          <input
+            className="input"
+            placeholder="Nhận xét (báo lỗi câu hỏi: chọn 0⭐ và mô tả lỗi)"
+            value={rateComment}
+            onChange={(e) => setRateComment(e.target.value)}
+          />
           <button className="btn-ghost" disabled={rating === null || rate.isPending} onClick={() => rate.mutate()}>
             {rate.isPending ? 'Đang gửi...' : 'Gửi đánh giá'}
           </button>
@@ -196,10 +197,13 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
             Thống kê
           </button>
         )}
-        <span className="inline-flex items-center gap-1 ml-auto">
+        <button
+          className="btn-ghost !px-2 !py-1 text-xs inline-flex items-center gap-1 ml-auto"
+          onClick={() => setRatingsOpen((v) => !v)}
+        >
           <Star size={12} />
           {q.rating_count} đánh giá
-        </span>
+        </button>
       </div>
 
       {statsOpen && (
@@ -232,6 +236,31 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
               </div>
             </>
           )}
+        </div>
+      )}
+      {ratingsOpen && (
+        <div className="rounded-lg bg-bg p-3 space-y-2 text-sm">
+          {ratings.isPending && <Spinner label="" />}
+          {ratings.isError && <ErrorBox error={ratings.error} onRetry={() => ratings.refetch()} />}
+          {ratings.data && ratings.data.items.length === 0 && (
+            <p className="text-xs text-textMuted">Chưa có đánh giá nào.</p>
+          )}
+          {ratings.data?.items.map((r, i) => (
+            <div key={i} className="border-b border-border last:border-0 pb-2 last:pb-0">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="inline-flex items-center gap-0.5 text-amber-500 font-semibold">
+                  <Star size={12} className="fill-current" /> {r.rating}
+                </span>
+                {r.is_error && (
+                  <span className="inline-flex items-center gap-1 text-danger">
+                    <FlagTriangleRight size={12} /> báo lỗi
+                  </span>
+                )}
+                <span className="ml-auto text-textMuted">{r.created_at ? timeAgo(r.created_at) : ''}</span>
+              </div>
+              {r.comment && <p className="text-xs mt-0.5">{r.comment}</p>}
+            </div>
+          ))}
         </div>
       )}
       {commentsOpen && <CommentThread targetType="QUESTION" targetId={q.question_id} />}

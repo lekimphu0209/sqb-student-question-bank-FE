@@ -34,7 +34,7 @@ export default function EmoteButton({ onPick }: { onPick: (emoji: string) => voi
               key={e.code}
               type="button"
               title={e.code}
-              className="text-lg rounded hover:bg-bg p-1"
+              className="text-lg rounded hover:bg-hoverBg p-1"
               onClick={() => {
                 onPick(e.emoji)
                 setOpen(false)

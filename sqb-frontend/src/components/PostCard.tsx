@@ -5,17 +5,27 @@ import type { Post } from '@/api/types'
 import { postApi, reactApi } from '@/api/endpoints'
 import { useAuthStore } from '@/store/auth'
 import { countWords, LIMITS, validatePostContent } from '@/lib/validation'
-import { Avatar, Modal, timeAgo } from './ui'
+import { Avatar, Badge, Modal, timeAgo } from './ui'
 import ReportModal from './ReportModal'
 import Lightbox from './Lightbox'
-import { Flag, Link2, MessageCircle, MoreHorizontal, Pencil, ThumbsUp, Trash2 } from 'lucide-react'
+import { Flag, Globe, Link2, MessageCircle, MoreHorizontal, Pencil, StickyNote, ThumbsUp, Trash2 } from 'lucide-react'
 import { toast } from '@/lib/toast'
 
 const COLLAPSE_CHARS = 300
 
+// Badge nhỏ theo loại bài (phi chức năng đặc thù SQB)
+function postTypeLabel(t?: string): string | null {
+  if (!t || t === 'SOCIAL_POST') return null
+  if (t.includes('LECTURER') || t.includes('NOTE')) return 'Ghi chú GV'
+  if (t.includes('VIDEO')) return 'Video bài giảng'
+  if (t.includes('SESSION') || t.includes('QUESTION')) return 'Phiên câu hỏi'
+  return null
+}
+
 export default function PostCard({ post }: { post: Post }) {
   const me = useAuthStore((s) => s.user)
   const isOwner = me?.user_id === post.author?.user_id
+  const isLecturer = me?.role === 'LECTURER' || me?.role === 'ADMIN'
   const [expanded, setExpanded] = useState(false)
   const [liked, setLiked] = useState(post.reacted_by_me)
   const [count, setCount] = useState(post.react_count)
@@ -24,6 +34,8 @@ export default function PostCard({ post }: { post: Post }) {
   const [editText, setEditText] = useState(post.content)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
+  const [noteOpen, setNoteOpen] = useState(false)
+  const [noteText, setNoteText] = useState('')
   const [lightbox, setLightbox] = useState<number | null>(null)
   const [editErr, setEditErr] = useState<string | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -46,7 +58,7 @@ export default function PostCard({ post }: { post: Post }) {
   }
 
   const like = useMutation({
-    mutationFn: () => reactApi.toggle('POST', post.post_id, liked ? 'NONE' : 'LIKE'),
+    mutationFn: () => reactApi.toggle('POST', post.post_id, 'LIKE'),
     onMutate: () => {
       setLiked(!liked)
       setCount((c) => c + (liked ? -1 : 1))
@@ -79,6 +91,17 @@ export default function PostCard({ post }: { post: Post }) {
     },
   })
 
+  // GV ghi chú chuyên môn lên bài viết (PUT /posts/{id}/lecturer-notes)
+  const noteMut = useMutation({
+    mutationFn: () => postApi.lecturerNotes(post.post_id, noteText.trim()),
+    onSuccess: () => {
+      setNoteOpen(false)
+      setNoteText('')
+      toast('Đã lưu ghi chú chuyên môn', 'success')
+    },
+    onError: (e: Error) => toast(e.message, 'error'),
+  })
+
   function saveEdit() {
     const err = validatePostContent(editText)
     if (err) return setEditErr(err)
@@ -87,31 +110,41 @@ export default function PostCard({ post }: { post: Post }) {
 
   const long = post.content.length > COLLAPSE_CHARS
   const text = long && !expanded ? post.content.slice(0, COLLAPSE_CHARS) + '…' : post.content
+  const imageUrls = post.media_urls?.filter((m) => m.type === 'IMAGE').map((m) => m.url) ?? []
 
   return (
     <article className="card space-y-3">
       <header className="flex items-start gap-3">
         <Avatar src={post.author?.avatar_url} name={post.author?.full_name ?? '?'} />
         <div className="leading-tight flex-1">
-          <Link to={`/users/${post.author?.user_id}`} className="font-semibold hover:underline">
-            {post.author?.full_name}
-          </Link>
-          <div className="text-xs text-textMuted">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Link to={`/users/${post.author?.user_id}`} className="font-semibold hover:underline">
+              {post.author?.full_name}
+            </Link>
+            {postTypeLabel(post.post_type) && <Badge tone="muted">{postTypeLabel(post.post_type)}</Badge>}
+          </div>
+          <div className="text-xs text-textMuted flex items-center gap-1">
             {timeAgo(post.created_at)}
             {post.is_edited && ' · Đã chỉnh sửa'}
             {post.subject_name && ` · ${post.subject_name}`}
+            <span>·</span>
+            <Globe size={12} />
           </div>
         </div>
 
         {/* Menu ⋯ */}
         <div ref={menuRef} className="relative">
-          <button className="btn-ghost px-2" onClick={() => setMenuOpen((o) => !o)} aria-label="Tuỳ chọn bài viết">
-            <MoreHorizontal size={20} />
+          <button
+            className="w-8 h-8 rounded-full flex items-center justify-center text-textMuted hover:bg-hoverBg"
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-label="Tuỳ chọn bài viết"
+          >
+            <MoreHorizontal size={18} />
           </button>
           {menuOpen && (
-            <div className="absolute right-0 top-full z-20 card !p-1 w-44 shadow-lg">
+            <div className="dropdown absolute right-0 top-full z-20 !p-1 w-44">
               <button
-                className="w-full text-left px-3 py-2 text-sm rounded hover:bg-bg"
+                className="dropdown-item w-full text-sm"
                 onClick={() => {
                   setMenuOpen(false)
                   navigator.clipboard
@@ -120,40 +153,53 @@ export default function PostCard({ post }: { post: Post }) {
                     .catch(() => toast('Không sao chép được liên kết', 'error'))
                 }}
               >
-                <Link2 size={15} className="inline mr-2 -mt-0.5" />Sao chép liên kết
+                <Link2 size={15} />Sao chép liên kết
               </button>
               {isOwner ? (
                 <>
                   <button
-                    className="w-full text-left px-3 py-2 text-sm rounded hover:bg-bg"
+                    className="dropdown-item w-full text-sm"
                     onClick={() => {
                       setMenuOpen(false)
                       setEditText(post.content)
                       setEditing(true)
                     }}
                   >
-                    <Pencil size={15} className="inline mr-2 -mt-0.5" />Chỉnh sửa
+                    <Pencil size={15} />Chỉnh sửa
                   </button>
                   <button
-                    className="w-full text-left px-3 py-2 text-sm rounded hover:bg-bg text-danger"
+                    className="dropdown-item w-full text-sm text-danger"
                     onClick={() => {
                       setMenuOpen(false)
                       setDeleteOpen(true)
                     }}
                   >
-                    <Trash2 size={15} className="inline mr-2 -mt-0.5" />Xoá bài viết
+                    <Trash2 size={15} />Xoá bài viết
                   </button>
                 </>
               ) : (
+                <>
+                {isLecturer && (
+                  <button
+                    className="dropdown-item w-full text-sm"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      setNoteOpen(true)
+                    }}
+                  >
+                    <StickyNote size={14} />Ghi chú chuyên môn
+                  </button>
+                )}
                 <button
-                  className="w-full text-left px-3 py-2 text-sm rounded hover:bg-bg"
+                  className="dropdown-item w-full text-sm"
                   onClick={() => {
                     setMenuOpen(false)
                     setReportOpen(true)
                   }}
                 >
-                  <Flag size={15} className="inline mr-2 -mt-0.5" />Báo cáo bài viết
+                  <Flag size={15} />Báo cáo bài viết
                 </button>
+                </>
               )}
             </div>
           )}
@@ -191,34 +237,83 @@ export default function PostCard({ post }: { post: Post }) {
         </p>
       )}
 
-      {post.media_urls?.length > 0 && (
-        <div className={`grid gap-1 ${post.media_urls.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-          {post.media_urls.slice(0, 4).map((u, i) => (
+      {imageUrls.length > 0 && (() => {
+        const imgs = imageUrls
+        const n = imgs.length
+        // Lưới ảnh kiểu FB: 1 ảnh to, 2 ảnh 2 cột, 3 ảnh (1 lớn + 2 nhỏ), 4+ lưới 2x2 với overlay +N
+        const cell = (u: string, i: number, cls: string) => (
+          <div key={i} className={`relative overflow-hidden rounded-md bg-bg ${cls}`}>
             <img
-              key={i}
               src={u}
               alt=""
-              className="w-full aspect-square object-cover rounded-md bg-bg cursor-pointer hover:opacity-90"
+              className="absolute inset-0 w-full h-full object-cover cursor-pointer hover:opacity-95"
               onClick={() => setLightbox(i)}
             />
-          ))}
-        </div>
-      )}
+            {i === 3 && n > 4 && (
+              <button
+                className="absolute inset-0 bg-black/50 text-white text-2xl font-bold"
+                onClick={() => setLightbox(3)}
+              >
+                +{n - 4}
+              </button>
+            )}
+          </div>
+        )
+        if (n === 0) return null
+        if (n === 1) return <div className="grid">{cell(imgs[0], 0, 'aspect-[16/10]')}</div>
+        if (n === 2) return <div className="grid grid-cols-2 gap-0.5">{imgs.map((u, i) => cell(u, i, 'aspect-[4/3]'))}</div>
+        if (n === 3)
+          return (
+            <div className="grid grid-cols-2 grid-rows-2 gap-0.5">
+              {cell(imgs[0], 0, 'row-span-2')}
+              {cell(imgs[1], 1, 'aspect-[2/1]')}
+              {cell(imgs[2], 2, 'aspect-[2/1]')}
+            </div>
+          )
+        return (
+          <div className="grid grid-cols-2 gap-0.5">
+            {imgs.slice(0, 4).map((u, i) => cell(u, i, 'aspect-[4/3]'))}
+          </div>
+        )
+      })()}
 
-      <footer className="flex items-center justify-between text-sm text-textMuted border-t border-border pt-2">
-        <span>{count} lượt thích</span>
-        <div className="flex gap-1">
+      <footer className="space-y-1">
+        {/* Hàng đếm kiểu FB: icon like tròn xanh + số, bên phải số bình luận — chỉ hiện khi có */}
+        {(count > 0 || post.comment_count > 0) && (
+          <div className="flex items-center justify-between text-[13px] text-textMuted">
+            <span className="inline-flex items-center gap-1.5">
+              {count > 0 && (
+                <>
+                  <span className="w-[18px] h-[18px] rounded-full bg-primary flex items-center justify-center">
+                    <ThumbsUp size={11} className="text-white fill-current" />
+                  </span>
+                  {count}
+                </>
+              )}
+            </span>
+            {post.comment_count > 0 && (
+              <Link to={`/posts/${post.post_id}`} className="hover:underline">
+                {post.comment_count} bình luận
+              </Link>
+            )}
+          </div>
+        )}
+        {/* Thanh hành động kiểu FB: Thích | Bình luận (không có Chia sẻ) */}
+        <div className="grid grid-cols-2 border-t border-border -mx-4 -mb-3 px-4 pt-1 text-textMuted">
           <button
-            className={`btn-ghost ${liked ? 'text-like font-semibold' : ''}`}
+            className={`flex items-center justify-center gap-1.5 h-8 rounded-md text-[15px] font-semibold transition-colors duration-150 hover:bg-hoverBg ${liked ? 'text-like' : ''}`}
             onClick={() => like.mutate()}
             disabled={like.isPending}
           >
-            <ThumbsUp size={16} className={`mr-1.5 ${liked ? 'fill-current' : ''}`} />
+            <ThumbsUp size={18} key={String(liked)} className={liked ? 'fill-current animate-like-pop' : ''} />
             Thích
           </button>
-          <Link to={`/posts/${post.post_id}`} className="btn-ghost">
-            <MessageCircle size={16} className="mr-1.5" />
-            {post.comment_count} bình luận
+          <Link
+            to={`/posts/${post.post_id}`}
+            className="flex items-center justify-center gap-1.5 h-8 rounded-md text-[15px] font-semibold transition-colors duration-150 hover:bg-hoverBg"
+          >
+            <MessageCircle size={18} />
+            Bình luận
           </Link>
         </div>
       </footer>
@@ -239,9 +334,28 @@ export default function PostCard({ post }: { post: Post }) {
         </div>
       </Modal>
 
+      <Modal open={noteOpen} onClose={() => setNoteOpen(false)} title="Ghi chú chuyên môn">
+        <textarea
+          className="input min-h-[90px]"
+          placeholder="Nhận xét/lời khuyên chuyên môn cho bài viết này..."
+          value={noteText}
+          onChange={(e) => setNoteText(e.target.value)}
+        />
+        <div className="flex gap-2">
+          <button className="btn-ghost flex-1" onClick={() => setNoteOpen(false)}>Huỷ</button>
+          <button
+            className="btn-primary flex-1"
+            disabled={!noteText.trim() || noteMut.isPending}
+            onClick={() => noteMut.mutate()}
+          >
+            {noteMut.isPending ? 'Đang lưu...' : 'Lưu ghi chú'}
+          </button>
+        </div>
+      </Modal>
+
       <ReportModal open={reportOpen} onClose={() => setReportOpen(false)} targetType="POST" targetId={post.post_id} />
       {lightbox !== null && (
-        <Lightbox images={post.media_urls} index={lightbox} onClose={() => setLightbox(null)} onNavigate={setLightbox} />
+        <Lightbox images={imageUrls} index={lightbox} onClose={() => setLightbox(null)} onNavigate={setLightbox} />
       )}
     </article>
   )

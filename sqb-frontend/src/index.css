@@ -6,12 +6,101 @@ html.dark {
   color-scheme: dark;
 }
 
+body {
+  @apply bg-bg text-text font-sans antialiased text-[15px];
+}
+
 @layer components {
-  .card { @apply bg-surface rounded-lg shadow-sm border border-border p-4; }
-  .btn { @apply inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors; }
+  /* Kiểu Facebook: card trắng bo 8px, bóng 0 1px 2px rgba(0,0,0,.2), không viền */
+  .card { @apply bg-surface rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.2)] dark:shadow-none dark:border dark:border-border p-4; }
+  /* Dropdown/popover: bóng sâu + fade + translateY(8px) */
+  .dropdown { @apply bg-surface rounded-lg shadow-[0_12px_28px_rgba(0,0,0,0.2)] dark:border dark:border-border;
+    animation: fb-drop .15s ease-out; }
+  .dropdown-item { @apply flex items-center gap-2.5 rounded-md px-3 py-2 text-[15px] font-medium cursor-pointer transition-colors duration-150 hover:bg-hoverBg; }
+  .btn { @apply inline-flex items-center justify-center rounded-md px-4 py-2 text-[15px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150; }
   .btn-primary { @apply btn bg-primary text-white hover:bg-primaryHover; }
-  .btn-ghost { @apply btn bg-transparent text-textMuted hover:bg-bg; }
+  /* Nút phụ xám kiểu FB (#E4E6EB / #3A3B3C) */
+  .btn-ghost { @apply btn bg-secondaryBtn text-text hover:bg-secondaryBtnHover; }
+  .btn-secondary { @apply btn bg-secondaryBtn text-text hover:bg-secondaryBtnHover; }
+  .btn-text { @apply btn bg-transparent text-textMuted hover:bg-hoverBg; }
   .input { @apply w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary; }
+  /* Ô tròn kiểu FB (search header, composer pill, comment box) */
+  .input-pill { @apply w-full rounded-full bg-secondaryBtn px-4 py-2 text-[15px] outline-none placeholder:text-textMuted focus:bg-secondaryBtn/80 dark:focus:bg-secondaryBtn; }
+  /* Bong bóng tin nhắn */
+  .bubble-in { @apply rounded-[18px] bg-secondaryBtn text-text; }
+  .bubble-out { @apply rounded-[18px] bg-sent text-white; }
+  /* Nút tròn xám 40px trên navbar */
+  .nav-btn { @apply relative w-10 h-10 rounded-full bg-secondaryBtn text-text flex items-center justify-center transition-colors duration-150 hover:bg-secondaryBtnHover; }
+  /* Badge đỏ số thông báo */
+  .nav-badge { @apply absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[11px] font-bold flex items-center justify-center; }
   .label { @apply block text-sm font-medium text-textMuted mb-1; }
   .error-text { @apply text-sm text-danger mt-1; }
+}
+
+@keyframes fb-drop {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fb-modal-pop {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes fb-like-pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+@keyframes fb-topbar {
+  0% { transform: translateX(-100%); }
+  55% { transform: translateX(-25%); }
+  100% { transform: translateX(110%); }
+}
+@keyframes fb-typing {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+
+@layer utilities {
+  /* Modal scale .95 -> 1 */
+  .animate-modal-pop { animation: fb-modal-pop .15s ease-out; }
+  /* Icon like nhảy khi bấm */
+  .animate-like-pop { animation: fb-like-pop .35s ease-out; }
+  /* Thanh tiến trình xanh chạy trên cùng (loading điều hướng/fetch) */
+  .top-progress { @apply fixed top-0 left-0 right-0 h-[3px] z-[100] bg-primary origin-left;
+    animation: fb-topbar 1.1s ease-in-out infinite; }
+  /* 3 chấm typing nhảy */
+  .typing-dot { @apply inline-block w-[7px] h-[7px] rounded-full bg-textMuted; animation: fb-typing 1.2s infinite; }
+  .typing-dot:nth-child(2) { animation-delay: .15s; }
+  .typing-dot:nth-child(3) { animation-delay: .3s; }
+  /* Skeleton shimmer quét sáng (thay pulse phẳng) */
+  .skeleton { @apply relative overflow-hidden rounded bg-secondaryBtn/70; }
+  .skeleton::after {
+    content: '';
+    @apply absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/50 dark:via-white/10 to-transparent;
+    animation: fb-shimmer 1.5s ease-in-out infinite;
+  }
+  /* Thanh cuộn mảnh kiểu FB cho sidebar/chat */
+  .fb-scroll::-webkit-scrollbar { width: 8px; }
+  .fb-scroll::-webkit-scrollbar-track { background: transparent; }
+  .fb-scroll::-webkit-scrollbar-thumb { @apply bg-border/70 rounded-full; }
+  .fb-scroll::-webkit-scrollbar-thumb:hover { @apply bg-textMuted/60; }
+}
+
+@keyframes fb-shimmer {
+  to { transform: translateX(100%); }
+}
+
+/* Fade nhẹ khi chuyển trang (120ms) */
+@keyframes fb-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in { animation: fb-fade-in .12s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in, .animate-modal-pop, .animate-like-pop { animation: none; }
+}
+
+/* Feedback nhấn nút như native app */
+@layer components {
+  .btn:active { @apply scale-[.98]; }
 }

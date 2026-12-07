@@ -19,7 +19,7 @@ function ResultCard({ item }: { item: SearchResultItem }) {
   if (item.type === 'USER' && item.user) {
     const u = item.user
     return (
-      <Link to={`/users/${u.user_id}`} className="card flex items-center gap-3 hover:bg-bg/50">
+      <Link to={`/users/${u.user_id}`} className="card flex items-center gap-3 hover:bg-hoverBg/50">
         <Avatar src={u.avatar_url} name={u.full_name} />
         <div className="min-w-0">
           <div className="font-semibold truncate">{u.full_name}</div>
@@ -33,7 +33,7 @@ function ResultCard({ item }: { item: SearchResultItem }) {
   if (item.type === 'POST' && item.post) {
     const p = item.post
     return (
-      <Link to={`/posts/${p.post_id}`} className="card block hover:bg-bg/50 space-y-1">
+      <Link to={`/posts/${p.post_id}`} className="card block hover:bg-hoverBg/50 space-y-1">
         <div className="flex items-center gap-2">
           <Avatar src={p.author_avatar_url} name={p.author_name} size={28} />
           <span className="text-sm font-semibold">{p.author_name}</span>
@@ -50,7 +50,7 @@ function ResultCard({ item }: { item: SearchResultItem }) {
   if (item.type === 'QUESTION' && item.question) {
     const q = item.question
     return (
-      <Link to={`/sessions/${q.subject_id}/practice`} className="card block hover:bg-bg/50 space-y-1">
+      <Link to={`/sessions/${q.subject_id}/practice`} className="card block hover:bg-hoverBg/50 space-y-1">
         <div className="flex items-center gap-2 text-xs">
           <Badge tone={q.status === 'APPROVED' ? 'success' : q.status === 'REJECTED' ? 'danger' : 'muted'}>{q.status}</Badge>
           <span className="text-textMuted">{q.subject_name} · {q.difficulty}</span>
@@ -66,7 +66,7 @@ function ResultCard({ item }: { item: SearchResultItem }) {
   if (item.type === 'SESSION' && item.session) {
     const s = item.session
     return (
-      <Link to={`/sessions/${s.session_id}/practice`} className="card block hover:bg-bg/50 space-y-1">
+      <Link to={`/sessions/${s.session_id}/practice`} className="card block hover:bg-hoverBg/50 space-y-1">
         <div className="flex items-center gap-2 text-xs">
           <Badge>{s.status}</Badge>
           <span className="text-textMuted">{s.subject_name}</span>
