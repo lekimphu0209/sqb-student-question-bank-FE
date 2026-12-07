@@ -1,0 +1,71 @@
+name: CI
+
+# Chạy kiểm tra build trên mọi push và pull request
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Hủy run cũ khi push commit mới lên cùng branch/PR
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build check (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sqb-frontend
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: sqb-frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Script "build" đã bao gồm typecheck: tsc -b && vite build
+      - name: Typecheck & build
+        run: npm run build
+
+      - name: Upload build artifact (dist)
+        if: matrix.node == 22
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: sqb-frontend/dist
+          retention-days: 7
+
+  docker-build-check:
+    name: Docker build check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Chỉ build để kiểm chứng Dockerfile, không push image
+      - name: Build image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: sqb-frontend
+          push: false
+          tags: sqb-frontend:ci-check
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
