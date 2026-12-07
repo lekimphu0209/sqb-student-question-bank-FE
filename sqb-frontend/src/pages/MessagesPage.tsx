@@ -1,11 +1,174 @@
-import { Link } from 'react-router-dom'
-import { useInfiniteQuery } from '@tanstack/react-query'
-import { Mail } from 'lucide-react'
-import { convApi } from '@/api/endpoints'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { EyeOff, Lock, Mail, MessageSquareText, Search, Users } from 'lucide-react'
+import { convApi, friendApi } from '@/api/endpoints'
+import type { Conversation } from '@/api/types'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
-import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo } from '@/components/ui'
+import { Avatar, CardSkeleton, EmptyState, ErrorBox, Modal, Spinner, timeAgo } from '@/components/ui'
+import ChatThread from '@/components/ChatThread'
+import { toast } from '@/lib/toast'
+
+// Modal tạo nhóm chat: tên nhóm + chọn thành viên từ danh sách bạn bè
+function CreateGroupModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const [name, setName] = useState('')
+  const [picked, setPicked] = useState<number[]>([])
+  const [err, setErr] = useState<string | null>(null)
+
+  const friends = useQuery({
+    queryKey: ['friends-for-group'],
+    queryFn: () => friendApi.list(null, 50),
+    enabled: open,
+  })
+
+  const create = useMutation({
+    mutationFn: () => convApi.createGroup(name.trim(), picked),
+    onSuccess: (c) => {
+      qc.invalidateQueries({ queryKey: ['conversations'] })
+      toast('Đã tạo nhóm chat', 'success')
+      onClose()
+      navigate(`/messages/${c.conversation_id}`)
+    },
+    onError: (e: Error) => setErr(e.message),
+  })
+
+  function toggle(id: number) {
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="Tạo nhóm chat">
+      <div>
+        <label className="label">Tên nhóm</label>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+      </div>
+      <div>
+        <label className="label">Thêm thành viên ({picked.length})</label>
+        <div className="max-h-56 overflow-y-auto space-y-0.5">
+          {friends.isPending && <CardSkeleton />}
+          {friends.isError && <ErrorBox error={friends.error} onRetry={() => friends.refetch()} />}
+          {friends.data?.items.map((f) => (
+            <label key={f.user_id} className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-hoverBg/60 cursor-pointer">
+              <input type="checkbox" checked={picked.includes(f.user_id)} onChange={() => toggle(f.user_id)} />
+              <Avatar src={f.avatar_url} name={f.full_name} size={30} />
+              <span className="text-sm truncate">{f.full_name}</span>
+            </label>
+          ))}
+          {friends.isSuccess && friends.data.items.length === 0 && (
+            <p className="text-xs text-textMuted px-2 py-3">Chưa có bạn bè — kết bạn trước để tạo nhóm.</p>
+          )}
+        </div>
+      </div>
+      {err && <p className="error-text">{err}</p>}
+      <div className="flex gap-2 justify-end">
+        <button className="btn-ghost" onClick={onClose}>Huỷ</button>
+        <button
+          className="btn-primary"
+          disabled={!name.trim() || picked.length === 0 || create.isPending}
+          onClick={() => create.mutate()}
+        >
+          {create.isPending ? 'Đang tạo...' : 'Tạo nhóm'}
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
+// Kho trò chuyện ẩn: mở bằng PIN -> xem danh sách -> bỏ ẩn
+function HiddenChats() {
+  const qc = useQueryClient()
+  const [unlocked, setUnlocked] = useState(false)
+  const [pinOpen, setPinOpen] = useState(false)
+  const [pin, setPin] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+
+  const hidden = useQuery({ queryKey: ['conv-hidden'], queryFn: convApi.hidden, enabled: unlocked })
+  const unlock = useMutation({
+    mutationFn: () => convApi.unlock(pin),
+    onSuccess: () => {
+      setPinOpen(false); setPin(''); setErr(null); setUnlocked(true)
+    },
+    onError: (e: Error) => setErr(e.message),
+  })
+  const unhide = useMutation({
+    mutationFn: (id: number) => convApi.unhide(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['conv-hidden'] })
+      qc.invalidateQueries({ queryKey: ['conversations'] })
+      toast('Đã bỏ ẩn cuộc trò chuyện', 'success')
+    },
+    onError: (e: Error) => toast(e.message, 'error'),
+  })
+
+  return (
+    <>
+      {!unlocked ? (
+        <button className="btn-ghost text-sm flex items-center gap-2" onClick={() => setPinOpen(true)}>
+          <Lock size={15} /> Trò chuyện ẩn
+        </button>
+      ) : (
+        <div className="card space-y-1">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-sm flex items-center gap-2">
+              <Lock size={14} /> Trò chuyện ẩn
+            </h3>
+            <button className="text-xs text-textMuted hover:underline" onClick={() => setUnlocked(false)}>
+              Khoá lại
+            </button>
+          </div>
+          {hidden.isPending && <CardSkeleton />}
+          {hidden.isError && <ErrorBox error={hidden.error} onRetry={() => hidden.refetch()} />}
+          {hidden.isSuccess && (hidden.data.items?.length ?? 0) === 0 && (
+            <p className="text-xs text-textMuted">Không có cuộc trò chuyện nào đang ẩn.</p>
+          )}
+          {hidden.data?.items?.map((c) => (
+            <div key={c.conversation_id} className="flex items-center gap-3 py-1.5">
+              <Avatar src={c.display_avatar_url} name={c.display_name} size={36} />
+              <span className="flex-1 truncate text-sm font-medium">{c.display_name}</span>
+              <button
+                className="btn-ghost text-xs"
+                disabled={unhide.isPending}
+                onClick={() => unhide.mutate(c.conversation_id)}
+              >
+                Bỏ ẩn
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Modal open={pinOpen} onClose={() => setPinOpen(false)} title="Mở kho trò chuyện ẩn">
+        <p className="text-xs text-textMuted">Nhập mã PIN đã đặt trong Cài đặt → Bảo mật.</p>
+        <input
+          type="password" inputMode="numeric" className="input" maxLength={8} autoFocus
+          placeholder="PIN (4-8 chữ số)"
+          value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+          onKeyDown={(e) => e.key === 'Enter' && pin.length >= 4 && unlock.mutate()}
+        />
+        {err && <p className="error-text">{err}</p>}
+        <div className="flex gap-2 justify-end">
+          <button className="btn-ghost" onClick={() => setPinOpen(false)}>Huỷ</button>
+          <button
+            className="btn-primary"
+            disabled={pin.length < 4 || unlock.isPending}
+            onClick={() => unlock.mutate()}
+          >
+            {unlock.isPending ? 'Đang mở...' : 'Mở khoá'}
+          </button>
+        </div>
+      </Modal>
+    </>
+  )
+}
 
 export default function MessagesPage() {
+  const qc = useQueryClient()
+  const navigate = useNavigate()
+  const [groupOpen, setGroupOpen] = useState(false)
+  const [sel, setSel] = useState<Conversation | null>(null)
+  const [kw, setKw] = useState('')
   const q = useInfiniteQuery({
     queryKey: ['conversations'],
     queryFn: ({ pageParam }) => convApi.list(pageParam, 20),
@@ -14,50 +177,126 @@ export default function MessagesPage() {
   })
   const sentinel = useInfiniteScroll(q)
 
+  // Ẩn conversation vào kho bí mật
+  const hide = useMutation({
+    mutationFn: (id: number) => convApi.hide(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['conversations'] })
+      toast('Đã ẩn cuộc trò chuyện', 'success')
+    },
+    onError: (e: Error) => toast(e.message, 'error'),
+  })
+
   const items = q.data?.pages.flatMap((p) => p.items) ?? []
+  const filtered = kw.trim()
+    ? items.filter((c) => c.display_name.toLowerCase().includes(kw.trim().toLowerCase()))
+    : items
+
+  // Desktop: chọn hiển thị inline trong cột giữa; mobile: điều hướng sang trang chat
+  function pick(c: Conversation) {
+    if (window.matchMedia('(min-width: 1024px)').matches) setSel(c)
+    else navigate(`/messages/${c.conversation_id}`)
+  }
 
   return (
-    <>
-      <h1 className="text-xl font-bold">Tin nhắn</h1>
-      {q.isPending && <CardSkeleton />}
-      {q.isError && <ErrorBox error={q.error} onRetry={() => q.refetch()} />}
-      {q.isSuccess && items.length === 0 && (
-        <EmptyState icon={<Mail size={32} />}>
-          Chưa có cuộc trò chuyện nào. Vào trang cá nhân của bạn bè để bắt đầu nhắn tin.
-        </EmptyState>
+    <div className="lg:flex lg:h-[calc(100vh-56px)]">
+      {/* Cột trái: danh sách hội thoại */}
+      <aside className="lg:w-[360px] lg:shrink-0 lg:border-r lg:border-border bg-surface flex flex-col">
+        <div className="p-3 space-y-3">
+          <div className="flex items-center justify-between">
+            <h1 className="text-2xl font-bold">Đoạn chat</h1>
+            <div className="flex items-center gap-1">
+              <HiddenChats />
+              <button className="nav-btn !w-9 !h-9" title="Tạo nhóm" onClick={() => setGroupOpen(true)}>
+                <Users size={17} />
+              </button>
+            </div>
+          </div>
+          <div className="relative">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-textMuted pointer-events-none" />
+            <input
+              className="input-pill !pl-9"
+              placeholder="Tìm kiếm trên Messenger"
+              value={kw}
+              onChange={(e) => setKw(e.target.value)}
+            />
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto fb-scroll px-2 pb-2">
+          {q.isPending && <CardSkeleton />}
+          {q.isError && <ErrorBox error={q.error} onRetry={() => q.refetch()} />}
+          {q.isSuccess && items.length === 0 && (
+            <EmptyState icon={<Mail size={32} />}>
+              Chưa có cuộc trò chuyện nào. Vào trang cá nhân của bạn bè để bắt đầu nhắn tin.
+            </EmptyState>
+          )}
+          {filtered.map((c) => (
+            <button
+              key={c.conversation_id}
+              className={`w-full flex items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-150 hover:bg-hoverBg ${
+                sel?.conversation_id === c.conversation_id ? 'bg-primary/10' : ''
+              }`}
+              onClick={() => pick(c)}
+            >
+              <Avatar src={c.display_avatar_url} name={c.display_name} size={48} />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`truncate ${c.unread_count > 0 ? 'font-bold' : 'font-medium'}`}>{c.display_name}</span>
+                  {c.last_message && (
+                    <span className="text-xs text-textMuted shrink-0">{timeAgo(c.last_message.created_at)}</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className={`text-sm truncate flex-1 ${c.unread_count > 0 ? 'text-text font-semibold' : 'text-textMuted'}`}>
+                    {c.last_message?.content ?? 'Chưa có tin nhắn'}
+                  </span>
+                  {c.unread_count > 0 && <span className="w-2.5 h-2.5 rounded-full bg-primary shrink-0" />}
+                </div>
+              </div>
+              <button
+                className="p-2 rounded-full text-textMuted hover:bg-secondaryBtn shrink-0"
+                title="Ẩn vào kho bí mật"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  hide.mutate(c.conversation_id)
+                }}
+              >
+                <EyeOff size={15} />
+              </button>
+            </button>
+          ))}
+          <div ref={sentinel} className="py-2 flex justify-center">
+            {q.isFetchingNextPage && <Spinner label="" />}
+          </div>
+        </div>
+      </aside>
+
+      {/* Cột giữa: khung chat (chỉ desktop) */}
+      <section className="hidden lg:flex flex-1 flex-col min-w-0 bg-bg">
+        {sel ? (
+          <div className="flex-1 min-h-0">
+            <ChatThread conversationId={sel.conversation_id} compact />
+          </div>
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center text-textMuted gap-3">
+            <MessageSquareText size={48} className="text-textMuted/40" />
+            <p className="text-sm">Chọn một cuộc trò chuyện để bắt đầu nhắn tin</p>
+          </div>
+        )}
+      </section>
+
+      {/* Cột phải: thông tin người chat (xl) */}
+      {sel && (
+        <aside className="hidden xl:flex w-[300px] shrink-0 border-l border-border bg-surface flex-col items-center py-6 gap-2">
+          <Avatar src={sel.display_avatar_url} name={sel.display_name} size={80} />
+          <div className="text-lg font-semibold text-center px-4">{sel.display_name}</div>
+          <div className="text-xs text-textMuted">
+            {sel.type === 'GROUP' ? `Nhóm · ${sel.member_count} thành viên` : 'Trò chuyện trực tiếp'}
+          </div>
+        </aside>
       )}
 
-      <div className="space-y-1">
-        {items.map((c) => (
-          <Link
-            key={c.conversation_id}
-            to={`/messages/${c.conversation_id}`}
-            className="card flex items-center gap-3 hover:bg-bg/60"
-          >
-            <Avatar src={c.display_avatar_url} name={c.display_name} />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className={`truncate ${c.unread_count > 0 ? 'font-bold' : 'font-semibold'}`}>{c.display_name}</span>
-                {c.last_message && (
-                  <span className="text-xs text-textMuted shrink-0">{timeAgo(c.last_message.created_at)}</span>
-                )}
-              </div>
-              <div className={`text-sm truncate ${c.unread_count > 0 ? 'text-text font-medium' : 'text-textMuted'}`}>
-                {c.last_message?.content ?? 'Chưa có tin nhắn'}
-              </div>
-            </div>
-            {c.unread_count > 0 && (
-              <span className="bg-primary text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center">
-                {c.unread_count}
-              </span>
-            )}
-          </Link>
-        ))}
-      </div>
-
-      <div ref={sentinel} className="py-2 flex justify-center">
-        {q.isFetchingNextPage && <Spinner label="" />}
-      </div>
-    </>
+      <CreateGroupModal open={groupOpen} onClose={() => setGroupOpen(false)} />
+    </div>
   )
 }

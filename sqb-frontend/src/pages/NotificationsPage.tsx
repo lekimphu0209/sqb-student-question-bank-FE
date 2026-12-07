@@ -75,7 +75,7 @@ export default function NotificationsPage() {
           <button
             key={n.notification_id}
             onClick={() => open(n)}
-            className={`card w-full text-left flex gap-3 items-start transition-colors hover:bg-bg/60 ${!n.read_at ? 'border-l-4 border-l-primary' : ''}`}
+            className={`card w-full text-left flex gap-3 items-start transition-colors hover:bg-hoverBg/60 ${!n.read_at ? 'border-l-4 border-l-primary' : ''}`}
           >
             <div className="relative shrink-0">
               {(() => {
