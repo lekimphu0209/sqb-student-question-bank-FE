@@ -5,8 +5,9 @@ import { badgeApi, blockApi, convApi, followApi, friendApi, postApi, userApi } f
 import type { CursorPage, FollowUser, Profile } from '@/api/types'
 import { useAuthStore } from '@/store/auth'
 import PostCard from '@/components/PostCard'
+import PostComposer from '@/components/PostComposer'
 import ReportModal from '@/components/ReportModal'
-import { Avatar, EmptyState, ErrorBox, Modal, Spinner } from '@/components/ui'
+import { Avatar, Badge, EmptyState, ErrorBox, Modal, Spinner, timeAgo } from '@/components/ui'
 import { uploadImages } from '@/lib/upload'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { toast } from '@/lib/toast'
@@ -98,7 +99,7 @@ function FollowListModal({ tab, onClose }: { tab: 'followers' | 'following'; onC
             key={u.user_id}
             to={`/users/${u.user_id}`}
             onClick={onClose}
-            className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-bg"
+            className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-hoverBg"
           >
             <Avatar src={u.avatar_url} name={u.full_name} size={36} />
             <div className="min-w-0">
@@ -209,6 +210,98 @@ function EditProfileModal({ profile, open, onClose }: { profile: Profile; open: 
   )
 }
 
+// Danh sách câu hỏi đã đề xuất của user (GET /users/{id}/questions)
+function ProfileQuestions({ userId }: { userId: number }) {
+  const q = useInfiniteQuery({
+    queryKey: ['user-questions', userId],
+    queryFn: ({ pageParam }) => userApi.questions(userId, pageParam as string | null, 10),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => (last.pagination.has_next ? last.pagination.after : undefined),
+  })
+  const sentinel = useInfiniteScroll(q)
+  const items = q.data?.pages.flatMap((pg) => pg.items) ?? []
+
+  if (q.isPending) return null
+  if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />
+  if (items.length === 0) return null
+
+  return (
+    <>
+      <h2 className="font-semibold">Câu hỏi đã đề xuất</h2>
+      <div className="card !p-0 divide-y divide-border">
+        {items.map((qq) => (
+          <div key={qq.question_id} className="px-4 py-3 space-y-1">
+            <div className="flex items-center gap-2 text-xs text-textMuted">
+              <span className="font-mono">{qq.question_code}</span>
+              {qq.source && (
+                <Badge tone={qq.source === 'LLM' ? 'primary' : 'muted'}>
+                  {qq.source === 'LLM' ? 'AI' : 'Người viết'}
+                </Badge>
+              )}
+            </div>
+            <p className="text-sm line-clamp-2">{qq.content}</p>
+          </div>
+        ))}
+      </div>
+      <div ref={sentinel} className="py-1 flex justify-center">
+        {q.isFetchingNextPage && <Spinner label="" />}
+      </div>
+    </>
+  )
+}
+
+// Danh sách phiên đề xuất của user trên profile (RESOLVED → luyện tập; của mình → chi tiết phiên)
+function ProfileSessions({ userId, isMe }: { userId: number; isMe: boolean }) {
+  const q = useInfiniteQuery({
+    queryKey: ['user-sessions', userId],
+    queryFn: ({ pageParam }) => userApi.sessions(userId, pageParam as number | null, 10),
+    initialPageParam: null as number | null,
+    getNextPageParam: (last) =>
+      last.pagination?.has_next && last.pagination.after != null ? Number(last.pagination.after) : undefined,
+  })
+  const sentinel = useInfiniteScroll(q)
+  const items = q.data?.pages.flatMap((p) => p.contents) ?? []
+
+  if (q.isPending) return <Spinner />
+  if (q.isError || items.length === 0) return null
+
+  return (
+    <>
+      <h2 className="font-semibold">Phiên câu hỏi</h2>
+      {items.map((s) => {
+        const resolved = s.status === 'RESOLVED'
+        const to = resolved ? `/sessions/${s.session_id}/practice` : isMe ? `/questions/my-submissions/${s.session_id}` : undefined
+        const inner = (
+          <>
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-sm">Phiên #{s.session_id}</span>
+              {s.status && (
+                <span className={`text-xs ${resolved ? 'text-success' : 'text-textMuted'}`}>
+                  {resolved ? 'Đã duyệt' : s.status === 'PENDING' ? 'Chờ duyệt' : 'Đang duyệt'}
+                </span>
+              )}
+              <span className="text-xs text-textMuted ml-auto">
+                {(s.questions_count ?? s.question_counts ?? 0)} câu · {timeAgo(s.created_at)}
+              </span>
+            </div>
+            <div className="text-xs text-textMuted">{s.subject_name}</div>
+          </>
+        )
+        return to ? (
+          <Link key={s.session_id} to={to} className="card block hover:bg-hoverBg/50 space-y-1">
+            {inner}
+          </Link>
+        ) : (
+          <div key={s.session_id} className="card space-y-1">{inner}</div>
+        )
+      })}
+      <div ref={sentinel} className="py-1 flex justify-center">
+        {q.isFetchingNextPage && <Spinner label="" />}
+      </div>
+    </>
+  )
+}
+
 export default function ProfilePage() {
   const { userId } = useParams()
   const me = useAuthStore((s) => s.user)
@@ -221,6 +314,12 @@ export default function ProfilePage() {
 
   const [editOpen, setEditOpen] = useState(false)
   const [followTab, setFollowTab] = useState<'followers' | 'following' | null>(null)
+  const [tab, setTab] = useState<'posts' | 'intro' | 'friends'>('posts')
+  const friends = useQuery({
+    queryKey: ['friends', 'me', userId],
+    queryFn: () => friendApi.list(null, 50),
+    enabled: tab === 'friends' && isMe,
+  })
 
   const badges = useQuery({
     queryKey: ['badges', isMe ? 'me' : userId],
@@ -249,49 +348,146 @@ export default function ProfilePage() {
     ['Huy hiệu', p.badges_count],
   ]
 
+  const tabs = [
+    { key: 'posts' as const, label: 'Bài viết' },
+    { key: 'intro' as const, label: 'Giới thiệu' },
+    ...(isMe ? [{ key: 'friends' as const, label: 'Bạn bè' }] : []),
+  ]
+
   return (
-    <>
-      <div className="card overflow-hidden p-0">
-        <div className="h-32 bg-primary/20" style={p.cover_url ? { backgroundImage: `url(${p.cover_url})`, backgroundSize: 'cover' } : {}} />
-        <div className="px-4 pb-4">
-          <div className="-mt-10 mb-2">
-            <Avatar src={p.avatar_url} name={p.full_name} size={80} />
-          </div>
-          <h1 className="text-xl font-bold">{p.full_name}</h1>
-          <p className="text-sm text-textMuted">
-            {p.role} · {p.student_lecturer_code}
-            {p.email && ` · ${p.email}`}
-          </p>
-          {p.bio && <p className="mt-2 text-sm">{p.bio}</p>}
-          {isMe ? (
-            <button className="btn-ghost mt-3" onClick={() => setEditOpen(true)}>
-              <Pencil size={14} className="inline mr-1.5 -mt-0.5" />Chỉnh sửa hồ sơ
-            </button>
-          ) : (
-            <RelationActions userId={Number(userId)} />
-          )}
-          <div className="mt-3 grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
-            {stats.map(([label, val]) => {
-              const tab = label === 'Người theo dõi' ? 'followers' : label === 'Đang theo dõi' ? 'following' : null
-              return isMe && tab !== null ? (
-                <button
-                  key={label}
-                  className="bg-bg rounded-md py-2 hover:bg-border/60 transition"
-                  onClick={() => setFollowTab(tab)}
-                >
-                  <div className="font-semibold">{val}</div>
-                  <div className="text-xs text-textMuted">{label}</div>
+    <div className="mx-auto max-w-[1080px] px-4 pb-6 space-y-4">
+      {/* Header kiểu FB: cover 16:6 + avatar 168 + tab bar */}
+      <div className="card !p-0 overflow-hidden">
+        <div
+          className="aspect-[16/6] bg-gradient-to-b from-primary/40 to-primary/15 bg-cover bg-center"
+          style={p.cover_url ? { backgroundImage: `url(${p.cover_url})` } : {}}
+        />
+        <div className="px-4 sm:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-4 -mt-12 sm:-mt-[84px] pb-4 border-b border-border">
+            <div className="rounded-full ring-4 ring-surface w-fit">
+              <Avatar src={p.avatar_url} name={p.full_name} size={168} />
+            </div>
+            <div className="flex-1 min-w-0 sm:pb-1">
+              <h1 className="text-3xl font-bold">{p.full_name}</h1>
+              <p className="text-[15px] text-textMuted">
+                {p.friends_count} bạn bè ·{' '}
+                {isMe ? (
+                  <button className="hover:underline" onClick={() => setFollowTab('followers')}>
+                    {p.followers_count} người theo dõi
+                  </button>
+                ) : (
+                  `${p.followers_count} người theo dõi`
+                )}
+                {isMe ? (
+                  <>
+                    {' · '}
+                    <button className="hover:underline" onClick={() => setFollowTab('following')}>
+                      {p.following_count} đang theo dõi
+                    </button>
+                  </>
+                ) : (
+                  ` · ${p.following_count} đang theo dõi`
+                )}
+              </p>
+              <p className="text-sm text-textMuted">
+                {p.role} · {p.student_lecturer_code}
+                {p.school_faculty ? ` · ${p.school_faculty}` : ''}
+              </p>
+            </div>
+            <div className="shrink-0 sm:pb-1">
+              {isMe ? (
+                <button className="btn-secondary" onClick={() => setEditOpen(true)}>
+                  <Pencil size={14} className="inline mr-1.5 -mt-0.5" />Chỉnh sửa trang cá nhân
                 </button>
               ) : (
-                <div key={label} className="bg-bg rounded-md py-2">
-                  <div className="font-semibold">{val}</div>
-                  <div className="text-xs text-textMuted">{label}</div>
+                <RelationActions userId={Number(userId)} />
+              )}
+            </div>
+          </div>
+          {/* Tab bar gạch chân xanh kiểu FB */}
+          <nav className="flex gap-1">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                className={`px-4 py-3 font-semibold text-[15px] border-b-[3px] -mb-px transition-colors duration-150 rounded-t-md ${
+                  tab === t.key ? 'border-primary text-primary' : 'border-transparent text-textMuted hover:bg-hoverBg'
+                }`}
+                onClick={() => setTab(t.key)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </div>
+
+      {tab === 'posts' && (
+        <div className="grid lg:grid-cols-[360px_1fr] gap-4 items-start">
+          {/* Cột trái: Giới thiệu + huy hiệu */}
+          <div className="space-y-4">
+            <div className="card space-y-2">
+              <h3 className="text-lg font-bold">Giới thiệu</h3>
+              {p.bio && <p className="text-sm">{p.bio}</p>}
+              {p.school_faculty && <p className="text-sm text-textMuted">Học tại {p.school_faculty}</p>}
+              {p.major && <p className="text-sm text-textMuted">Ngành {p.major}</p>}
+              {p.email && <p className="text-sm text-textMuted">{p.email}</p>}
+              <p className="text-sm text-textMuted">
+                {p.gamification_points} điểm · {p.total_proposed_questions} câu hỏi đề xuất · {p.badges_count} huy hiệu
+              </p>
+            </div>
+            {badges.data && badges.data.length > 0 && (
+              <div className="card">
+                <h3 className="text-lg font-bold mb-2">Huy hiệu</h3>
+                <div className="grid grid-cols-3 gap-2">
+                  {badges.data.slice(0, 9).map((b) => (
+                    <div key={b.badge_id} title={`${b.name} — ${b.description}`} className="text-center">
+                      {b.icon_url ? (
+                        <img src={b.icon_url} alt="" className="w-12 h-12 mx-auto object-contain" />
+                      ) : (
+                        <Award size={42} className="mx-auto text-warning" />
+                      )}
+                      <div className="text-[11px] font-medium mt-1 truncate">{b.name}</div>
+                    </div>
+                  ))}
                 </div>
-              )
-            })}
+              </div>
+            )}
+          </div>
+
+          {/* Cột phải: composer + phiên/câu hỏi + bài viết */}
+          <div className="space-y-4 min-w-0">
+            {isMe && <PostComposer />}
+            <ProfileSessions userId={p.user_id} isMe={isMe} />
+            <ProfileQuestions userId={p.user_id} />
+            {posts.isPending && <Spinner />}
+            {posts.isError && <ErrorBox error={posts.error} onRetry={() => posts.refetch()} />}
+            {posts.isSuccess && items.length === 0 && (
+              <EmptyState icon={<FileText size={32} />}>Chưa có bài viết nào.</EmptyState>
+            )}
+            {items.map((post) => (
+              <PostCard key={post.post_id} post={post} />
+            ))}
+            <div ref={sentinel} className="py-2 flex justify-center">
+              {posts.isFetchingNextPage && <Spinner label="" />}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'intro' && (
+        <div className="card space-y-4">
+          <h3 className="text-lg font-bold">Giới thiệu</h3>
+          {p.bio && <p className="text-sm">{p.bio}</p>}
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+            {stats.map(([label, val]) => (
+              <div key={label} className="bg-bg rounded-md py-2">
+                <div className="font-semibold">{val}</div>
+                <div className="text-xs text-textMuted">{label}</div>
+              </div>
+            ))}
           </div>
           {badges.data && badges.data.length > 0 && (
-            <div className="mt-4">
+            <div>
               <div className="text-sm font-semibold mb-2">Huy hiệu</div>
               <div className="flex flex-wrap gap-2">
                 {badges.data.map((b) => (
@@ -314,21 +510,38 @@ export default function ProfilePage() {
               </div>
             </div>
           )}
+          <ProfileSessions userId={p.user_id} isMe={isMe} />
+          <ProfileQuestions userId={p.user_id} />
         </div>
-      </div>
+      )}
 
-      <h2 className="font-semibold">Bài viết</h2>
-      {posts.isPending && <Spinner />}
-      {posts.isError && <ErrorBox error={posts.error} onRetry={() => posts.refetch()} />}
-      {posts.isSuccess && items.length === 0 && <EmptyState icon={<FileText size={32} />}>Chưa có bài viết nào.</EmptyState>}
-      {items.map((post) => (
-        <PostCard key={post.post_id} post={post} />
-      ))}
-      <div ref={sentinel} className="py-2 flex justify-center">
-        {posts.isFetchingNextPage && <Spinner label="" />}
-      </div>
+      {tab === 'friends' && isMe && (
+        <div className="card">
+          <h3 className="text-lg font-bold mb-3">Bạn bè · {p.friends_count}</h3>
+          {friends.isPending && <Spinner />}
+          {friends.isError && <ErrorBox error={friends.error} onRetry={() => friends.refetch()} />}
+          {friends.isSuccess && friends.data.items.length === 0 && (
+            <EmptyState>Chưa có bạn bè nào.</EmptyState>
+          )}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            {friends.data?.items.map((f) => (
+              <Link key={f.user_id} to={`/users/${f.user_id}`} className="rounded-lg border border-border overflow-hidden hover:shadow-md transition">
+                {f.avatar_url ? (
+                  <img src={f.avatar_url} alt="" className="w-full aspect-square object-cover" />
+                ) : (
+                  <div className="w-full aspect-square bg-primary/10 text-primary flex items-center justify-center text-4xl font-bold">
+                    {f.full_name?.[0]?.toUpperCase()}
+                  </div>
+                )}
+                <div className="p-2 text-sm font-semibold truncate">{f.full_name}</div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {isMe && <EditProfileModal profile={p} open={editOpen} onClose={() => setEditOpen(false)} />}
       {isMe && followTab && <FollowListModal tab={followTab} onClose={() => setFollowTab(null)} />}
-    </>
+    </div>
   )
 }

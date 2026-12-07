@@ -52,7 +52,7 @@ export default function LecturerReviewPage() {
       {q.isSuccess && items.length === 0 && <EmptyState>Không có phiên nào chờ duyệt.</EmptyState>}
 
       {items.map((s) => (
-        <Link key={s.session_id} to={`/lecturer/review/${s.session_id}`} className="card block hover:bg-bg/50 space-y-2">
+        <Link key={s.session_id} to={`/lecturer/review/${s.session_id}`} className="card block hover:bg-hoverBg/50 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <Avatar src={s.author?.avatar_url} name={s.author?.full_name ?? '?'} size={32} />

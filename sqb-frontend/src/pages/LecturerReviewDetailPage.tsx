@@ -1,10 +1,125 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { reviewApi } from '@/api/endpoints'
+import { practiceApi, reviewApi } from '@/api/endpoints'
 import type { PracticeOption, PracticeQuestion, ReviewQuestion } from '@/api/types'
 import { Badge, CardSkeleton, EmptyState, ErrorBox, Modal } from '@/components/ui'
-import { AlertTriangle, ArrowLeft, Check, Pencil, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Bug, Check, Pencil, Sparkles, X } from 'lucide-react'
+
+// Panel AI gợi ý + thẩm định báo lỗi (Game 5) cho từng câu hỏi
+function QuestionExtras({ q, onChanged }: { q: ReviewQuestion; onChanged: () => void }) {
+  const [showErrors, setShowErrors] = useState(false)
+  const [aiText, setAiText] = useState<string | null>(null)
+  const [aiErr, setAiErr] = useState<string | null>(null)
+  const [note, setNote] = useState<Record<number, string>>({})
+
+  const ratings = useQuery({
+    queryKey: ['question-ratings', q.question_id],
+    queryFn: () => practiceApi.ratings(q.question_id),
+    enabled: showErrors,
+  })
+
+  // AI: gợi ý chỉnh sửa câu hỏi -> xem trước -> áp dụng
+  const refine = useMutation({
+    mutationFn: () => reviewApi.aiRefine(q.question_id),
+    onSuccess: (d) => {
+      setAiErr(null)
+      setAiText(JSON.stringify(d.refined ?? d, null, 2))
+    },
+    onError: (e: Error) => setAiErr(e.message),
+  })
+  const apply = useMutation({
+    mutationFn: () => reviewApi.aiApply(q.question_id, JSON.parse(aiText ?? '{}')),
+    onSuccess: () => {
+      setAiText(null)
+      onChanged()
+    },
+    onError: (e: Error) => setAiErr(e.message),
+  })
+
+  // Game 5: xác nhận / bác bỏ báo lỗi câu hỏi
+  const reviewErr = useMutation({
+    mutationFn: ({ uid, isErr }: { uid: number; isErr: boolean }) =>
+      reviewApi.reviewError(q.question_id, uid, isErr, note[uid]?.trim() || undefined),
+    onSuccess: () => ratings.refetch(),
+    onError: (e: Error) => setAiErr(e.message),
+  })
+
+  const errorRatings = (ratings.data?.items ?? []).filter((r) => r.is_error || r.rating === 0)
+
+  return (
+    <div className="space-y-2 pt-1">
+      <div className="flex gap-2">
+        <button
+          className="btn-ghost text-xs flex items-center gap-1"
+          onClick={() => refine.mutate()}
+          disabled={refine.isPending}
+        >
+          <Sparkles size={13} /> {refine.isPending ? 'AI đang gợi ý...' : 'AI gợi ý sửa'}
+        </button>
+        <button
+          className="btn-ghost text-xs flex items-center gap-1"
+          onClick={() => setShowErrors((v) => !v)}
+        >
+          <Bug size={13} /> {showErrors ? 'Ẩn báo lỗi' : 'Báo lỗi từ SV'}
+        </button>
+      </div>
+
+      {aiErr && <p className="error-text">{aiErr}</p>}
+      {aiText && (
+        <div className="space-y-2">
+          <pre className="text-xs bg-bg rounded p-2 overflow-x-auto whitespace-pre-wrap">{aiText}</pre>
+          <div className="flex gap-2">
+            <button className="btn-ghost text-xs" onClick={() => setAiText(null)}>Bỏ qua</button>
+            <button className="btn-primary !py-1 text-xs" disabled={apply.isPending} onClick={() => apply.mutate()}>
+              {apply.isPending ? 'Đang áp dụng...' : 'Áp dụng gợi ý AI'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showErrors && (
+        <div className="space-y-2">
+          {ratings.isPending && <CardSkeleton />}
+          {ratings.isError && <ErrorBox error={ratings.error} onRetry={() => ratings.refetch()} />}
+          {ratings.isSuccess && errorRatings.length === 0 && (
+            <p className="text-xs text-textMuted">Chưa có báo lỗi nào.</p>
+          )}
+          {errorRatings.map((r) => (
+            <div key={r.user_id} className="rounded border border-warning/40 bg-warning/5 px-3 py-2 space-y-1.5">
+              <div className="text-xs">
+                <b>User #{r.user_id}</b> · {r.rating}★{r.is_error && ' · báo lỗi'}
+                {r.comment && <span className="text-textMuted"> — “{r.comment}”</span>}
+              </div>
+              <input
+                className="input !py-1 text-xs"
+                placeholder="Ghi chú thẩm định (tuỳ chọn)"
+                value={note[r.user_id] ?? ''}
+                onChange={(e) => setNote((n) => ({ ...n, [r.user_id]: e.target.value }))}
+              />
+              <div className="flex gap-2">
+                <button
+                  className="btn-primary !py-0.5 !px-2 text-xs"
+                  disabled={reviewErr.isPending}
+                  onClick={() => reviewErr.mutate({ uid: r.user_id, isErr: true })}
+                >
+                  Xác nhận lỗi
+                </button>
+                <button
+                  className="btn-ghost !py-0.5 !px-2 text-xs"
+                  disabled={reviewErr.isPending}
+                  onClick={() => reviewErr.mutate({ uid: r.user_id, isErr: false })}
+                >
+                  Bác bỏ
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 // Modal sửa câu hỏi trước khi duyệt (PUT /questions/{id})
 function EditQuestionModal({
@@ -91,11 +206,13 @@ function QuestionReviewCard({
   selected,
   onToggle,
   onEdit,
+  onChanged,
 }: {
   q: ReviewQuestion
   selected: boolean
   onToggle: () => void
   onEdit: () => void
+  onChanged: () => void
 }) {
   const reviewed = !!q.status && q.status !== 'PENDING'
   return (
@@ -133,6 +250,7 @@ function QuestionReviewCard({
             ))}
           </div>
           {q.explanation && <p className="text-xs text-textMuted">Giải thích: {q.explanation}</p>}
+          <QuestionExtras q={q} onChanged={onChanged} />
         </div>
       </div>
     </div>
@@ -269,6 +387,7 @@ export default function LecturerReviewDetailPage() {
           selected={selected.has(item.question_id)}
           onToggle={() => toggle(item.question_id)}
           onEdit={() => setEditQ(item)}
+          onChanged={invalidate}
         />
       ))}
 

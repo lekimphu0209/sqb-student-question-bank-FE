@@ -1,18 +1,208 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { badgeApi, gameApi, subjectApi } from '@/api/endpoints'
+import { badgeApi, gameApi, sessionApi, subjectApi } from '@/api/endpoints'
 import { Avatar, Badge, CardSkeleton, EmptyState, ErrorBox, Tabs, timeAgo } from '@/components/ui'
-import { CheckCircle2, Medal, PartyPopper } from 'lucide-react'
+import { CheckCircle2, Gamepad2, Medal, PartyPopper } from 'lucide-react'
+import type { Submission } from '@/api/types'
+import { toast } from '@/lib/toast'
 
 // Màu huy chương top 1-3 (vàng/bạc/đồng) — hex trung tính, không đụng token theme
 const MEDAL_CLASS = ['text-yellow-500', 'text-slate-400', 'text-amber-600']
 
 const TABS = [
+  { key: 'play', label: 'Chơi minigame' },
   { key: 'leaderboard', label: 'Bảng xếp hạng' },
   { key: 'predictions', label: 'Dự đoán của tôi' },
   { key: 'badges', label: 'Huy hiệu' },
 ]
+
+// Khung chung cho 1 game đặt dự đoán
+function GameCard({
+  title,
+  desc,
+  children,
+  onSubmit,
+  pending,
+  error,
+  disabled,
+}: {
+  title: string
+  desc: string
+  children: React.ReactNode
+  onSubmit: () => void
+  pending: boolean
+  error?: string
+  disabled?: boolean
+}) {
+  return (
+    <div className="card space-y-2">
+      <div>
+        <div className="font-semibold text-sm flex items-center gap-2">
+          <Gamepad2 size={15} className="text-primary" /> {title}
+        </div>
+        <div className="text-xs text-textMuted">{desc}</div>
+      </div>
+      {children}
+      {error && <p className="error-text">{error}</p>}
+      <button className="btn-primary w-full" disabled={disabled || pending} onClick={onSubmit}>
+        {pending ? 'Đang đặt...' : 'Đặt dự đoán'}
+      </button>
+    </div>
+  )
+}
+
+// Tab chơi minigame: Game 1 (số SV nộp bài), Game 2 (câu LLM/người được duyệt), Game 4 (quy mô ngân hàng), Game 6 (thứ 7)
+function PlayTab() {
+  const qc = useQueryClient()
+  const [err, setErr] = useState<Record<string, string>>({})
+  const done = (key: string) => () => {
+    setErr((e) => ({ ...e, [key]: '' }))
+    qc.invalidateQueries({ queryKey: ['my-predictions'] })
+    qc.invalidateQueries({ queryKey: ['game1-classes'] })
+    toast('Đã ghi nhận dự đoán của bạn!', 'success')
+  }
+  const fail = (key: string) => (e: Error) => setErr((x) => ({ ...x, [key]: e.message }))
+
+  // ---- Game 1: đoán số SV nộp bài ngày mai ----
+  const classes = useQuery({ queryKey: ['game1-classes'], queryFn: gameApi.game1Classes })
+  const [classId, setClassId] = useState<number | ''>('')
+  const [cnt1, setCnt1] = useState('')
+  const g1 = useMutation({
+    mutationFn: () => gameApi.predictParticipants(Number(classId), Number(cnt1)),
+    onSuccess: done('g1'),
+    onError: fail('g1'),
+  })
+
+  // ---- Game 2: đoán số câu LLM/con người được duyệt của 1 phiên ----
+  const subs = useQuery({ queryKey: ['g2-sessions'], queryFn: () => sessionApi.mySubmissions(null, 20) })
+  const sessions: Submission[] = subs.data?.items ?? subs.data?.content ?? []
+  const [sessId, setSessId] = useState<number | ''>('')
+  const [llm, setLlm] = useState('')
+  const [human, setHuman] = useState('')
+  const g2 = useMutation({
+    mutationFn: () => gameApi.predictApprovedQuestions(Number(sessId), Number(llm || 0), Number(human || 0)),
+    onSuccess: done('g2'),
+    onError: fail('g2'),
+  })
+
+  // ---- Game 4: đoán quy mô ngân hàng câu hỏi cuối kỳ ----
+  const subjects = useQuery({ queryKey: ['subjects'], queryFn: subjectApi.all })
+  const [subId, setSubId] = useState<number | ''>('')
+  const [bank, setBank] = useState('')
+  const g4 = useMutation({
+    mutationFn: () => gameApi.predictBankSize(Number(subId), Number(bank)),
+    onSuccess: done('g4'),
+    onError: fail('g4'),
+  })
+
+  // ---- Game 6: phiên phán đoán câu AI (chỉ mở thứ 7) ----
+  const g6q = useQuery({ queryKey: ['game6-active'], queryFn: gameApi.game6Active, retry: false })
+  const [picked6, setPicked6] = useState<number[]>([])
+  const g6 = useMutation({
+    mutationFn: () => gameApi.game6Submit(g6q.data!.minigame_session_id, picked6),
+    onSuccess: done('g6'),
+    onError: fail('g6'),
+  })
+
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <GameCard
+        title="Game 1 — Bao nhiêu bạn nộp bài?"
+        desc="Đoán số sinh viên sẽ nộp phiên đề xuất ngày mai trong lớp"
+        pending={g1.isPending}
+        error={err.g1}
+        disabled={!classId || !cnt1 || Number(cnt1) < 0}
+        onSubmit={() => g1.mutate()}
+      >
+        <select className="input" value={classId} onChange={(e) => setClassId(Number(e.target.value) || '')}>
+          <option value="">-- Chọn lớp học phần --</option>
+          {classes.data?.map((c) => (
+            <option key={c.course_class_id} value={c.course_class_id}>
+              {c.class_code} — {c.subject_name}{c.already_predicted ? ' (đã đoán)' : ''}
+            </option>
+          ))}
+        </select>
+        <input
+          type="number" min={0} className="input" placeholder="Số sinh viên dự đoán"
+          value={cnt1} onChange={(e) => setCnt1(e.target.value)}
+        />
+      </GameCard>
+
+      <GameCard
+        title="Game 2 — Câu nào sẽ được duyệt?"
+        desc="Đoán số câu hỏi LLM và con người được duyệt trong một phiên"
+        pending={g2.isPending}
+        error={err.g2}
+        disabled={!sessId}
+        onSubmit={() => g2.mutate()}
+      >
+        <select className="input" value={sessId} onChange={(e) => setSessId(Number(e.target.value) || '')}>
+          <option value="">-- Chọn phiên của bạn --</option>
+          {sessions.map((s) => (
+            <option key={s.session_id} value={s.session_id}>
+              #{s.session_id} — {s.subject_name} ({s.status ?? ''})
+            </option>
+          ))}
+        </select>
+        <div className="flex gap-2">
+          <input type="number" min={0} className="input" placeholder="Số câu LLM" value={llm} onChange={(e) => setLlm(e.target.value)} />
+          <input type="number" min={0} className="input" placeholder="Số câu con người" value={human} onChange={(e) => setHuman(e.target.value)} />
+        </div>
+      </GameCard>
+
+      <GameCard
+        title="Game 4 — Ngân hàng lớn cỡ nào?"
+        desc="Đoán tổng số câu hỏi trong ngân hàng môn học cuối kỳ"
+        pending={g4.isPending}
+        error={err.g4}
+        disabled={!subId || !bank || Number(bank) < 0}
+        onSubmit={() => g4.mutate()}
+      >
+        <select className="input" value={subId} onChange={(e) => setSubId(Number(e.target.value) || '')}>
+          <option value="">-- Chọn môn học --</option>
+          {subjects.data?.map((s) => (
+            <option key={s.subject_id} value={s.subject_id}>
+              {s.code} - {s.name}
+            </option>
+          ))}
+        </select>
+        <input
+          type="number" min={0} className="input" placeholder="Tổng số câu dự đoán"
+          value={bank} onChange={(e) => setBank(e.target.value)}
+        />
+      </GameCard>
+
+      <GameCard
+        title="Game 6 — Đâu là câu AI tạo?"
+        desc="Chọn các câu hỏi do AI tạo — phiên chỉ mở vào thứ 7 hàng tuần"
+        pending={g6.isPending}
+        error={g6q.isError ? 'Hiện không có phiên nào đang mở' : err.g6}
+        disabled={!g6q.data || picked6.length === 0}
+        onSubmit={() => g6.mutate()}
+      >
+        {g6q.data?.questions?.length ? (
+          <div className="max-h-40 overflow-y-auto space-y-1">
+            {g6q.data.questions.map((q) => (
+              <label key={q.question_id} className="flex gap-2 text-sm items-start">
+                <input
+                  type="checkbox" className="mt-1"
+                  checked={picked6.includes(q.question_id)}
+                  onChange={(e) =>
+                    setPicked6((p) => (e.target.checked ? [...p, q.question_id] : p.filter((x) => x !== q.question_id)))
+                  }
+                />
+                <span className="line-clamp-2">{q.content}</span>
+              </label>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-textMuted">Đợi phiên mở vào thứ 7 để tham gia.</p>
+        )}
+      </GameCard>
+    </div>
+  )
+}
 
 function LeaderboardTab() {
   const [period, setPeriod] = useState<'SEMESTER' | 'SUBJECT'>('SEMESTER')
@@ -66,7 +256,7 @@ function LeaderboardTab() {
               <Link
                 key={e.user_id}
                 to={`/users/${e.user_id}`}
-                className={`flex items-center gap-3 px-4 py-2.5 hover:bg-bg/60 ${e.is_current_user ? 'bg-primary/5' : ''}`}
+                className={`flex items-center gap-3 px-4 py-2.5 hover:bg-hoverBg/60 ${e.is_current_user ? 'bg-primary/5' : ''}`}
               >
                 <span className={`w-8 flex justify-center font-bold ${e.rank <= 3 ? MEDAL_CLASS[e.rank - 1] : 'text-textMuted'}`}>
                   {e.rank <= 3 ? <Medal size={20} /> : `#${e.rank}`}
@@ -112,21 +302,31 @@ function PredictionsTab() {
 }
 
 function BadgesTab() {
-  const q = useQuery({ queryKey: ['my-badges'], queryFn: badgeApi.me })
-  if (q.isPending) return <CardSkeleton />
-  if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />
-  if (q.data.length === 0) return <EmptyState>Bạn chưa có huy hiệu nào. Hãy đề xuất câu hỏi để nhận huy hiệu đầu tiên!</EmptyState>
+  // Catalog đầy đủ (GET /badges) + đánh dấu huy hiệu đã đạt
+  const all = useQuery({ queryKey: ['badges-all'], queryFn: badgeApi.all })
+  const mine = useQuery({ queryKey: ['my-badges'], queryFn: badgeApi.me })
+  if (all.isPending || mine.isPending) return <CardSkeleton />
+  if (all.isError) return <ErrorBox error={all.error} onRetry={() => all.refetch()} />
+  const earned = new Set((mine.data ?? []).map((b) => b.badge_id))
+  const list = all.data ?? []
+  if (list.length === 0) return <EmptyState>Chưa có huy hiệu nào trong hệ thống.</EmptyState>
   const TIER_TONE = { BRONZE: 'muted', SILVER: 'muted', GOLD: 'primary', PLATINUM: 'primary' } as const
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-      {q.data.map((b) => (
-        <div key={b.badge_id} className="card text-center space-y-1">
-          {b.icon_url ? <img src={b.icon_url} alt="" className="w-14 h-14 mx-auto" /> : <Medal size={56} className="mx-auto text-primary" />}
-          <div className="font-semibold text-sm">{b.name}</div>
-          <Badge tone={TIER_TONE[b.badge_tier] ?? 'muted'}>{b.badge_tier}</Badge>
-          <div className="text-xs text-textMuted">{b.description}</div>
-        </div>
-      ))}
+      {list.map((b) => {
+        const got = b.earned ?? earned.has(b.badge_id)
+        return (
+          <div key={b.badge_id} className={`card text-center space-y-1 ${got ? '' : 'opacity-60'}`}>
+            {b.icon_url ? <img src={b.icon_url} alt="" className="w-14 h-14 mx-auto" /> : <Medal size={56} className="mx-auto text-primary" />}
+            <div className="font-semibold text-sm">{b.name}</div>
+            <Badge tone={got ? (TIER_TONE[b.badge_tier] ?? 'muted') : 'muted'}>
+              {got ? b.badge_tier : 'Chưa đạt'}
+            </Badge>
+            <div className="text-xs text-textMuted">{b.description}</div>
+            {b.holders_count != null && <div className="text-[11px] text-textMuted">{b.holders_count} người đạt</div>}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -167,6 +367,7 @@ export default function GamesPage() {
       )}
 
       <Tabs tabs={TABS} active={tab} onChange={setTab} />
+      {tab === 'play' && <PlayTab />}
       {tab === 'leaderboard' && <LeaderboardTab />}
       {tab === 'predictions' && <PredictionsTab />}
       {tab === 'badges' && <BadgesTab />}

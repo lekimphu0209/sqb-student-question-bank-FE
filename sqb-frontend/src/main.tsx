@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { Suspense } from 'react'
 import ReactDOM from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom'
@@ -7,33 +7,43 @@ import { useAuthStore } from '@/store/auth'
 import Layout from '@/components/Layout'
 import LoginPage from '@/pages/LoginPage'
 import HomePage from '@/pages/HomePage'
-import PostDetailPage from '@/pages/PostDetailPage'
-import ProfilePage from '@/pages/ProfilePage'
-import ProposePage from '@/pages/ProposePage'
-import MySubmissionsPage from '@/pages/MySubmissionsPage'
-import SubmissionDetailPage from '@/pages/SubmissionDetailPage'
-import SearchPage from '@/pages/SearchPage'
-import FriendsPage from '@/pages/FriendsPage'
-import NotificationsPage from '@/pages/NotificationsPage'
-import MessagesPage from '@/pages/MessagesPage'
-import ChatPage from '@/pages/ChatPage'
-import BlockedPage from '@/pages/BlockedPage'
-import PushSettingsPage from '@/pages/PushSettingsPage'
-import DevicesPage from '@/pages/DevicesPage'
-import PracticePage from '@/pages/PracticePage'
-import GamesPage from '@/pages/GamesPage'
-import LecturerReviewPage from '@/pages/LecturerReviewPage'
-import LecturerReviewDetailPage from '@/pages/LecturerReviewDetailPage'
-import ExamsPage from '@/pages/ExamsPage'
-import ExamNewPage from '@/pages/ExamNewPage'
-import VideosPage from '@/pages/VideosPage'
-import { ErrorBox } from '@/components/ui'
+// Các trang phụ lazy-load — giảm bundle chính, tải theo nhu cầu khi điều hướng
+const PostDetailPage = React.lazy(() => import('@/pages/PostDetailPage'))
+const ProfilePage = React.lazy(() => import('@/pages/ProfilePage'))
+const ProposePage = React.lazy(() => import('@/pages/ProposePage'))
+const MySubmissionsPage = React.lazy(() => import('@/pages/MySubmissionsPage'))
+const SubmissionDetailPage = React.lazy(() => import('@/pages/SubmissionDetailPage'))
+const SearchPage = React.lazy(() => import('@/pages/SearchPage'))
+const FriendsPage = React.lazy(() => import('@/pages/FriendsPage'))
+const NotificationsPage = React.lazy(() => import('@/pages/NotificationsPage'))
+const MessagesPage = React.lazy(() => import('@/pages/MessagesPage'))
+const ChatPage = React.lazy(() => import('@/pages/ChatPage'))
+const BlockedPage = React.lazy(() => import('@/pages/BlockedPage'))
+const PushSettingsPage = React.lazy(() => import('@/pages/PushSettingsPage'))
+const SecurityPage = React.lazy(() => import('@/pages/SecurityPage'))
+const DevicesPage = React.lazy(() => import('@/pages/DevicesPage'))
+const PracticePage = React.lazy(() => import('@/pages/PracticePage'))
+const GamesPage = React.lazy(() => import('@/pages/GamesPage'))
+const ShopPage = React.lazy(() => import('@/pages/ShopPage'))
+const LecturerReviewPage = React.lazy(() => import('@/pages/LecturerReviewPage'))
+const LecturerReviewDetailPage = React.lazy(() => import('@/pages/LecturerReviewDetailPage'))
+const ExamsPage = React.lazy(() => import('@/pages/ExamsPage'))
+const LecturerClassesPage = React.lazy(() => import('@/pages/LecturerClassesPage'))
+const ExamNewPage = React.lazy(() => import('@/pages/ExamNewPage'))
+const VideosPage = React.lazy(() => import('@/pages/VideosPage'))
+const NotFoundPage = React.lazy(() => import('@/pages/NotFoundPage'))
+import { ErrorBox, PageLoader } from '@/components/ui'
 import ToastHost from '@/components/Toast'
 import { initTheme } from '@/lib/theme'
 import './index.css'
 
 // Áp theme (light/dark) trước khi render
 initTheme()
+
+// Bọc trang lazy trong Suspense với spinner giữa màn
+const S = (el: React.ReactElement) => (
+  <Suspense fallback={<PageLoader />}>{el}</Suspense>
+)
 
 function RequireAuth() {
   const token = useAuthStore((s) => s.accessToken)
@@ -55,37 +65,40 @@ const router = createBrowserRouter([
         element: <Layout />,
         children: [
           { path: '/', element: <HomePage /> },
-          { path: '/search', element: <SearchPage /> },
-          { path: '/friends', element: <FriendsPage /> },
-          { path: '/notifications', element: <NotificationsPage /> },
-          { path: '/messages', element: <MessagesPage /> },
-          { path: '/messages/:id', element: <ChatPage /> },
-          { path: '/posts/:id', element: <PostDetailPage /> },
-          { path: '/videos', element: <VideosPage /> },
-          { path: '/me', element: <ProfilePage /> },
-          { path: '/users/:userId', element: <ProfilePage /> },
-          { path: '/questions/propose', element: <ProposePage /> },
-          { path: '/questions/my-submissions', element: <MySubmissionsPage /> },
-          { path: '/questions/my-submissions/:sessionId', element: <SubmissionDetailPage /> },
-          { path: '/sessions/:id/practice', element: <PracticePage /> },
-          { path: '/games', element: <GamesPage /> },
-          { path: '/settings/blocked', element: <BlockedPage /> },
-          { path: '/settings/push', element: <PushSettingsPage /> },
-          { path: '/settings/devices', element: <DevicesPage /> },
+          { path: '/search', element: S(<SearchPage />) },
+          { path: '/friends', element: S(<FriendsPage />) },
+          { path: '/notifications', element: S(<NotificationsPage />) },
+          { path: '/messages', element: S(<MessagesPage />) },
+          { path: '/messages/:id', element: S(<ChatPage />) },
+          { path: '/posts/:id', element: S(<PostDetailPage />) },
+          { path: '/videos', element: S(<VideosPage />) },
+          { path: '/me', element: S(<ProfilePage />) },
+          { path: '/users/:userId', element: S(<ProfilePage />) },
+          { path: '/questions/propose', element: S(<ProposePage />) },
+          { path: '/questions/my-submissions', element: S(<MySubmissionsPage />) },
+          { path: '/questions/my-submissions/:sessionId', element: S(<SubmissionDetailPage />) },
+          { path: '/sessions/:id/practice', element: S(<PracticePage />) },
+          { path: '/games', element: S(<GamesPage />) },
+          { path: '/shop', element: S(<ShopPage />) },
+          { path: '/settings/blocked', element: S(<BlockedPage />) },
+          { path: '/settings/push', element: S(<PushSettingsPage />) },
+          { path: '/settings/devices', element: S(<DevicesPage />) },
+          { path: '/settings/security', element: S(<SecurityPage />) },
           {
             element: <RequireLecturer />,
             children: [
-              { path: '/lecturer/review', element: <LecturerReviewPage /> },
-              { path: '/lecturer/review/:sessionId', element: <LecturerReviewDetailPage /> },
-              { path: '/lecturer/exams', element: <ExamsPage /> },
-              { path: '/lecturer/exams/new', element: <ExamNewPage /> },
+              { path: '/lecturer/classes', element: S(<LecturerClassesPage />) },
+              { path: '/lecturer/review', element: S(<LecturerReviewPage />) },
+              { path: '/lecturer/review/:sessionId', element: S(<LecturerReviewDetailPage />) },
+              { path: '/lecturer/exams', element: S(<ExamsPage />) },
+              { path: '/lecturer/exams/new', element: S(<ExamNewPage />) },
             ],
           },
         ],
       },
     ],
   },
-  { path: '*', element: <Navigate to="/" replace /> },
+  { path: '*', element: S(<NotFoundPage />) },
 ])
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

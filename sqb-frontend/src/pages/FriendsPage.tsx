@@ -1,139 +1,259 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Send, UserPlus, Users } from 'lucide-react'
-import { blockApi, friendApi } from '@/api/endpoints'
+import { Ban, Rss, Send, UserCheck, UserPlus, Users, type LucideIcon } from 'lucide-react'
+import { blockApi, followApi, friendApi } from '@/api/endpoints'
 import type { Author, FriendItem } from '@/api/types'
-import { Avatar, CardSkeleton, EmptyState, ErrorBox, Tabs, timeAgo } from '@/components/ui'
+import { CardSkeleton, EmptyState, ErrorBox, Modal, timeAgo } from '@/components/ui'
+import { toast } from '@/lib/toast'
 
-const TABS = [
-  { key: 'friends', label: 'Bạn bè' },
-  { key: 'received', label: 'Lời mời đã nhận' },
-  { key: 'sent', label: 'Đã gửi' },
+type Tab = 'friends' | 'received' | 'sent' | 'following'
+
+const TABS: { key: Tab; label: string; Icon: LucideIcon }[] = [
+  { key: 'friends', label: 'Tất cả bạn bè', Icon: Users },
+  { key: 'received', label: 'Lời mời kết bạn', Icon: UserPlus },
+  { key: 'sent', label: 'Đã gửi lời mời', Icon: Send },
+  { key: 'following', label: 'Đang theo dõi', Icon: Rss },
 ]
 
-function PersonRow({
+// Card vuông kiểu FB: avatar vuông + tên + số bạn chung + nút hành động
+function PersonCard({
   user,
   sub,
-  actions,
+  children,
 }: {
   user: Pick<Author, 'user_id' | 'full_name' | 'avatar_url'>
   sub?: string
-  actions?: React.ReactNode
+  children?: React.ReactNode
 }) {
   return (
-    <div className="card flex items-center gap-3">
-      <Link to={`/users/${user.user_id}`}>
-        <Avatar src={user.avatar_url} name={user.full_name} />
+    <div className="card !p-0 overflow-hidden">
+      <Link to={`/users/${user.user_id}`} className="block">
+        {user.avatar_url ? (
+          <img src={user.avatar_url} alt={user.full_name} className="w-full aspect-square object-cover bg-bg" />
+        ) : (
+          <div className="w-full aspect-square bg-primary/10 text-primary flex items-center justify-center text-5xl font-bold">
+            {user.full_name?.[0]?.toUpperCase() ?? '?'}
+          </div>
+        )}
       </Link>
-      <div className="flex-1 min-w-0">
-        <Link to={`/users/${user.user_id}`} className="font-semibold hover:underline truncate block">
-          {user.full_name}
-        </Link>
-        {sub && <div className="text-xs text-textMuted">{sub}</div>}
+      <div className="p-3 space-y-2">
+        <div className="leading-tight">
+          <Link to={`/users/${user.user_id}`} className="font-semibold hover:underline truncate block">
+            {user.full_name}
+          </Link>
+          {sub && <div className="text-xs text-textMuted mt-0.5">{sub}</div>}
+        </div>
+        <div className="flex flex-col gap-1.5">{children}</div>
       </div>
-      <div className="flex gap-2">{actions}</div>
     </div>
   )
 }
 
 export default function FriendsPage() {
-  const [tab, setTab] = useState('friends')
+  const [tab, setTab] = useState<Tab>('friends')
+  const [blockTarget, setBlockTarget] = useState<Author | null>(null)
   const qc = useQueryClient()
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['friends'] })
     qc.invalidateQueries({ queryKey: ['friend-req'] })
+    qc.invalidateQueries({ queryKey: ['following'] })
   }
 
   const friends = useQuery({ queryKey: ['friends'], queryFn: () => friendApi.list(null, 50), enabled: tab === 'friends' })
   const received = useQuery({ queryKey: ['friend-req', 'received'], queryFn: () => friendApi.received(null, 50), enabled: tab === 'received' })
   const sent = useQuery({ queryKey: ['friend-req', 'sent'], queryFn: () => friendApi.sent(null, 50), enabled: tab === 'sent' })
+  const following = useQuery({ queryKey: ['following'], queryFn: () => followApi.following(null, 50), enabled: tab === 'following' })
 
   const unfriend = useMutation({ mutationFn: (id: number) => friendApi.unfriend(id), onSuccess: invalidate })
   const accept = useMutation({ mutationFn: (id: number) => friendApi.accept(id), onSuccess: invalidate })
   const decline = useMutation({ mutationFn: (id: number) => friendApi.decline(id), onSuccess: invalidate })
-  const block = useMutation({ mutationFn: (id: number) => blockApi.block(id), onSuccess: invalidate })
+  const unfollow = useMutation({ mutationFn: (id: number) => followApi.unfollow(id), onSuccess: invalidate })
+  const block = useMutation({
+    mutationFn: (id: number) => blockApi.block(id),
+    onSuccess: () => {
+      invalidate()
+      setBlockTarget(null)
+      toast('Đã chặn người dùng', 'success')
+    },
+    onError: (e: Error) => toast(e.message, 'error'),
+  })
 
-  const busy = unfriend.isPending || accept.isPending || decline.isPending || block.isPending
+  const busy = unfriend.isPending || accept.isPending || decline.isPending || unfollow.isPending || block.isPending
+  const active = TABS.find((t) => t.key === tab)!
 
   return (
-    <>
-      <h1 className="text-xl font-bold">Bạn bè</h1>
-      <Tabs tabs={TABS} active={tab} onChange={setTab} />
+    <div className="lg:flex lg:min-h-[calc(100vh-56px)]">
+      {/* Sidebar riêng kiểu FB Friends */}
+      <aside className="lg:w-[320px] lg:shrink-0 lg:border-r lg:border-border bg-surface lg:sticky lg:top-14 lg:h-[calc(100vh-56px)]">
+        <div className="px-4 pt-4 pb-2">
+          <h1 className="text-2xl font-bold">Bạn bè</h1>
+        </div>
+        <nav className="px-2 pb-3 flex lg:flex-col gap-1 overflow-x-auto">
+          {TABS.map(({ key, label, Icon }) => (
+            <button
+              key={key}
+              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] font-semibold whitespace-nowrap transition-colors duration-150 ${
+                tab === key ? 'bg-primary/10 text-primary' : 'text-text hover:bg-hoverBg'
+              }`}
+              onClick={() => setTab(key)}
+            >
+              <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${tab === key ? 'bg-primary text-white' : 'bg-secondaryBtn'}`}>
+                <Icon size={17} />
+              </span>
+              {label}
+            </button>
+          ))}
+        </nav>
+      </aside>
 
-      {tab === 'friends' && (
-        <>
-          {friends.isPending && <CardSkeleton />}
-          {friends.isError && <ErrorBox error={friends.error} onRetry={() => friends.refetch()} />}
-          {friends.isSuccess && friends.data.items.length === 0 && <EmptyState icon={<Users size={32} />}>Chưa có bạn bè nào.</EmptyState>}
-          {friends.data?.items.map((f: FriendItem) => (
-            <PersonRow
-              key={f.user_id}
-              user={f}
-              sub={`${f.mutual_friends_count} bạn chung · kết bạn ${timeAgo(f.friends_since)}`}
-              actions={
-                <>
-                  <Link className="btn-ghost" to={`/messages/new?to=${f.user_id}`}>Nhắn tin</Link>
-                  <button className="btn-ghost text-danger" disabled={busy} onClick={() => unfriend.mutate(f.user_id)}>
+      {/* Lưới card vuông */}
+      <main className="flex-1 min-w-0 p-4">
+        <h2 className="text-lg font-bold mb-3">{active.label}</h2>
+
+        {tab === 'friends' && (
+          <>
+            {friends.isPending && <CardSkeleton />}
+            {friends.isError && <ErrorBox error={friends.error} onRetry={() => friends.refetch()} />}
+            {friends.isSuccess && friends.data.items.length === 0 && (
+              <EmptyState icon={<Users size={32} />}>Chưa có bạn bè nào.</EmptyState>
+            )}
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
+              {friends.data?.items.map((f: FriendItem) => (
+                <PersonCard
+                  key={f.user_id}
+                  user={f}
+                  sub={`${f.mutual_friends_count} bạn chung · kết bạn ${timeAgo(f.friends_since)}`}
+                >
+                  <Link className="btn-primary w-full text-center" to={`/messages/new?to=${f.user_id}`}>
+                    Nhắn tin
+                  </Link>
+                  <button className="btn-secondary w-full" disabled={busy} onClick={() => unfriend.mutate(f.user_id)}>
                     Huỷ kết bạn
                   </button>
-                </>
-              }
-            />
-          ))}
-        </>
-      )}
+                  <button
+                    className="text-xs text-textMuted hover:text-danger hover:underline self-center"
+                    disabled={busy}
+                    onClick={() => setBlockTarget(f)}
+                  >
+                    <Ban size={12} className="inline -mt-0.5 mr-1" />Chặn
+                  </button>
+                </PersonCard>
+              ))}
+            </div>
+          </>
+        )}
 
-      {tab === 'received' && (
-        <>
-          {received.isPending && <CardSkeleton />}
-          {received.isError && <ErrorBox error={received.error} onRetry={() => received.refetch()} />}
-          {received.isSuccess && received.data.items.length === 0 && <EmptyState icon={<UserPlus size={32} />}>Không có lời mời nào.</EmptyState>}
-          {received.data?.items.map((r) => {
-            const u = (r as any).requester ?? (r as any).user
-            return (
-              <PersonRow
-                key={u.user_id}
-                user={u}
-                sub={`${r.mutual_friends_count} bạn chung · ${timeAgo(r.created_at)}`}
-                actions={
-                  <>
-                    <button className="btn-primary" disabled={busy} onClick={() => accept.mutate(u.user_id)}>
+        {tab === 'received' && (
+          <>
+            {received.isPending && <CardSkeleton />}
+            {received.isError && <ErrorBox error={received.error} onRetry={() => received.refetch()} />}
+            {received.isSuccess && received.data.items.length === 0 && (
+              <EmptyState icon={<UserPlus size={32} />}>Không có lời mời nào.</EmptyState>
+            )}
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
+              {received.data?.items.map((r) => {
+                const u = (r as any).requester ?? r.user
+                return (
+                  <PersonCard
+                    key={u.user_id}
+                    user={u}
+                    sub={`${r.mutual_friends_count} bạn chung · ${timeAgo(r.created_at)}`}
+                  >
+                    <button className="btn-primary w-full" disabled={busy} onClick={() => accept.mutate(u.user_id)}>
                       Chấp nhận
                     </button>
-                    <button className="btn-ghost" disabled={busy} onClick={() => decline.mutate(u.user_id)}>
+                    <button className="btn-secondary w-full" disabled={busy} onClick={() => decline.mutate(u.user_id)}>
                       Từ chối
                     </button>
-                  </>
-                }
-              />
-            )
-          })}
-        </>
-      )}
+                    <button
+                      className="text-xs text-textMuted hover:text-danger hover:underline self-center"
+                      disabled={busy}
+                      onClick={() => setBlockTarget(u)}
+                    >
+                      <Ban size={12} className="inline -mt-0.5 mr-1" />Chặn
+                    </button>
+                  </PersonCard>
+                )
+              })}
+            </div>
+          </>
+        )}
 
-      {tab === 'sent' && (
-        <>
-          {sent.isPending && <CardSkeleton />}
-          {sent.isError && <ErrorBox error={sent.error} onRetry={() => sent.refetch()} />}
-          {sent.isSuccess && sent.data.items.length === 0 && <EmptyState icon={<Send size={32} />}>Bạn chưa gửi lời mời nào.</EmptyState>}
-          {sent.data?.items.map((r) => {
-            const u = (r as any).receiver ?? (r as any).user
-            return (
-              <PersonRow
-                key={u.user_id}
-                user={u}
-                sub={`${r.mutual_friends_count} bạn chung · ${timeAgo(r.created_at)}`}
-                actions={
-                  <button className="btn-ghost text-danger" disabled={busy} onClick={() => block.mutate(u.user_id)}>
-                    Chặn
+        {tab === 'sent' && (
+          <>
+            {sent.isPending && <CardSkeleton />}
+            {sent.isError && <ErrorBox error={sent.error} onRetry={() => sent.refetch()} />}
+            {sent.isSuccess && sent.data.items.length === 0 && (
+              <EmptyState icon={<Send size={32} />}>Bạn chưa gửi lời mời nào.</EmptyState>
+            )}
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
+              {sent.data?.items.map((r) => {
+                const u = (r as any).receiver ?? r.user
+                return (
+                  <PersonCard
+                    key={u.user_id}
+                    user={u}
+                    sub={`${r.mutual_friends_count} bạn chung · ${timeAgo(r.created_at)}`}
+                  >
+                    <button
+                      className="btn-secondary w-full text-danger"
+                      disabled={busy}
+                      onClick={() => setBlockTarget(u)}
+                    >
+                      Chặn
+                    </button>
+                  </PersonCard>
+                )
+              })}
+            </div>
+          </>
+        )}
+
+        {tab === 'following' && (
+          <>
+            {following.isPending && <CardSkeleton />}
+            {following.isError && <ErrorBox error={following.error} onRetry={() => following.refetch()} />}
+            {following.isSuccess && following.data.items.length === 0 && (
+              <EmptyState icon={<UserCheck size={32} />}>Bạn chưa theo dõi ai.</EmptyState>
+            )}
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
+              {following.data?.items.map((u) => (
+                <PersonCard
+                  key={u.user_id}
+                  user={u}
+                  sub={u.friend ? 'Bạn bè' : 'Đang theo dõi'}
+                >
+                  <Link className="btn-secondary w-full text-center" to={`/users/${u.user_id}`}>
+                    Xem trang cá nhân
+                  </Link>
+                  <button className="btn-secondary w-full" disabled={busy} onClick={() => unfollow.mutate(u.user_id)}>
+                    Bỏ theo dõi
                   </button>
-                }
-              />
-            )
-          })}
-        </>
-      )}
-    </>
+                </PersonCard>
+              ))}
+            </div>
+          </>
+        )}
+      </main>
+
+      {/* Modal xác nhận chặn */}
+      <Modal open={blockTarget !== null} onClose={() => setBlockTarget(null)} title="Chặn người dùng?">
+        <p className="text-sm text-textMuted">
+          <b>{blockTarget?.full_name}</b> sẽ không nhìn thấy bạn và ngược lại (bài viết, tin nhắn, lời mời đều bị ẩn hai chiều).
+        </p>
+        {block.isError && <p className="error-text">{(block.error as Error).message}</p>}
+        <div className="flex gap-2">
+          <button className="btn-ghost flex-1" onClick={() => setBlockTarget(null)}>Huỷ</button>
+          <button
+            className="btn-primary flex-1 !bg-danger"
+            disabled={block.isPending}
+            onClick={() => blockTarget && block.mutate(blockTarget.user_id)}
+          >
+            {block.isPending ? 'Đang chặn...' : 'Chặn'}
+          </button>
+        </div>
+      </Modal>
+    </div>
   )
 }

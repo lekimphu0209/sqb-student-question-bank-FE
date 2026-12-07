@@ -5,6 +5,7 @@ import { ApiError } from '@/api/client'
 import { useAuthStore } from '@/store/auth'
 import { validateEmail, validatePassword } from '@/lib/validation'
 import { MESSAGES } from '@/i18n/messages'
+import { Modal } from '@/components/ui'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -13,6 +14,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const { deviceId, setAuth } = useAuthStore()
   const navigate = useNavigate()
+  const [signupOpen, setSignupOpen] = useState(false)
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -49,48 +51,74 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      <div className="w-full max-w-sm space-y-6">
-        <div className="text-center">
-          <h1 className="text-4xl font-bold text-primary">SQB</h1>
-          <p className="text-textMuted text-sm mt-1">Mạng xã hội ngân hàng câu hỏi sinh viên</p>
+    <div className="min-h-screen bg-bg flex items-center justify-center p-4">
+      {/* Split layout kiểu FB: trái logo + tagline, phải card form */}
+      <div className="w-full max-w-[980px] flex flex-col lg:flex-row items-center gap-8 lg:gap-16">
+        <div className="flex-1 text-center lg:text-left">
+          <h1 className="text-6xl font-bold text-primary">SQB</h1>
+          <p className="text-2xl text-text mt-4 leading-snug">
+            SQB giúp bạn kết nối, chia sẻ bài viết và luyện tập ngân hàng câu hỏi cùng sinh viên.
+          </p>
         </div>
-        <form onSubmit={onSubmit} className="card space-y-4" noValidate>
-          <div>
-            <label className="label" htmlFor="email">
-              Email trường
-            </label>
+
+        <div className="w-full max-w-[400px] shrink-0">
+          <form onSubmit={onSubmit} className="card !p-4 space-y-3 shadow-[0_2px_8px_rgba(0,0,0,0.15)]" noValidate>
             <input
               id="email"
-              className="input"
+              className="input !py-3 !text-[17px]"
               type="email"
               autoComplete="username"
-              placeholder="ten.mssv@sis.hust.edu.vn"
+              placeholder="Email trường (ten.mssv@sis.hust.edu.vn)"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
-            {errors.email && <p className="error-text">{errors.email}</p>}
-          </div>
-          <div>
-            <label className="label" htmlFor="password">
-              Mật khẩu
-            </label>
+            {errors.email && <p className="error-text !mt-0">{errors.email}</p>}
             <input
               id="password"
-              className="input"
+              className="input !py-3 !text-[17px]"
               type="password"
               autoComplete="current-password"
+              placeholder="Mật khẩu"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            {errors.password && <p className="error-text">{errors.password}</p>}
-          </div>
-          {errors.form && <p className="error-text">{errors.form}</p>}
-          <button className="btn-primary w-full" disabled={loading}>
-            {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
-          </button>
-        </form>
+            {errors.password && <p className="error-text !mt-0">{errors.password}</p>}
+            {errors.form && <p className="error-text !mt-0">{errors.form}</p>}
+            <button className="btn-primary w-full !py-3 !text-lg" disabled={loading}>
+              {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
+            </button>
+            <div className="text-center">
+              <button type="button" className="text-sm text-primary hover:underline">
+                Quên mật khẩu?
+              </button>
+            </div>
+            <div className="border-t border-border" />
+            <div className="text-center pt-1">
+              <button
+                type="button"
+                className="btn !bg-signup hover:!bg-signupHover text-white !px-5 !py-3 !text-[17px]"
+                onClick={() => setSignupOpen(true)}
+              >
+                Tạo tài khoản mới
+              </button>
+            </div>
+          </form>
+          <p className="text-sm text-center mt-6 text-textMuted">
+            Nền tảng ngân hàng câu hỏi dành cho sinh viên và giảng viên.
+          </p>
+        </div>
       </div>
+
+      {/* Modal đăng ký: hệ thống chưa mở tự đăng ký */}
+      <Modal open={signupOpen} onClose={() => setSignupOpen(false)} title="Đăng ký tài khoản">
+        <p className="text-sm text-textMuted">
+          Tài khoản SQB được cấp theo danh sách sinh viên/giảng viên của khoa — không mở đăng ký tự do.
+          Vui lòng liên hệ quản trị viên khoa để được tạo tài khoản.
+        </p>
+        <button className="btn-primary w-full" onClick={() => setSignupOpen(false)}>
+          Đã hiểu
+        </button>
+      </Modal>
     </div>
   )
 }
