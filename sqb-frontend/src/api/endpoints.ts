@@ -149,7 +149,7 @@ export const commentApi = {
 export const reactApi = {
   // POST /react là toggle: gửi reaction muốn đặt, gửi lại lần 2 để gỡ (backend tự xử lý)
   toggle: (target_type: 'POST' | 'SESSION' | 'QUESTION', target_id: number, reaction_type: 'LIKE' = 'LIKE') =>
-    post<{ my_reaction: string | null; total_count: number }>('/react', { target_type, target_id, reaction_type }),
+    post<{ my_reaction: string | null; total_count: number; reaction_counts?: Record<string, number> }>('/react', { target_type, target_id, reaction_type }),
 }
 
 // ---- Question bank ----
@@ -297,22 +297,29 @@ export const submissionApi = {
 }
 
 // ---- Lecturer: review / exams / classes ----
+// API mới (verified live 2026-12, hieudv.id.vn): các endpoint review chuyển sang prefix /lecturer.
+// Body request vẫn snake_case (lỗi validation báo tên field camelCase chỉ là tên property Java trong DTO).
 export const reviewApi = {
+  // ⚠️ CHƯA XÁC NHẬN: /sessions/pending trả 404 ở API mới, chưa tìm được endpoint thay thế.
+  // Giữ nguyên path cũ — UI sẽ báo lỗi cho tới khi backend xác nhận route hàng đợi mới (xem swagger /api/v1/docs).
   pending: (after?: string | number | null, limit = 10, subject_id?: number, sort_by?: string) =>
     get<CursorPage<PendingSession>>('/sessions/pending', { after, limit, subject_id, sort_by }),
-  detail: (session_id: number | string) => get<SessionReview>(`/sessions/${session_id}`),
-  approve: (question_ids: number[]) => post<null>('/sessions/approve', { question_ids }),
+  detail: (session_id: number | string) => get<SessionReview>(`/lecturer/sessions/${session_id}`),
+  approve: (question_ids: number[]) => post<null>('/lecturer/sessions/approve', { question_ids }),
   reject: (question_ids: number[], reason: string) =>
-    post<null>('/sessions/reject', { question_ids, reason }),
-  completeReview: (session_id: number | string) => post<null>(`/sessions/${session_id}/complete-review`),
+    post<null>('/lecturer/sessions/reject', { question_ids, reason }),
+  completeReview: (session_id: number | string) => post<null>(`/lecturer/sessions/${session_id}/complete-review`),
+  // PUT /lecturer/questions/{id} — xác nhận tồn tại ở API mới (GV sửa trực tiếp câu hỏi)
   editQuestion: (question_id: number, body: Partial<PracticeQuestion>) =>
-    put<null>(`/questions/${question_id}`, body),
-  // Game 5: GV thẩm định báo lỗi câu hỏi (rating 0 sao của SV)
+    put<null>(`/lecturer/questions/${question_id}`, body),
+  // Game 5: ⚠️ endpoint review-error trả 404 ở API mới (đã probe nhiều biến thể) — có thể đã bị loại bỏ.
+  // Giữ code để UI degrade nhẹ; cần backend xác nhận route thay thế.
   reviewError: (question_id: number, rating_user_id: number, is_error: boolean, note?: string) =>
     post<null>(`/questions/${question_id}/ratings/${rating_user_id}/review-error`, { is_error, note }),
-  // AI: GV nhờ AI gợi ý/áp dụng chỉnh sửa câu hỏi
-  aiRefine: (question_id: number, instruction?: string) =>
-    post<{ refined: unknown }>(`/questions/${question_id}/ai-refine`, { instruction }),
+  // AI: GV nhờ AI gợi ý/áp dụng chỉnh sửa câu hỏi.
+  // Verified live: body field là `prompt` (gửi `instruction` sẽ bị validation pipe loại bỏ -> lỗi thiếu prompt)
+  aiRefine: (question_id: number, prompt?: string) =>
+    post<{ refined: unknown }>(`/questions/${question_id}/ai-refine`, { prompt }),
   aiApply: (question_id: number, refined: unknown) =>
     post<null>(`/questions/${question_id}/ai-apply`, refined as object),
 }
@@ -350,7 +357,8 @@ export const examApi = {
   }) => post<{ exam_id: number }>('/exams/generate', body),
   export: (exam_id: number, format: 'PDF' | 'EXCEL', include_answer_key = true) =>
     get<ExamExport>(`/exams/${exam_id}/export`, { format, include_answer_key }),
-  exportBank: (subject_id?: number) => get<ExamExport>('/lecturer/questions/export', { subject_id }),
+  // Verified live: subject_id BẮT BUỘC — thiếu sẽ 500; có subject_id trả {download_url, file_size_mb, questions_count, expires_at}
+  exportBank: (subject_id: number) => get<ExamExport>('/lecturer/questions/export', { subject_id }),
 }
 
 // ---- Games / gamification ----

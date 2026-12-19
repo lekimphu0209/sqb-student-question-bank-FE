@@ -36,6 +36,17 @@ export interface Post {
   created_at: string
   post_type?: string
   subject_name?: string
+  // verified live 2026-12 — các field mới của API mới
+  my_reaction?: string | null
+  visibility?: string
+  updated_at?: string
+  lecturer_note?: string | null
+  can_edit_lecturer_note?: boolean
+  lecturer_note_added_at?: string | null
+  noted_lecturer?: Author | null
+  subject_id?: number
+  subject_code?: string
+  session_id?: number
 }
 
 export interface FeedItem {
@@ -420,6 +431,8 @@ export interface PracticeQuestion {
   react_count: number
   comment_count: number
   rating_count: number
+  // verified live 2026-12: cờ câu hỏi bị báo lỗi đã xác nhận (Game 5)
+  confirmed_error?: boolean
 }
 
 export interface SessionQuestions {
@@ -592,33 +605,48 @@ export interface ExamExport {
   expires_at: string
 }
 
+// GET /lecturer/course-classes — verified live 2026-12 (API mới):
+// trả thêm semester_id, active_semester, lecturer_id, created_at; response là array thuần (không phân trang)
 export interface CourseClass {
   course_class_id: number
   class_code: string
   subject_id: number
   subject_code: string
   subject_name: string
+  semester_id?: number
   semester_name: string
+  active_semester?: boolean
+  lecturer_id?: number
   lecturer_name: string
   total_students: number
+  created_at?: string
 }
 
 // Sinh viên trong lớp học phần (GET /lecturer/course-classes/{id}/students)
+// Verified live 2026-12: field mã SV là student_code (KHÔNG phải student_lecturer_code), không có avatar_url
 export interface ClassStudent {
   user_id: number
-  student_lecturer_code: string
+  student_code: string
   full_name: string
-  avatar_url?: string
   email?: string
+  class_name?: string
+  school_faculty?: string
+  major?: string
+  date_of_birth?: string
+  enrolled_at?: string
+  avatar_url?: string
 }
 
 // Giảng viên (GET /lecturer/course-classes/lecturers)
+// Verified live 2026-12: id field là `id` (không phải user_id), khoa là school_faculty, không có avatar
 export interface LecturerInfo {
-  user_id: number
+  id: number
+  user_id?: number
   student_lecturer_code: string
   full_name: string
+  email?: string
+  school_faculty?: string
   avatar_url?: string
-  faculty?: string
 }
 
 // ---- Games / Gamification ----
@@ -757,6 +785,11 @@ export interface BadgeCatalog {
   badge_trigger_event?: string
   holders_count?: number
   earned?: boolean
+  // verified live 2026-12: các field bổ sung từ API mới
+  criteria?: unknown
+  total_earned_users?: number
+  active?: boolean
+  created_at?: string
 }
 
 // ---- Exam detail (GET /exams/{examId}) ----

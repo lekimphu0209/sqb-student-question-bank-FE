@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query'
 import { Download, FileText, Eye } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { examApi } from '@/api/endpoints'
+import { examApi, subjectApi } from '@/api/endpoints'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { Badge, CardSkeleton, EmptyState, ErrorBox, Modal, Spinner, timeAgo } from '@/components/ui'
 
@@ -59,8 +59,13 @@ export default function ExamsPage() {
   })
   const sentinel = useInfiniteScroll(q)
 
+  // API mới: exportBank bắt buộc subject_id -> cần chọn môn trước khi xuất
+  const subjects = useQuery({ queryKey: ['subjects'], queryFn: subjectApi.all })
+  const [bankSubject, setBankSubject] = useState<number | ''>('')
+  const bankSubjectId = bankSubject || subjects.data?.[0]?.subject_id
+
   const exportBank = useMutation({
-    mutationFn: () => examApi.exportBank(),
+    mutationFn: () => examApi.exportBank(bankSubjectId!),
     onSuccess: (d) => window.open(d.download_url, '_blank'),
     onError: (e: Error) => setExportErr(e.message),
   })
@@ -85,11 +90,21 @@ export default function ExamsPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold">Đề thi của tôi</h1>
         <div className="flex gap-2">
+          <select
+            className="input !py-1.5 text-sm !w-auto"
+            value={bankSubjectId ?? ''}
+            onChange={(e) => setBankSubject(Number(e.target.value))}
+            title="Môn học cần xuất ngân hàng câu hỏi"
+          >
+            {(subjects.data ?? []).map((s) => (
+              <option key={s.subject_id} value={s.subject_id}>{s.name}</option>
+            ))}
+          </select>
           <button
             className="btn-ghost text-sm"
-            disabled={exportBank.isPending}
+            disabled={exportBank.isPending || !bankSubjectId}
             onClick={() => exportBank.mutate()}
-            title="Xuất toàn bộ câu hỏi ngân hàng"
+            title="Xuất toàn bộ câu hỏi ngân hàng của môn đã chọn"
           >
             {exportBank.isPending ? '...' : (<><Download size={14} className="inline -mt-0.5" /> Xuất ngân hàng</>)}
           </button>

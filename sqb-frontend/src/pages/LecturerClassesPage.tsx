@@ -59,7 +59,7 @@ function ClassStudents({ cls }: { cls: CourseClass }) {
               <div key={s.user_id} className="flex items-center gap-2 rounded-md px-2 py-1.5 bg-bg/50">
                 <Avatar src={s.avatar_url ?? ''} name={s.full_name} size={26} />
                 <span className="text-sm flex-1 truncate">{s.full_name}</span>
-                <span className="text-xs text-textMuted font-mono">{s.student_lecturer_code}</span>
+                <span className="text-xs text-textMuted font-mono">{s.student_code}</span>
               </div>
             ))}
           </div>
@@ -130,11 +130,11 @@ export default function LecturerClassesPage() {
           </h2>
           <div className="card !p-0 divide-y divide-border">
             {lecs.map((l) => (
-              <div key={l.user_id} className="flex items-center gap-2.5 px-4 py-2.5">
+              <div key={l.user_id ?? l.id} className="flex items-center gap-2.5 px-4 py-2.5">
                 <Avatar src={l.avatar_url ?? ''} name={l.full_name} size={30} />
                 <span className="text-sm flex-1 truncate">{l.full_name}</span>
                 <span className="text-xs text-textMuted font-mono">{l.student_lecturer_code}</span>
-                {l.faculty && <span className="text-xs text-textMuted">{l.faculty}</span>}
+                {l.school_faculty && <span className="text-xs text-textMuted">{l.school_faculty}</span>}
               </div>
             ))}
           </div>

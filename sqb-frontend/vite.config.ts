@@ -4,7 +4,7 @@ import { fileURLToPath, URL } from 'node:url'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const backend = env.VITE_BACKEND_URL || 'https://snsqb.duckdns.org'
+  const backend = env.VITE_BACKEND_URL || 'https://hieudv.id.vn'
   return {
   plugins: [react()],
   resolve: {

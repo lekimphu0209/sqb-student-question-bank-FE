@@ -16,7 +16,9 @@ interface NodeResponse {
   end(body?: unknown): void
 }
 
-const BACKEND = 'https://snsqb.duckdns.org'
+// Backend mới (2026-12): hieudv.id.vn — override bằng env BACKEND_URL trên Vercel nếu cần
+const BACKEND = process.env.BACKEND_URL || 'https://hieudv.id.vn'
+const BACKEND_HOST = new URL(BACKEND).host
 
 // Header hop-by-hop không forward qua proxy
 const SKIP_REQ = new Set([
@@ -55,7 +57,7 @@ export default async function handler(req: NodeRequest, res: NodeResponse) {
     if (k.startsWith('x-vercel') || k.startsWith('x-forwarded') || k === 'forwarded' || k.startsWith('cf-')) continue
     headers.set(k, Array.isArray(v) ? v.join(', ') : v)
   }
-  headers.set('host', 'snsqb.duckdns.org')
+  headers.set('host', BACKEND_HOST)
   headers.set('origin', BACKEND)
   headers.set('referer', `${BACKEND}/`)
 

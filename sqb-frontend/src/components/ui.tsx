@@ -225,15 +225,17 @@ export function Modal({
   title?: string
   children: ReactNode
 }) {
-  if (!open) return null
-  // Esc đóng modal (yêu cầu a11y)
+  // Esc đóng modal (yêu cầu a11y) — hook phải chạy mọi render (rules of hooks),
+  // không được return sớm trước hook khi open=false
   useEffect(() => {
+    if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [open, onClose])
+  if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />

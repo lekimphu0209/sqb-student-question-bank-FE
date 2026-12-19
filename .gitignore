@@ -19,3 +19,6 @@ Thumbs.db
 
 # logs
 *.log
+
+# test token artifacts
+.test-token.json

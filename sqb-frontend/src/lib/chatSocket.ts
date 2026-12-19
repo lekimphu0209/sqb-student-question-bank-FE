@@ -1,9 +1,11 @@
 import { Client, type IMessage } from '@stomp/stompjs'
+import SockJS from 'sockjs-client'
 import { useAuthStore } from '@/store/auth'
 
 // Theo spec docs/websocket-stomp.txt + api-summary:
-//  - Handshake: ws(s)://<host>/api/v1/ws, header CONNECT: Authorization Bearer <jwt>
-//  - Publish: /app/chat.send | /app/chat.read | /app/chat.typing
+//  - Endpoint SockJS: <host>/api/v1/ws (verified live 2026-12: backend CHỈ nói SockJS —
+//    bare /ws handshake trả 400, /ws/info trả SockJS JSON, /ws/websocket upgrade 101)
+//  - CONNECT headers: Authorization Bearer <jwt>; Publish: /app/chat.send | chat.read | chat.typing
 //  - Subscribe: /user/queue/messages (tin 1-1 + read receipt), /topic/conversations.{id} (typing, nhóm)
 
 export interface ChatSocketHandlers {
@@ -14,14 +16,14 @@ export interface ChatSocketHandlers {
   onError?: (err: unknown) => void
 }
 
-function wsUrl(): string {
-  // VITE_WS_URL: deploy tĩnh (Vercel/CF Pages) set thẳng wss://backend — serverless không proxy WS
+function socketHttpUrl(): string {
+  // SockJS nhận http(s) URL — client tự nối /info, /websocket... vào sau.
+  // VITE_WS_URL: deploy tĩnh (Vercel/CF Pages) set thẳng https://<backend>/api/v1/ws — serverless không proxy WS
   const explicit: string | undefined = import.meta.env.VITE_WS_URL
   if (explicit) return explicit
   const base: string = import.meta.env.VITE_API_BASE || '/api/v1'
-  if (base.startsWith('http')) return `${base.replace(/^http/, 'ws')}/ws`
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-  return `${proto}://${location.host}${base}/ws`
+  if (base.startsWith('http')) return `${base}/ws`
+  return `${location.origin}${base}/ws`
 }
 
 function unwrap(body: string): unknown {
@@ -37,7 +39,8 @@ function unwrap(body: string): unknown {
 export function createChatClient(handlers: ChatSocketHandlers, conversationId?: number | string): Client {
   const token = useAuthStore.getState().accessToken ?? ''
   const client = new Client({
-    brokerURL: wsUrl(),
+    // Backend chỉ hỗ trợ SockJS — không dùng brokerURL thuần được (handshake 400)
+    webSocketFactory: () => new SockJS(socketHttpUrl()) as unknown as WebSocket,
     connectHeaders: { Authorization: `Bearer ${token}` },
     reconnectDelay: 5000,
     heartbeatIncoming: 10000,
