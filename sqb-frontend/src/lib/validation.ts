@@ -1,8 +1,11 @@
 import { MESSAGES } from '@/i18n/messages'
 
-// Validate phía client TRƯỚC khi gọi API (yêu cầu phi chức năng)
-export const EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@(sis\.)?hust\.edu\.vn$/i
-export const PASSWORD_REGEX = /^[A-Za-z0-9]+$/
+// Validate phía client TRƯỚC khi gọi API (yêu cầu phi chức năng: regex validation).
+// Requirement chỉ bắt buộc DÙNG REGEX xác thực email/mật khẩu — không quy định email phải là
+// email trường hay password cấm ký tự đặc biệt. Tài khoản hệ thống do admin cấp (seed dùng
+// @mail.com, password có ký tự đặc biệt) — validate quá chặt sẽ chặn luôn tài khoản thật.
+export const EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/i
+export const PASSWORD_REGEX = /^.{8,}$/
 
 export const LIMITS = {
   postWords: 500,

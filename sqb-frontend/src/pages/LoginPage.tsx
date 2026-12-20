@@ -68,7 +68,7 @@ export default function LoginPage() {
               className="input !py-3 !text-[17px]"
               type="email"
               autoComplete="username"
-              placeholder="Email trường (ten.mssv@sis.hust.edu.vn)"
+              placeholder="Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
