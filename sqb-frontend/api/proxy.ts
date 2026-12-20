@@ -28,7 +28,10 @@ const SKIP_REQ = new Set([
   'host', 'connection', 'content-length', 'transfer-encoding',
   'keep-alive', 'upgrade', 'expect',
 ])
-const SKIP_RES = new Set(['connection', 'transfer-encoding', 'keep-alive', 'content-length'])
+// content-encoding: undici (node fetch) TỰ decompress gzip/br — body forward đi đã giải nén,
+// nếu giữ header này client sẽ decompress lần nữa -> body rỗng/hỏng (bug login production:
+// response lỗi nhỏ không bị gzip nên tưởng OK, response login thành công lớn bị gzip -> trắng)
+const SKIP_RES = new Set(['connection', 'transfer-encoding', 'keep-alive', 'content-length', 'content-encoding'])
 
 export default async function handler(req: NodeRequest, res: NodeResponse) {
   const raw = req.url || '/'
