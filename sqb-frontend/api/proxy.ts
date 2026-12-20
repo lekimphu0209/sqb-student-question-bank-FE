@@ -9,6 +9,9 @@ interface NodeRequest {
   method?: string
   headers: Record<string, string | string[] | undefined>
   query?: Record<string, string | string[] | undefined>
+  // Vercel runtime parse sẵn body (JSON object / string / Buffer) và CONSUME stream —
+  // stream req lúc này rỗng, forward stream sẽ gửi body trống (bug login 9990 production)
+  body?: unknown
 }
 interface NodeResponse {
   statusCode: number
@@ -63,10 +66,22 @@ export default async function handler(req: NodeRequest, res: NodeResponse) {
 
   try {
     const hasBody = req.method !== 'GET' && req.method !== 'HEAD'
+    // Ưu tiên body đã parse; fallback stream cho trường hợp runtime không parse (multipart...)
+    let payload: BodyInit | undefined
+    if (hasBody) {
+      const b = req.body
+      if (b === undefined || b === null) {
+        payload = req as unknown as BodyInit
+      } else if (b instanceof Uint8Array || typeof b === 'string') {
+        payload = b as BodyInit
+      } else {
+        payload = JSON.stringify(b)
+      }
+    }
     const init = {
       method: req.method || 'GET',
       headers,
-      ...(hasBody ? { body: req as unknown as BodyInit, duplex: 'half' } : {}),
+      ...(hasBody ? { body: payload, duplex: 'half' } : {}),
     } as RequestInit
 
     const upstream = await fetch(target, init)
