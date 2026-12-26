@@ -154,7 +154,26 @@ export const reactApi = {
 
 // ---- Question bank ----
 export const sessionApi = {
-  enrolledSubjects: () => get<Subject[]>('/sessions/my-enrolled-subjects'),
+  // Verified live 2026-12-26: endpoint mới là /sessions/my-enrolled-course-classes — trả danh sách
+  // LỚP HỌC PHẦN sinh viên đã đăng ký (không phải môn thuần). Map về Subject-like (dedupe theo subject_id)
+  // để UI chọn môn dùng lại được; course_class_id lấy qua gameApi.game1Classes như trước.
+  enrolledSubjects: async (): Promise<Subject[]> => {
+    const classes = await get<Array<Record<string, unknown>>>('/sessions/my-enrolled-course-classes')
+    const arr = Array.isArray(classes) ? classes : []
+    const seen = new Set<number>()
+    const out: Subject[] = []
+    for (const c of arr) {
+      const id = Number(c.subject_id)
+      if (!id || seen.has(id)) continue
+      seen.add(id)
+      out.push({
+        subject_id: id,
+        code: String(c.subject_code ?? c.code ?? ''),
+        name: String(c.subject_name ?? c.name ?? ''),
+      })
+    }
+    return out
+  },
   propose: (body: { title: string; content?: string; subject_id: number; course_class_id?: number; questions: ProposeQuestion[] }) =>
     post<{ session_id: number; questions_count: number; status: string; duplicate_warnings: unknown[] | null }>(
       '/sessions/propose',
@@ -300,10 +319,11 @@ export const submissionApi = {
 // API mới (verified live 2026-12, hieudv.id.vn): các endpoint review chuyển sang prefix /lecturer.
 // Body request vẫn snake_case (lỗi validation báo tên field camelCase chỉ là tên property Java trong DTO).
 export const reviewApi = {
-  // ⚠️ CHƯA XÁC NHẬN: /sessions/pending trả 404 ở API mới, chưa tìm được endpoint thay thế.
-  // Giữ nguyên path cũ — UI sẽ báo lỗi cho tới khi backend xác nhận route hàng đợi mới (xem swagger /api/v1/docs).
+  // Verified live 2026-12-26 (openapi.json): hàng đợi review là /lecturer/sessions/reviewable.
+  // Spec chỉ công nhận params after/before/limit/course_class_id/sort_by/q — subject_id giữ lại
+  // (backend bỏ qua query lạ thì vẫn OK); nếu live test thấy 400 sẽ phải bỏ + lọc client-side.
   pending: (after?: string | number | null, limit = 10, subject_id?: number, sort_by?: string) =>
-    get<CursorPage<PendingSession>>('/sessions/pending', { after, limit, subject_id, sort_by }),
+    get<CursorPage<PendingSession>>('/lecturer/sessions/reviewable', { after, limit, subject_id, sort_by }),
   detail: (session_id: number | string) => get<SessionReview>(`/lecturer/sessions/${session_id}`),
   approve: (question_ids: number[]) => post<null>('/lecturer/sessions/approve', { question_ids }),
   reject: (question_ids: number[], reason: string) =>
@@ -341,10 +361,12 @@ export const classApi = {
 }
 
 export const examApi = {
+  // Verified live 2026-12-26: toàn bộ endpoint exam chuyển sang prefix /lecturer/exams
+  // (path cũ /exams/* trả 404). Response shape không đổi.
   myExams: (after?: string | number | null, limit = 10, subject_id?: number) =>
-    get<CursorPage<ExamItem>>('/exams/my-exams', { after, limit, subject_id }),
-  // GET /exams/{examId} — chi tiết đề thi (câu hỏi + đáp án nếu include_answer_key)
-  detail: (exam_id: number | string) => get<ExamDetail>(`/exams/${exam_id}`),
+    get<CursorPage<ExamItem>>('/lecturer/exams/my-exams', { after, limit, subject_id }),
+  // GET /lecturer/exams/{examId} — chi tiết đề thi (câu hỏi + đáp án nếu include_answer_key)
+  detail: (exam_id: number | string) => get<ExamDetail>(`/lecturer/exams/${exam_id}`),
   generate: (body: {
     subject_id: number
     title?: string
@@ -354,9 +376,9 @@ export const examApi = {
     shuffle_options?: boolean
     include_answer_key?: boolean
     class_ids: number[]
-  }) => post<{ exam_id: number }>('/exams/generate', body),
+  }) => post<{ exam_id: number }>('/lecturer/exams/generate', body),
   export: (exam_id: number, format: 'PDF' | 'EXCEL', include_answer_key = true) =>
-    get<ExamExport>(`/exams/${exam_id}/export`, { format, include_answer_key }),
+    get<ExamExport>(`/lecturer/exams/${exam_id}/export`, { format, include_answer_key }),
   // Verified live: subject_id BẮT BUỘC — thiếu sẽ 500; có subject_id trả {download_url, file_size_mb, questions_count, expires_at}
   exportBank: (subject_id: number) => get<ExamExport>('/lecturer/questions/export', { subject_id }),
 }

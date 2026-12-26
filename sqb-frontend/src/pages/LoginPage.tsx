@@ -5,7 +5,7 @@ import { ApiError } from '@/api/client'
 import { useAuthStore } from '@/store/auth'
 import { validateEmail, validatePassword } from '@/lib/validation'
 import { MESSAGES } from '@/i18n/messages'
-import { Modal } from '@/components/ui'
+import { Logo, Modal } from '@/components/ui'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -55,7 +55,10 @@ export default function LoginPage() {
       {/* Split layout kiểu FB: trái logo + tagline, phải card form */}
       <div className="w-full max-w-[980px] flex flex-col lg:flex-row items-center gap-8 lg:gap-16">
         <div className="flex-1 text-center lg:text-left">
-          <h1 className="text-6xl font-bold text-primary">SQB</h1>
+          <div className="flex items-center justify-center lg:justify-start gap-3">
+            <Logo size={56} />
+            <h1 className="text-6xl font-bold text-primary">SQB</h1>
+          </div>
           <p className="text-2xl text-text mt-4 leading-snug">
             SQB giúp bạn kết nối, chia sẻ bài viết và luyện tập ngân hàng câu hỏi cùng sinh viên.
           </p>
@@ -83,8 +86,11 @@ export default function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
             />
             {errors.password && <p className="error-text !mt-0">{errors.password}</p>}
-            {errors.form && <p className="error-text !mt-0">{errors.form}</p>}
-            <button className="btn-primary w-full !py-3 !text-lg" disabled={loading}>
+            {errors.form && (
+              <p className="error-text !mt-0 rounded-md bg-danger/10 border border-danger/30 px-3 py-2">{errors.form}</p>
+            )}
+            <button className="btn-primary w-full !py-3 !text-lg flex items-center justify-center gap-2" disabled={loading}>
+              {loading && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
               {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
             </button>
             <div className="text-center">

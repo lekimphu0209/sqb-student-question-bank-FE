@@ -90,6 +90,16 @@ body {
   to { transform: translateX(100%); }
 }
 
+/* Toast trượt lên + fade khi xuất hiện */
+@keyframes fb-toast-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-toast-in { animation: fb-toast-in .18s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-toast-in { animation: none; }
+}
+
 /* Fade nhẹ khi chuyển trang (120ms) */
 @keyframes fb-fade-in {
   from { opacity: 0; transform: translateY(4px); }
@@ -103,4 +113,16 @@ body {
 /* Feedback nhấn nút như native app */
 @layer components {
   .btn:active { @apply scale-[.98]; }
+}
+
+/* a11y: focus ring rõ ràng khi điều hướng bằng bàn phím (không hiện khi click chuột) */
+@layer base {
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    @apply outline-none ring-2 ring-primary/70 ring-offset-1 ring-offset-bg;
+  }
 }

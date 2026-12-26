@@ -32,7 +32,7 @@ export default function ToastHost() {
           <div
             key={t.id}
             role="status"
-            className={`pointer-events-auto w-full flex items-center gap-2 rounded-lg border px-3 py-2.5 shadow-lg text-sm font-medium ${cls}`}
+            className={`pointer-events-auto w-full flex items-center gap-2 rounded-lg border px-3 py-2.5 shadow-lg text-sm font-medium animate-toast-in ${cls}`}
           >
             <Icon size={18} className="shrink-0" />
             <span className="flex-1 text-text">{t.text}</span>

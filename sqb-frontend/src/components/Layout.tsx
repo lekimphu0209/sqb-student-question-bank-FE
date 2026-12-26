@@ -13,6 +13,7 @@ import {
 import HeaderSearch from './HeaderSearch'
 import ChatDock from './ChatDock'
 import NotiBell from './NotiBell'
+import OfflineBanner from './OfflineBanner'
 
 // 5 tab icon giữa navbar (kiểu FB)
 const NAV_TABS = [
@@ -295,6 +296,9 @@ export default function Layout() {
           </div>
         </div>
       </header>
+
+      {/* Banner cảnh báo mất mạng/backend chết — hiện dưới header khi phát hiện lỗi mạng liên tiếp */}
+      <OfflineBanner />
 
       {isMessages ? (
         /* Messenger: trang tự quản lý layout 3 cột full-width */

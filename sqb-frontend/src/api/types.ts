@@ -562,6 +562,7 @@ export interface QuestionRatings {
 }
 
 // ---- Lecturer review ----
+// Verified live 2026-12-26 (/lecturer/sessions/reviewable): co them field subject/class/semester
 export interface PendingSession {
   session_id: number
   topic: string
@@ -570,6 +571,12 @@ export interface PendingSession {
   author: Author
   status: string
   created_at: string
+  subject_id?: number
+  subject_code?: string
+  course_class_id?: number
+  class_code?: string
+  semester_id?: number
+  semester_name?: string
 }
 
 export interface ReviewQuestion {

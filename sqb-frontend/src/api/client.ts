@@ -67,10 +67,24 @@ function doRefresh(): Promise<string> {
   return refreshing
 }
 
+// ---- Backend/mạng down detection: đếm lỗi mạng liên tiếp, bắn event cho OfflineBanner ----
+// navigator.onLine không đủ: backend chết nhưng máy vẫn online (case thực tế 2026-12).
+// >=3 lỗi mạng liên tiếp (sau cả retry) => coi như backend/mạng không ổn định.
+let netFailCount = 0
+function reportNetFail() {
+  netFailCount++
+  if (netFailCount >= 3) window.dispatchEvent(new CustomEvent('sqb:netdown'))
+}
+function reportNetOk() {
+  if (netFailCount >= 3) window.dispatchEvent(new CustomEvent('sqb:netup'))
+  netFailCount = 0
+}
+
 type RetriedConfig = InternalAxiosRequestConfig & { _retried?: boolean }
 
 api.interceptors.response.use(
   (res) => {
+    reportNetOk()
     const body = res.data as Envelope<unknown> | undefined
     if (!body || typeof body.code !== 'string') {
       throw new ApiError('CLIENT_BAD_FORMAT', MESSAGES.connectionError, res.status)
@@ -98,7 +112,10 @@ api.interceptors.response.use(
       await new Promise((r) => setTimeout(r, 1500))
       return api.request(cfgNet)
     }
-    if (!err.response) throw new ApiError('CLIENT_NETWORK', MESSAGES.connectionError)
+    if (!err.response) {
+      reportNetFail()
+      throw new ApiError('CLIENT_NETWORK', MESSAGES.connectionError)
+    }
     const body = err.response.data
     const cfg = err.config as RetriedConfig | undefined
     const tokenExpired = body?.code === '9998' || err.response.status === 401

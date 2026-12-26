@@ -16,11 +16,30 @@ export function Logo({ size = 40 }: { size?: number }) {
   )
 }
 
+// Sau 8s loading chưa xong → hiện hint kết nối chậm (tránh cảm giác treo câm khi backend chậm/down)
+function useSlowHint(ms = 8000) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), ms)
+    return () => clearTimeout(t)
+  }, [ms])
+  return slow
+}
+
+function SlowConnHint({ show }: { show: boolean }) {
+  if (!show) return null
+  return <p className="text-xs text-textMuted/80 animate-fade-in">Kết nối chậm — vẫn đang thử, vui lòng chờ thêm…</p>
+}
+
 export function Spinner({ label = 'Đang tải...' }: { label?: string }) {
+  const slow = useSlowHint()
   return (
-    <div className="flex items-center justify-center gap-2 py-8 text-textMuted text-sm">
-      <span className="h-5 w-5 animate-spin rounded-full border-2 border-border border-t-primary" />
-      {label}
+    <div className="flex flex-col items-center justify-center gap-1.5 py-8 text-textMuted text-sm">
+      <div className="flex items-center gap-2">
+        <span className="h-5 w-5 animate-spin rounded-full border-2 border-border border-t-primary" />
+        {label}
+      </div>
+      <SlowConnHint show={slow} />
     </div>
   )
 }
@@ -173,6 +192,7 @@ export function PageLoader() {
 }
 
 export function CardSkeleton() {
+  const slow = useSlowHint()
   return (
     <div className="card space-y-3">
       <div className="flex items-center gap-3">
@@ -184,6 +204,7 @@ export function CardSkeleton() {
       </div>
       <Skeleton className="h-4 w-full" />
       <Skeleton className="h-4 w-2/3" />
+      {slow && <SlowConnHint show />}
     </div>
   )
 }
