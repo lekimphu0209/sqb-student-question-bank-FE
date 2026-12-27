@@ -6,7 +6,7 @@ import { feedApi, postApi, reactApi } from '@/api/endpoints'
 import type { FeedItem } from '@/api/types'
 import PostComposer from '@/components/PostComposer'
 import PostCard from '@/components/PostCard'
-import CommentThread from '@/components/CommentThread'
+import PostComments from '@/components/PostComments'
 import StoryReel from '@/components/StoryReel'
 import { Avatar, BadgeIcon, CardSkeleton, EmptyState, ErrorBox, timeAgo } from '@/components/ui'
 import { MESSAGES } from '@/i18n/messages'
@@ -25,25 +25,41 @@ function HydratedPostCard({ postId }: { postId: number }) {
 function SessionFeedCard({ item }: { item: FeedItem }) {
   const c = item.content as Record<string, any>
   const sessionId = Number(c.session_id ?? item.target_id)
+  // QUAN TRỌNG: feed item này THỰC CHẤT là một POST (target_type=POST, target_id=post_id).
+  // Backend đếm react_count/comment_count hiển thị trên feed theo POST target — không phải SESSION.
+  // (Verified: like/comment ghi vào SESSION đi vào bucket riêng, count trên feed không bao giờ đổi;
+  // comment POST/1506 trả đúng 2 items khớp count trong khi SESSION/1303 trống — bug user report.)
+  const postId = Number(item.target_id)
   const resolved = !c.status || c.status === 'RESOLVED' || c.post_type === 'QUESTION_APPROVED_NOTIFICATION'
-  // Lưu ý: feed không trả reacted_by_me cho session — trạng thái ban đầu giả định chưa like,
-  // nhưng onSuccess sync theo my_reaction thật từ server nên sau tương tác đầu luôn chính xác
-  const [liked, setLiked] = useState(false)
-  const [count, setCount] = useState(Number(c.react_count ?? 0))
+  // Feed TRẢ reacted_by_me + my_reaction — khởi tạo đúng trạng thái đã like, sync khi feed refetch
+  const serverLiked = !!c.my_reaction || c.reacted_by_me === true
+  const serverCount = Number(c.react_count ?? 0)
+  const [liked, setLiked] = useState(serverLiked)
+  const [count, setCount] = useState(serverCount)
   const [commentsOpen, setCommentsOpen] = useState(false)
+  const commentInputRef = useRef<HTMLInputElement | null>(null)
+
+  // Đồng bộ lại khi feed refetch (VD sau khi invalidate) — tránh ghi đè optimistic đang pending
+  useEffect(() => {
+    if (!like.isPending) {
+      setLiked(serverLiked)
+      setCount(serverCount)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverLiked, serverCount])
 
   const like = useMutation({
-    mutationFn: () => reactApi.toggle('SESSION', sessionId, 'LIKE'),
+    mutationFn: () => reactApi.toggle('POST', postId, 'LIKE'),
     onMutate: () => {
-      setLiked(!liked)
+      setLiked((v) => !v)
       setCount((n) => n + (liked ? -1 : 1))
     },
     onError: () => {
-      setLiked(liked)
-      setCount(Number(c.react_count ?? 0))
+      setLiked(serverLiked)
+      setCount(serverCount)
     },
     onSuccess: (d) => {
-      setLiked(d.my_reaction === 'LIKE')
+      setLiked(d.my_reaction != null)
       setCount(d.total_count)
     },
   })
@@ -102,7 +118,12 @@ function SessionFeedCard({ item }: { item: FeedItem }) {
           </button>
           <button
             className={`flex items-center justify-center gap-1.5 h-8 rounded-md text-[15px] font-semibold transition-colors duration-150 hover:bg-hoverBg ${commentsOpen ? 'text-primary' : 'text-textMuted'}`}
-            onClick={() => setCommentsOpen((o) => !o)}
+            onClick={() => {
+              const next = !commentsOpen
+              setCommentsOpen(next)
+              // Mở xong focus thẳng ô nhập — giống hành vi PostCard/FB
+              if (next) setTimeout(() => commentInputRef.current?.focus(), 50)
+            }}
           >
             <MessageCircle size={18} />
             Bình luận
@@ -119,7 +140,11 @@ function SessionFeedCard({ item }: { item: FeedItem }) {
         </div>
       </footer>
 
-      {commentsOpen && <CommentThread targetType="SESSION" targetId={sessionId} />}
+      {commentsOpen && (
+        <div className="border-t border-border pt-3">
+          <PostComments postId={postId} preview externalInputRef={commentInputRef} />
+        </div>
+      )}
     </div>
   )
 }

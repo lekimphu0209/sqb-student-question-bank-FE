@@ -273,6 +273,8 @@ export default function PostComments({
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['comments', 'POST', postId] })
     qc.invalidateQueries({ queryKey: ['post', postId] })
+    // Refresh feed để số đếm "N bình luận" trên card cập nhật ngay sau khi thêm/xoá bình luận
+    qc.invalidateQueries({ queryKey: ['feed'] })
   }
 
   const del = useMutation({
