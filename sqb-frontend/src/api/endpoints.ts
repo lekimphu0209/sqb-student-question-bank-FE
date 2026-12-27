@@ -217,6 +217,7 @@ export interface EnrolledClass {
   subject_name?: string
   lecturer_name?: string
   semester_name?: string
+  can_propose?: boolean
   [k: string]: unknown
 }
 
@@ -394,10 +395,9 @@ export const submissionApi = {
 // Body request vẫn snake_case (lỗi validation báo tên field camelCase chỉ là tên property Java trong DTO).
 export const reviewApi = {
   // Verified live 2026-12-26 (openapi.json): hàng đợi review là /lecturer/sessions/reviewable.
-  // Spec chỉ công nhận params after/before/limit/course_class_id/sort_by/q — subject_id giữ lại
-  // (backend bỏ qua query lạ thì vẫn OK); nếu live test thấy 400 sẽ phải bỏ + lọc client-side.
-  pending: (after?: string | number | null, limit = 10, subject_id?: number, sort_by?: string) =>
-    get<CursorPage<PendingSession>>('/lecturer/sessions/reviewable', { after, limit, subject_id, sort_by }),
+  // Backend chỉ trả phiên của lớp được phân công cho giảng viên đang đăng nhập (Admin thấy tất cả).
+  pending: (after?: string | number | null, limit = 10, course_class_id?: number, sort_by?: string) =>
+    get<CursorPage<PendingSession>>('/lecturer/sessions/reviewable', { after, limit, course_class_id, sort_by }),
   detail: (session_id: number | string) => get<SessionReview>(`/lecturer/sessions/${session_id}`),
   approve: (question_ids: number[]) => post<null>('/lecturer/sessions/approve', { question_ids }),
   reject: (question_ids: number[], reason: string) =>
