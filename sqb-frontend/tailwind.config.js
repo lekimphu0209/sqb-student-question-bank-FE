@@ -21,7 +21,8 @@ export default {
     extend: {
       colors: themeColors,
       fontFamily: {
-        sans: ['"Segoe UI Historic"', '"Segoe UI"', 'Helvetica', 'Arial', 'system-ui', 'Segoe UI', 'Helvetica Neue', 'Helvetica', 'Arial', 'sans-serif'],
+        // Chỉ dùng font có đủ chữ tiếng Việt. KHÔNG thêm "Segoe UI Historic": thiếu ế, ộ, ữ... làm chữ bị ghép từ 2 font
+        sans: ['"Segoe UI"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Roboto', '"Helvetica Neue"', 'Arial', 'sans-serif'],
       },
     },
   },
