@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, BadgeCheck, BookOpen, Check, Clock3, GraduationCap, Lightbulb, ListChecks, MessageCircle, Pencil, Sparkles, ThumbsUp, Trash2, User } from 'lucide-react'
+import { ArrowLeft, GraduationCap, MessageCircle, Pencil, ThumbsUp, Trash2 } from 'lucide-react'
 import { reactApi, submissionApi } from '@/api/endpoints'
 import CommentThread from '@/components/CommentThread'
-import { EmptyState, ErrorBox, Modal, resolveMediaUrl, Spinner, timeAgo } from '@/components/ui'
+import { Badge, EmptyState, ErrorBox, Modal, resolveMediaUrl, Spinner, timeAgo } from '@/components/ui'
 import { toast } from '@/lib/toast'
 import type { UpdateQuestion } from '@/api/types'
 
@@ -141,29 +141,22 @@ export default function SubmissionDetailPage() {
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-xl font-bold leading-tight">{s.title || `Phiên #${s.session_id}`}</h1>
-              {s.reviewed_by_lecturer ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-success/15 text-success px-2.5 py-0.5 text-xs font-semibold shrink-0">
-                  <BadgeCheck size={13} /> Đã duyệt
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 text-amber-600 px-2.5 py-0.5 text-xs font-semibold shrink-0">
-                  <Clock3 size={13} /> Chờ duyệt
-                </span>
-              )}
+              {/* Badge text-only — icon trong badge là trang trí thuần, không tương tác được */}
+              {s.reviewed_by_lecturer ? <Badge tone="success">Đã duyệt</Badge> : <Badge tone="muted">Chờ duyệt</Badge>}
             </div>
             <div className="flex items-center gap-1.5 text-sm text-textMuted flex-wrap">
-              <BookOpen size={14} className="shrink-0" />
               <span className="rounded bg-secondaryBtn px-1.5 py-0.5 text-xs font-semibold text-primary">{s.subject_code}</span>
               <span className="font-medium text-text">{s.subject_name}</span>
               <span>· {timeAgo(s.created_at)}</span>
             </div>
           </div>
-          <div className="flex gap-1 shrink-0">
-            <button className="btn-ghost !p-2" onClick={openEdit} title="Sửa phiên" aria-label="Sửa phiên">
-              <Pencil size={16} />
+          {/* Nút có nhãn chữ — rõ hành động hơn icon-only, vẫn giữ icon vì nằm trong button tương tác */}
+          <div className="flex gap-2 shrink-0">
+            <button className="btn-ghost !py-1.5 !px-3 text-sm inline-flex items-center gap-1.5" onClick={openEdit}>
+              <Pencil size={14} /> Sửa
             </button>
-            <button className="btn-ghost !p-2 text-danger" onClick={() => setConfirmOpen(true)} title="Rút phiên" aria-label="Rút phiên">
-              <Trash2 size={16} />
+            <button className="btn-ghost !py-1.5 !px-3 text-sm text-danger inline-flex items-center gap-1.5" onClick={() => setConfirmOpen(true)}>
+              <Trash2 size={14} /> Rút phiên
             </button>
           </div>
         </div>
@@ -171,12 +164,9 @@ export default function SubmissionDetailPage() {
         {s.content && <p className="text-[15px] whitespace-pre-wrap leading-relaxed">{s.content}</p>}
 
         {s.reviewed_by_lecturer && (
-          <div className="flex items-center gap-2 rounded-lg bg-success/10 text-success px-3 py-2 text-sm font-medium">
-            <BadgeCheck size={16} className="shrink-0" />
-            <span>
-              Đã duyệt bởi <span className="font-semibold">{s.reviewed_by_lecturer}</span>
-              {s.reviewed_at ? ` · ${timeAgo(s.reviewed_at)}` : ''}
-            </span>
+          <div className="rounded-lg bg-success/10 text-success px-3 py-2 text-sm font-medium">
+            Đã duyệt bởi <span className="font-semibold">{s.reviewed_by_lecturer}</span>
+            {s.reviewed_at ? ` · ${timeAgo(s.reviewed_at)}` : ''}
           </div>
         )}
 
@@ -189,7 +179,8 @@ export default function SubmissionDetailPage() {
           </Link>
         )}
 
-        {/* Action bar kiểu PostCard: like/bình luận/số câu hỏi có icon rõ ràng */}
+        {/* Action bar: chỉ phần tử tương tác — số câu hỏi chuyển xuống tiêu đề section,
+            bỏ khối ListChecks không click được */}
         <div className="border-t border-border pt-1 flex items-center">
           <button
             className={`flex-1 flex items-center justify-center gap-1.5 h-9 rounded-md text-sm font-semibold transition-colors hover:bg-hoverBg ${liked ? 'text-like' : 'text-textMuted'}`}
@@ -205,15 +196,11 @@ export default function SubmissionDetailPage() {
             <MessageCircle size={16} />
             Bình luận{s.comment_count > 0 ? ` (${s.comment_count})` : ''}
           </button>
-          <div className="flex-1 flex items-center justify-center gap-1.5 h-9 text-sm font-semibold text-textMuted">
-            <ListChecks size={16} />
-            {s.questions?.length ?? 0} câu hỏi
-          </div>
         </div>
         {commentsOpen && <CommentThread targetType="SESSION" targetId={s.session_id} />}
       </div>
 
-      <h2 className="font-semibold">Câu hỏi đã nộp</h2>
+      <h2 className="font-semibold">Câu hỏi đã nộp ({s.questions?.length ?? 0})</h2>
       {(!s.questions || s.questions.length === 0) && <EmptyState>Phiên không có câu hỏi nào.</EmptyState>}
       {s.questions?.map((question, i) => (
         <div key={question.question_id} className="card space-y-3">
@@ -244,25 +231,21 @@ export default function SubmissionDetailPage() {
                   {o.key}
                 </span>
                 <span className="min-w-0">{o.text}</span>
-                {o.is_correct && <Check size={15} className="text-success ml-auto shrink-0" />}
+                {o.is_correct && <span className="ml-auto shrink-0 text-[11px] font-semibold text-success">Đáp án</span>}
               </div>
             ))}
           </div>
           {question.explanation && (
-            <div className="flex items-start gap-2 rounded-lg bg-primary/5 border border-primary/15 px-3 py-2 text-sm">
-              <Lightbulb size={15} className="text-primary shrink-0 mt-0.5" />
-              <span className="leading-relaxed">{question.explanation}</span>
+            <div className="rounded-lg bg-primary/5 border border-primary/15 px-3 py-2 text-sm space-y-0.5">
+              <div className="text-xs font-semibold text-primary">Giải thích</div>
+              <div className="leading-relaxed">{question.explanation}</div>
             </div>
           )}
           <div className="flex items-center gap-2">
             {question.source === 'LLM' ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/10 text-violet-600 px-2 py-0.5 text-xs font-semibold">
-                <Sparkles size={11} /> AI tạo
-              </span>
+              <span className="rounded-full bg-violet-500/10 text-violet-600 px-2 py-0.5 text-xs font-semibold">AI tạo</span>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-full bg-secondaryBtn text-textMuted px-2 py-0.5 text-xs font-semibold">
-                <User size={11} /> Người dùng
-              </span>
+              <span className="rounded-full bg-secondaryBtn text-textMuted px-2 py-0.5 text-xs font-semibold">Người dùng</span>
             )}
           </div>
         </div>

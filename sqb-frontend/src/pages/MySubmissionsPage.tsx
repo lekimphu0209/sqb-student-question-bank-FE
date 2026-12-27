@@ -1,43 +1,145 @@
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { sessionApi } from '@/api/endpoints'
-import { EmptyState, ErrorBox, Spinner, StatusBadge, timeAgo } from '@/components/ui'
-import { ClipboardList, MessageCircle, ThumbsUp } from 'lucide-react'
+import type { Submission } from '@/api/types'
+import { ErrorBox, Spinner, StatusBadge, timeAgo } from '@/components/ui'
+import { ChevronRight, Plus } from 'lucide-react'
 
+// Nhóm trạng thái phục vụ filter — RESOLVED/APPROVED đều nghĩa là đã duyệt xong
+function statusGroup(status?: string): 'PENDING' | 'IN_REVIEW' | 'APPROVED' | 'REJECTED' {
+  if (status === 'RESOLVED' || status === 'APPROVED') return 'APPROVED'
+  if (status === 'IN_REVIEW') return 'IN_REVIEW'
+  if (status === 'REJECTED') return 'REJECTED'
+  return 'PENDING'
+}
+
+const FILTER_LABELS: Record<string, string> = {
+  ALL: 'Tất cả',
+  PENDING: 'Chờ duyệt',
+  IN_REVIEW: 'Đang duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Từ chối',
+}
+const FILTER_ORDER = ['ALL', 'PENDING', 'IN_REVIEW', 'APPROVED', 'REJECTED']
+
+// Danh sách phiên đề xuất của SV. Quy tắc icon: chỉ giữ icon nằm trong phần tử
+// tương tác được (link/button) — icon trang trí thuần (react/comment count trước đây)
+// bị loại bỏ vì user không click được vào chúng.
 export default function MySubmissionsPage() {
   const q = useQuery({ queryKey: ['my-submissions'], queryFn: () => sessionApi.mySubmissions(null, 20) })
+  const [filter, setFilter] = useState('ALL')
+
+  // Backend trả key 'contents' (số nhiều) — verified live; content/items là fallback phòng thủ
+  const items: Submission[] = useMemo(
+    () => (q.data ? q.data.contents ?? q.data.content ?? q.data.items ?? [] : []),
+    [q.data],
+  )
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { ALL: items.length }
+    for (const s of items) {
+      const g = statusGroup(s.status)
+      c[g] = (c[g] ?? 0) + 1
+    }
+    return c
+  }, [items])
+
+  // Chỉ hiện filter khi có từ 2 nhóm trạng thái trở lên — 1 nhóm thì filter vô nghĩa
+  const visibleFilters = FILTER_ORDER.filter((k) => k === 'ALL' || (counts[k] ?? 0) > 0)
+  const showFilter = visibleFilters.length > 2
+  const filtered = filter === 'ALL' ? items : items.filter((s) => statusGroup(s.status) === filter)
 
   if (q.isPending) return <Spinner />
   if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />
 
-  // Backend trả key 'contents' (số nhiều) — trước đọc sai key nên list luôn rỗng dù có phiên
-  const items = q.data.contents ?? q.data.content ?? q.data.items ?? []
-
   return (
-    <>
-      <h1 className="text-xl font-bold">Phiên đề xuất của tôi</h1>
-      {items.length === 0 && <EmptyState icon={<ClipboardList size={32} />}>Bạn chưa đề xuất câu hỏi nào.</EmptyState>}
-      {items.map((s) => (
-        <Link
-          key={s.session_id}
-          to={`/questions/my-submissions/${s.session_id}`}
-          className="card flex items-center justify-between hover:border-primary transition"
-        >
-          <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-semibold truncate">{(s as { title?: string }).title || s.subject_name}</span>
-              <StatusBadge status={s.status} />
-            </div>
-            <div className="text-sm text-textMuted">
-              {s.question_counts ?? s.questions_count ?? 0} câu · {timeAgo(s.created_at)}
-            </div>
-          </div>
-          <div className="text-sm text-textMuted flex items-center gap-3">
-            <span className="inline-flex items-center gap-1"><ThumbsUp size={13} />{s.react_count ?? 0}</span>
-            <span className="inline-flex items-center gap-1"><MessageCircle size={13} />{s.comment_count ?? 0}</span>
-          </div>
+    <div className="space-y-4">
+      {/* Header: tiêu đề + CTA nghiệp vụ chính — SV vào trang này chủ yếu để theo dõi
+          phiên đã nộp hoặc tạo phiên mới */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-bold">Phiên đề xuất của tôi</h1>
+        <Link to="/questions/propose" className="btn-primary flex items-center gap-1.5 !py-2 text-sm shrink-0">
+          <Plus size={16} /> Đề xuất câu hỏi
         </Link>
-      ))}
-    </>
+      </div>
+
+      {items.length === 0 ? (
+        // Empty state theo docs D6 §5: phải có gợi ý hành động, không icon trang trí thuần
+        <div className="card text-center py-14 px-4 space-y-4">
+          <div className="space-y-1.5">
+            <p className="font-semibold text-[15px]">Chưa có phiên đề xuất nào</p>
+            <p className="text-sm text-textMuted max-w-sm mx-auto leading-relaxed">
+              Đề xuất câu hỏi để đóng góp vào ngân hàng câu hỏi của môn học, giảng viên duyệt xong bạn có thể luyện tập và nhận điểm thưởng.
+            </p>
+          </div>
+          <Link to="/questions/propose" className="btn-primary inline-flex items-center gap-1.5">
+            <Plus size={16} /> Đề xuất câu hỏi ngay
+          </Link>
+        </div>
+      ) : (
+        <>
+          {showFilter && (
+            <div className="flex gap-1.5 flex-wrap">
+              {visibleFilters.map((k) => (
+                <button
+                  key={k}
+                  onClick={() => setFilter(k)}
+                  className={`rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+                    filter === k
+                      ? 'bg-primary text-white'
+                      : 'bg-card border border-border text-textMuted hover:bg-hoverBg'
+                  }`}
+                >
+                  {FILTER_LABELS[k]} ({k === 'ALL' ? counts.ALL : counts[k]})
+                </button>
+              ))}
+            </div>
+          )}
+
+          {filtered.length === 0 && (
+            <p className="text-sm text-textMuted text-center py-8">Không có phiên nào ở trạng thái này.</p>
+          )}
+
+          <div className="space-y-2.5">
+            {filtered.map((s) => {
+              const subjectCode = (s as { subject_code?: string }).subject_code
+              return (
+                <Link
+                  key={s.session_id}
+                  to={`/questions/my-submissions/${s.session_id}`}
+                  className="card group flex items-center gap-3 hover:border-primary/50 transition-colors"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold truncate">
+                        {(s as { title?: string }).title || `Phiên #${s.session_id}`}
+                      </span>
+                      <StatusBadge status={s.status} />
+                    </div>
+                    <div className="flex items-center gap-2 min-w-0">
+                      {subjectCode && (
+                        <span className="rounded bg-secondaryBtn px-1.5 py-0.5 text-xs font-semibold text-primary shrink-0">
+                          {subjectCode}
+                        </span>
+                      )}
+                      <span className="text-sm text-textMuted truncate">{s.subject_name}</span>
+                    </div>
+                    <div className="text-xs text-textMuted">
+                      {s.question_counts ?? s.questions_count ?? 0} câu hỏi · {timeAgo(s.created_at)}
+                    </div>
+                  </div>
+                  {/* Chevron nằm trong link card — affordance điều hướng, không phải icon trang trí độc lập */}
+                  <ChevronRight
+                    size={18}
+                    className="shrink-0 text-textMuted group-hover:text-primary group-hover:translate-x-0.5 transition-all"
+                  />
+                </Link>
+              )
+            })}
+          </div>
+        </>
+      )}
+    </div>
   )
 }
