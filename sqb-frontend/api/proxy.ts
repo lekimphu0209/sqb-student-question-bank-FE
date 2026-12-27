@@ -15,7 +15,7 @@ interface NodeRequest {
 }
 interface NodeResponse {
   statusCode: number
-  setHeader(name: string, value: string): void
+  setHeader(name: string, value: string | string[]): void
   end(body?: unknown): void
 }
 
@@ -73,7 +73,11 @@ export default async function handler(req: NodeRequest, res: NodeResponse) {
     let payload: BodyInit | undefined
     if (hasBody) {
       const b = req.body
-      if (b === undefined || b === null) {
+      const declared = Number(req.headers['content-length'] ?? 0) > 0 || !!req.headers['transfer-encoding']
+      if (b === '' || (b == null && !declared)) {
+        // POST không body (VD /auth/refresh đọc cookie): giữ nguyên là không body
+        payload = undefined
+      } else if (b === undefined || b === null) {
         payload = req as unknown as BodyInit
       } else if (b instanceof Uint8Array || typeof b === 'string') {
         payload = b as BodyInit
@@ -84,15 +88,18 @@ export default async function handler(req: NodeRequest, res: NodeResponse) {
     const init = {
       method: req.method || 'GET',
       headers,
-      ...(hasBody ? { body: payload, duplex: 'half' } : {}),
+      ...(payload !== undefined ? { body: payload, duplex: 'half' } : {}),
     } as RequestInit
 
     const upstream = await fetch(target, init)
 
     res.statusCode = upstream.status
     upstream.headers.forEach((v, k) => {
-      if (!SKIP_RES.has(k)) res.setHeader(k, v)
+      if (!SKIP_RES.has(k) && k !== 'set-cookie') res.setHeader(k, v)
     })
+    // Nhiều Set-Cookie phải gửi thành nhiều header, setHeader từng cái sẽ đè mất cookie trước
+    const cookies = upstream.headers.getSetCookie()
+    if (cookies.length) res.setHeader('set-cookie', cookies)
     res.end(new Uint8Array(await upstream.arrayBuffer()))
   } catch (e) {
     res.statusCode = 502

@@ -41,6 +41,7 @@ Thời gian phản hồi khoảng 280–940 ms.
 |---|---|---|---|
 | 1 | `GET /conversations/presence` trả 500 / 9999 với mọi tham số đã thử | Backend | Còn |
 | 2 | STOMP: token sai hoặc hết hạn thì backend im lặng, không báo lỗi, không đóng kết nối. Đây là nguyên nhân khung chat không gửi được tin | Backend; frontend đã tự khắc phục (hết giờ chờ, làm mới token, nối lại) | Frontend đã sửa |
+| 2b | `POST /auth/refresh`: bản web lưu refresh token trong cookie httpOnly, phải gọi không kèm body. Frontend đòi refresh token trong bộ nhớ (luôn rỗng) nên hết hạn token là chat và mọi trang kẹt ở lỗi 9998 | Frontend và proxy Vercel | Đã sửa, đã thử với phiên hết hạn thật ở localhost |
 | 3 | `GET /users/{id}/questions` không tồn tại (404 / 1012) | Backend bổ sung, hoặc bỏ khỏi frontend | Frontend ẩn mục này |
 | 4 | `POST /questions/{id}/ratings/{uid}/review-error` không có trên backend. Có vẻ đã thay bằng `/games/error-reports/{id}/review` nhưng chưa có tài liệu body | Cần backend xác nhận | Còn |
 | 5 | `ai-apply` cần `edit_log_id` và `approve`, frontend gửi cả nội dung gợi ý | Frontend | Đã sửa theo tài liệu, chưa thử bằng tài khoản giảng viên |
@@ -65,3 +66,25 @@ Chưa kiểm: gửi ảnh, thu hồi/xoá tin, đổi tên và rời nhóm.
 ## Giao diện
 
 16 đường dẫn của sinh viên được mở ở 1440 px, 23 đường dẫn ở 390 px, với dữ liệu thật: không tràn ngang, không hiện lỗi API. Các trang giảng viên chưa xem được vì tài khoản kiểm thử là sinh viên. Lệnh `npm run build` (gồm kiểm tra kiểu) đạt.
+
+## Bản deploy (Vercel, bản xem trước của nhánh `fix/chat-send-redesign`)
+
+Kiểm khi chưa đăng nhập:
+
+| Hạng mục | Kết quả |
+|---|---|
+| Mở trực tiếp 9 đường dẫn (gồm trang con và trang không tồn tại) | Đạt, đều 200 trong 0,3–0,5 giây |
+| 36 tệp JS/CSS | Đạt, đều 200 |
+| Proxy API: 7 API đọc gọi không kèm token | Đạt, trả đúng 401 / 9998 trong 0,8–1,0 giây |
+| Kênh chat (SockJS, xhr-polling) qua proxy | Đạt: mở phiên, gửi khung và giữ kết nối 25 giây |
+| Trang đăng nhập | Đạt: báo lỗi khi để trống, không có lỗi console |
+
+Kiểm sau khi đăng nhập (tài khoản sinh viên):
+
+| Hạng mục | Kết quả |
+|---|---|
+| 17 đường dẫn của sinh viên, dữ liệu thật | Đạt: không lỗi API; 12 đường dẫn được đo thêm đều không tràn ngang |
+| Làm mới phiên bằng cookie qua proxy | Đạt (200 / 1000) |
+| Chat nhóm: kết nối trong khoảng 2 giây, giữ kết nối, tải lịch sử | Đạt |
+
+**Chưa kiểm trên bản deploy:** gửi tin nhắn thật, các API ghi khác, các trang giảng viên.
