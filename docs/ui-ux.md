@@ -85,11 +85,17 @@ Nguồn tham khảo: Mobbin (pattern feed/chat thực tế), facebook.com (đề
 /lecturer/review/:sessionId  ── [GV] chọn câu → approve/reject(lý do) → complete-review + AI refine + thẩm định báo lỗi
 /lecturer/exams              ── [GV] đề thi + export PDF/Excel + xuất ngân hàng
 /lecturer/exams/new          ── [GV] tạo đề: môn, số câu, phân bố độ khó, lớp, shuffle, đáp án
+/admin/accounts              ── [ADMIN] tạo tài khoản, xác thực OTP, đặt lại mật khẩu, nhập hàng loạt
+/admin/semesters             ── [ADMIN] học kỳ: tạo, khai giảng, mở, chốt, đóng, xoá + dựng lại bảng xếp hạng
+/admin/classes               ── [ADMIN] nhập lớp từ Excel, môn học
+/admin/badges                ── [ADMIN] huy hiệu: tạo, sửa, tắt/bật, trao, thu hồi
+/admin/reports               ── [ADMIN] hàng đợi báo cáo vi phạm
+/admin/reports/:id           ── [ADMIN] chi tiết, bằng chứng, quyết định, hoàn tác
 ```
 
 Ghi chú: badges/leaderboard là tab trong `/games`, following/followers xem trong `/users/:userId`, inventory xem trong `/shop` — không tách route riêng.
 
-`/lecturer/*` được guard bởi `RequireLecturer` (role LECTURER/ADMIN), STUDENT thấy thông báo từ chối.
+`/lecturer/*` được guard bởi `RequireLecturer` (role LECTURER/ADMIN), STUDENT thấy thông báo từ chối. `/admin/*` được guard bởi `RequireAdmin` (chỉ ADMIN).
 
 ---
 

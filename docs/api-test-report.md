@@ -134,7 +134,7 @@ Lỗi đã sửa: chữ tổ hợp (dấu tách rời) được chuẩn hoá v�
 
 **Độ phủ API:** 149/191 (trước đó 130). Mới thêm: lời mời nhóm, tìm người vào nhóm, trạng thái hoạt động, tìm trong bảng xếp hạng, báo lỗi của tôi, lưu tìm kiếm, ảnh bằng chứng, xác thực email, chủ đề môn học, xử lý câu trùng, dò trùng lại, thống kê ngân hàng đề.
 
-**42 API chưa dùng:** 28 API quản trị (app chưa có trang quản trị), 5 API tải video bài giảng, 3 API đăng nhập cho app di động, 2 API Firebase, và 4 API lẻ: tạo lớp, AI dạng luồng, chi tiết thông báo, ngữ cảnh bình luận.
+**42 API chưa dùng tại thời điểm này:** 28 API quản trị (đã thêm ở mục "Phần quản trị" bên dưới), 5 API tải video bài giảng, 3 API đăng nhập cho app di động, 2 API Firebase, và 4 API lẻ: tạo lớp, AI dạng luồng, chi tiết thông báo, ngữ cảnh bình luận.
 
 Các nút chat, biểu mẫu mới của sinh viên và phần giảng viên mới kiểm trên backend giả lập. Trên backend thật mới kiểm các thao tác đọc.
 
@@ -147,3 +147,40 @@ Các nút chat, biểu mẫu mới của sinh viên và phần giảng viên m�
 | Không báo "đang soạn tin" | Backend đổi `is_typing` thành `typing` | Đã sửa theo tài liệu, chưa kiểm với hai tài khoản |
 
 **Đề nghị phía backend:** bật giữ phiên (sticky session) cho `/api/v1/ws` và thêm domain Vercel vào danh sách cho phép (hiện WebSocket trả 403). Khi đó app nối thẳng, không cần gửi lại.
+
+## Phần quản trị (28/12/2026)
+
+Đối chiếu với Swagger mới, chạy thử trên **backend giả lập**. **Trên backend thật hiện chưa dùng được** (xem ngay dưới).
+
+> **Đang bị chặn (28/12/2026):** `hieudv.id.vn` trả 403 "Administrative API is only available on admin.hieudv.id.vn" cho cả `/admin/*` lẫn `/auth/admin/*`. Tên miền `admin.hieudv.id.vn` nằm sau Cloudflare Access, phải đăng nhập bằng tài khoản được chủ backend cho phép. Vì vậy trang quản trị trên bản Vercel mở được nhưng mọi chức năng báo lỗi, kể cả với tài khoản ADMIN. Đây là lớp bảo vệ có chủ đích, cần chủ backend quyết định cách mở: đặt frontend sau cùng tên miền quản trị, hoặc cấp quyền truy cập riêng cho proxy.
+
+| Trang | Chức năng | API |
+|---|---|---|
+| `/admin/accounts` | Tạo tài khoản, xác thực OTP, gửi lại mã, đặt lại mật khẩu, nhập hàng loạt | 5 API `/auth/admin/*` |
+| `/admin/semesters` | Tạo, sửa ngày khai giảng, mở, chốt, đóng, xoá học kỳ; dựng lại bảng xếp hạng | 7 API `/admin/semesters*`, `/admin/leaderboards/rebuild` |
+| `/admin/classes` | Tạo môn học, nhập lớp từ Excel | `/admin/subjects`, `/admin/course-classes/import-excel` |
+| `/admin/badges` | Tạo, sửa, tắt, bật lại, tìm tài khoản, trao, thu hồi | 7 API `/admin/badges*` |
+| `/admin/reports`, `/admin/reports/:id` | Lọc, chi tiết, báo cáo liên quan, bằng chứng, quyết định, hoàn tác | 5 API `/admin/reports*`, `/admin/moderation-actions/{id}/reverse` |
+
+**Độ phủ API:** 177/191 (trước đó 149), đủ 28 API quản trị. Còn 14 API chưa dùng: 5 API tải video bài giảng, 3 API đăng nhập cho app di động, 2 API Firebase, 4 API lẻ.
+
+### Kết quả trên backend giả lập: 121/121 bước kiểm đạt
+
+| Hạng mục | Kết quả |
+|---|---|
+| Phân quyền | Chưa đăng nhập thì về trang đăng nhập. Sinh viên và giảng viên bị chặn ở cả 7 đường dẫn đã thử, không thấy menu, không có API quản trị nào được gọi |
+| Dữ liệu gửi đi | Mọi request quản trị đúng tên trường, kiểu và enum theo Swagger |
+| Hộp xác nhận | Chốt (phải gõ lại tên học kỳ), xoá, đóng, mở học kỳ; thu hồi và tắt huy hiệu; đặt lại mật khẩu; đóng báo cáo |
+| Trường hợp lỗi | Email, mã môn trùng; OTP sai; xoá học kỳ bị từ chối; báo cáo đã bị người khác xử lý (409) thì tải lại rồi làm tiếp được |
+| 390 px | 8 đường dẫn, 4 tab và 3 hộp thoại: không tràn ngang |
+| `npm run build` | Đạt |
+
+### Điểm cần biết
+
+- **Xác thực OTP hộ:** backend trả về phiên đăng nhập của tài khoản vừa kích hoạt. Frontend gọi không kèm cookie và bỏ phiên này, nếu không quản trị viên có thể bị chuyển sang tài khoản đó.
+- **Mật khẩu tạm** chỉ được trả một lần nên không lưu trên máy. Khi nhập hàng loạt hoặc nhập lớp, trang chặn rời đi cho tới khi đã chép hoặc tải CSV.
+- **Thao tác không được lặp** (chốt học kỳ, nhập hàng loạt, nhập lớp, đặt lại mật khẩu, dựng lại bảng xếp hạng) chờ tới 3 phút và không tự gửi lại khi mất kết nối.
+- **Chốt và đóng học kỳ:** API không nhận mã học kỳ mà tác động lên học kỳ đang mở. Frontend kiểm tra lại học kỳ đang mở ngay trước khi gọi.
+- Nhập hàng loạt nhận ô dán từ Excel hoặc tệp CSV UTF-8, không đọc trực tiếp `.xlsx`.
+
+**Cần kiểm trên backend thật khi có tài khoản ADMIN:** xác thực OTP không kèm cookie, cấu trúc tệp Excel điểm danh, và giới hạn thời gian của proxy Vercel khi nhập danh sách lớn.

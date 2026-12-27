@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  Award, Ban, Bell, BookOpen, CheckCircle2, CheckSquare, ChevronDown, ChevronUp, Clapperboard, FileText, GraduationCap, Home,
-  LayoutGrid, LogOut, Menu, MessageCircle, Moon, PenLine, Search, Settings, ShieldCheck, ShoppingBag, Smartphone, Sun,
-  Target, Trophy, Users, X, type LucideIcon,
+  Award, Ban, Bell, BookOpen, CalendarDays, CheckCircle2, CheckSquare, ChevronDown, ChevronUp, Clapperboard, FileText, Flag, GraduationCap, Home,
+  LayoutGrid, LogOut, Medal, Menu, MessageCircle, Moon, PenLine, Search, Settings, ShieldCheck, ShoppingBag, Smartphone, Sun,
+  Target, Trophy, UserCog, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/auth'
 import { authApi, friendApi, gameApi } from '@/api/endpoints'
@@ -47,6 +47,13 @@ const NAV_LECTURER: NavItem[] = [
   { to: '/lecturer/rewards', label: 'Thưởng điểm', Icon: Award },
   { to: '/lecturer/classes', label: 'Lớp học phần', Icon: GraduationCap },
   { to: '/lecturer/exams', label: 'Đề thi', Icon: FileText },
+]
+const NAV_ADMIN: NavItem[] = [
+  { to: '/admin/accounts', label: 'Tài khoản', Icon: UserCog },
+  { to: '/admin/semesters', label: 'Học kỳ', Icon: CalendarDays },
+  { to: '/admin/classes', label: 'Môn học và lớp', Icon: GraduationCap },
+  { to: '/admin/badges', label: 'Huy hiệu', Icon: Medal },
+  { to: '/admin/reports', label: 'Báo cáo vi phạm', Icon: Flag },
 ]
 const NAV_SETTINGS: NavItem[] = [
   { to: '/settings/security', label: 'Bảo mật', Icon: ShieldCheck },
@@ -162,6 +169,7 @@ export default function Layout() {
   const [dark, setDark] = useState(getTheme() === 'dark')
 
   const isLecturer = user?.role === 'LECTURER' || user?.role === 'ADMIN'
+  const isAdmin = user?.role === 'ADMIN'
   const path = location.pathname
   const inMessages = path.startsWith('/messages')
   // Đang mở 1 hội thoại: ẩn thanh nav dưới trên mobile để không che ô nhập tin
@@ -169,7 +177,7 @@ export default function Layout() {
   // Tin nhắn, bạn bè, hồ sơ tự quản lý bố cục toàn chiều ngang
   const fullBleed = inMessages || path.startsWith('/friends') || path === '/me' || path.startsWith('/users/')
   // Trang dạng lưới/bảng cần rộng hơn cột feed
-  const wide = /^\/(games|shop|lecturer|practice|questions)/.test(path)
+  const wide = /^\/(games|shop|lecturer|admin|practice|questions)/.test(path)
 
   // Đổi trang thì về đầu trang và đóng menu
   useEffect(() => {
@@ -242,10 +250,10 @@ export default function Layout() {
               {menuDd && (
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setMenuDd(false)} />
-                  <div className="dropdown fixed right-3 top-14 mt-1 sm:absolute sm:right-0 sm:top-full sm:mt-2 z-40 w-[min(320px,calc(100vw-24px))] p-3">
+                  <div className="dropdown fixed right-3 top-14 mt-1 sm:absolute sm:right-0 sm:top-full sm:mt-2 z-40 w-[min(320px,calc(100vw-24px))] max-h-[calc(100vh-72px)] overflow-y-auto fb-scroll p-3">
                     <div className="font-bold text-2xl px-1 pb-2">Menu</div>
                     <div className="grid grid-cols-2 gap-1">
-                      {[...NAV_TOOLS, ...(isLecturer ? NAV_LECTURER : [])].map((n) => (
+                      {[...NAV_TOOLS, ...(isLecturer ? NAV_LECTURER : []), ...(isAdmin ? NAV_ADMIN : [])].map((n) => (
                         <NavLink
                           key={n.to}
                           to={n.to}
@@ -369,6 +377,12 @@ export default function Layout() {
                   {NAV_LECTURER.map((n) => <SideLink key={n.to} item={n} />)}
                 </div>
               )}
+              {isAdmin && (
+                <div className="border-t border-border mt-2 pt-2">
+                  <div className="px-2 py-1 text-[17px] font-semibold text-textMuted">Quản trị</div>
+                  {NAV_ADMIN.map((n) => <SideLink key={n.to} item={n} />)}
+                </div>
+              )}
               {expanded && NAV_SETTINGS.map((n) => <SideLink key={n.to} item={n} />)}
               <button
                 className="flex items-center gap-3 rounded-lg px-2 h-[52px] w-full text-[15px] font-medium hover:bg-secondaryBtn/70"
@@ -441,7 +455,7 @@ export default function Layout() {
                 <span className="block text-xs text-textMuted">Xem trang cá nhân của bạn</span>
               </span>
             </Link>
-            {[...NAV_MAIN, ...(isLecturer ? NAV_LECTURER : []), ...NAV_SETTINGS].map((n) => <SideLink key={n.to} item={n} />)}
+            {[...NAV_MAIN, ...(isLecturer ? NAV_LECTURER : []), ...(isAdmin ? NAV_ADMIN : []), ...NAV_SETTINGS].map((n) => <SideLink key={n.to} item={n} />)}
             <div className="border-t border-border mt-2 pt-2">
               <button className="dropdown-item w-full" onClick={() => setDark(toggleTheme() === 'dark')}>
                 {dark ? <Sun size={18} /> : <Moon size={18} />}

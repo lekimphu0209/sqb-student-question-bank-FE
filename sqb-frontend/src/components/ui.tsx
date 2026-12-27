@@ -340,7 +340,7 @@ export function Modal({
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
       <div role="dialog"
         aria-modal="true"
@@ -369,6 +369,50 @@ export function Modal({
         <div className="p-4 space-y-3">{children}</div>
       </div>
     </div>
+  )
+}
+
+// Hộp xác nhận cho thao tác khó hoặc không thể hoàn tác. typeToConfirm: bắt gõ lại đúng chuỗi này mới cho bấm.
+export function ConfirmModal({
+  title,
+  children,
+  confirmLabel,
+  onConfirm,
+  onClose,
+  pending = false,
+  error,
+  danger = true,
+  typeToConfirm,
+}: {
+  title: string
+  children: ReactNode
+  confirmLabel: string
+  onConfirm: () => void
+  onClose: () => void
+  pending?: boolean
+  error?: unknown
+  danger?: boolean
+  typeToConfirm?: string
+}) {
+  const [typed, setTyped] = useState('')
+  const ready = !typeToConfirm || typed.trim() === typeToConfirm.trim()
+  return (
+    <Modal open onClose={() => !pending && onClose()} title={title}>
+      <div className="text-sm space-y-2 break-words">{children}</div>
+      {typeToConfirm && (
+        <label className="block">
+          <span className="label">Gõ <b>{typeToConfirm}</b> để xác nhận</span>
+          <input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+        </label>
+      )}
+      {error ? <p className="error-text" role="alert">{(error as Error).message}</p> : null}
+      <div className="flex justify-end gap-2 pt-1">
+        <button className="btn-ghost" onClick={onClose} disabled={pending} autoFocus={!typeToConfirm}>Huỷ</button>
+        <button className={danger ? 'btn bg-danger text-white hover:opacity-90' : 'btn-primary'} onClick={onConfirm} disabled={!ready || pending}>
+          {pending ? 'Đang xử lý...' : confirmLabel}
+        </button>
+      </div>
+    </Modal>
   )
 }
 

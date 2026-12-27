@@ -32,6 +32,12 @@ const ExamsPage = React.lazy(() => import('@/pages/ExamsPage'))
 const LecturerClassesPage = React.lazy(() => import('@/pages/LecturerClassesPage'))
 const ExamNewPage = React.lazy(() => import('@/pages/ExamNewPage'))
 const VideosPage = React.lazy(() => import('@/pages/VideosPage'))
+const AdminAccountsPage = React.lazy(() => import('@/pages/AdminAccountsPage'))
+const AdminSemestersPage = React.lazy(() => import('@/pages/AdminSemestersPage'))
+const AdminClassesPage = React.lazy(() => import('@/pages/AdminClassesPage'))
+const AdminBadgesPage = React.lazy(() => import('@/pages/AdminBadgesPage'))
+const AdminReportsPage = React.lazy(() => import('@/pages/AdminReportsPage'))
+const AdminReportDetailPage = React.lazy(() => import('@/pages/AdminReportDetailPage'))
 const NotFoundPage = React.lazy(() => import('@/pages/NotFoundPage'))
 import { ErrorBox, PageLoader } from '@/components/ui'
 import ErrorBoundary, { RouteError } from '@/components/ErrorBoundary'
@@ -56,6 +62,12 @@ function RequireLecturer() {
   const role = useAuthStore((s) => s.user?.role)
   if (role === 'LECTURER' || role === 'ADMIN') return <Outlet />
   return <ErrorBox error={new Error('Trang này chỉ dành cho giảng viên.')} />
+}
+
+function RequireAdmin() {
+  const role = useAuthStore((s) => s.user?.role)
+  if (role === 'ADMIN') return <Outlet />
+  return <ErrorBox error={new Error('Trang này chỉ dành cho quản trị viên.')} />
 }
 
 const router = createBrowserRouter([
@@ -98,6 +110,19 @@ const router = createBrowserRouter([
               { path: '/lecturer/rewards', element: S(<LecturerRewardsPage />) },
               { path: '/lecturer/exams', element: S(<ExamsPage />) },
               { path: '/lecturer/exams/new', element: S(<ExamNewPage />) },
+            ],
+          },
+          {
+            path: '/admin',
+            element: <RequireAdmin />,
+            children: [
+              { index: true, element: <Navigate to="/admin/accounts" replace /> },
+              { path: 'accounts', element: S(<AdminAccountsPage />) },
+              { path: 'semesters', element: S(<AdminSemestersPage />) },
+              { path: 'classes', element: S(<AdminClassesPage />) },
+              { path: 'badges', element: S(<AdminBadgesPage />) },
+              { path: 'reports', element: S(<AdminReportsPage />) },
+              { path: 'reports/:id', element: S(<AdminReportDetailPage />) },
             ],
           },
         ],
