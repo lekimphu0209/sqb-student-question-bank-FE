@@ -40,6 +40,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
   const [lightbox, setLightbox] = useState<number | null>(null)
   const [editErr, setEditErr] = useState<string | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const commentInputRef = useRef<HTMLInputElement | null>(null)
   const qc = useQueryClient()
 
   // Đóng menu khi click ra ngoài
@@ -309,20 +310,34 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
             <ThumbsUp size={18} key={String(liked)} className={liked ? 'fill-current animate-like-pop' : ''} />
             Thích
           </button>
-          <Link
-            to={`/posts/${post.post_id}`}
-            className="flex items-center justify-center gap-1.5 h-8 rounded-md text-[15px] font-semibold transition-colors duration-150 hover:bg-hoverBg"
-          >
-            <MessageCircle size={18} />
-            Bình luận
-          </Link>
+          {showComments ? (
+            // Trong feed: nút Bình luận focus thẳng ô nhập inline — đúng hành vi Facebook, không nhảy trang
+            <button
+              className="flex items-center justify-center gap-1.5 h-8 rounded-md text-[15px] font-semibold text-textMuted transition-colors duration-150 hover:bg-hoverBg"
+              onClick={() => {
+                commentInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                commentInputRef.current?.focus()
+              }}
+            >
+              <MessageCircle size={18} />
+              Bình luận
+            </button>
+          ) : (
+            <Link
+              to={`/posts/${post.post_id}`}
+              className="flex items-center justify-center gap-1.5 h-8 rounded-md text-[15px] font-semibold transition-colors duration-150 hover:bg-hoverBg"
+            >
+              <MessageCircle size={18} />
+              Bình luận
+            </Link>
+          )}
         </div>
       </footer>
 
       {/* Bình luận inline kiểu FB — chỉ khi trong feed (showComments); trang chi tiết render section riêng */}
       {showComments && (
         <div className="border-t border-border pt-3">
-          <PostComments postId={post.post_id} preview />
+          <PostComments postId={post.post_id} preview externalInputRef={commentInputRef} />
         </div>
       )}
 

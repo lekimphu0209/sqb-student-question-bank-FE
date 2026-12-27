@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Client } from '@stomp/stompjs'
 import {
-  CornerUpLeft, Expand, EyeOff, LogOut, Minus, MoreHorizontal, Pencil, Trash2, Undo2, Users, X,
+  CornerUpLeft, Expand, EyeOff, ImagePlus, LogOut, Minus, MoreHorizontal, Pencil, Trash2, Undo2, Users, X,
 } from 'lucide-react'
 import { convApi, friendApi } from '@/api/endpoints'
 import type { ChatMessage } from '@/api/types'
@@ -11,6 +11,7 @@ import { createChatClient, chatSend, chatRead, chatTyping } from '@/lib/chatSock
 import { useAuthStore } from '@/store/auth'
 import { useChatDock, type ChatDockState } from '@/store/chatDock'
 import { applyEmotes, insertAtCursor } from '@/lib/emote'
+import { uploadImages, validateImages } from '@/lib/upload'
 import { toast } from '@/lib/toast'
 import { Avatar, Badge, CardSkeleton, ErrorBox, Modal, Spinner, timeAgo } from '@/components/ui'
 import EmoteButton from '@/components/EmoteButton'
@@ -175,8 +176,11 @@ export default function ChatThread({
   const [wsError, setWsError] = useState(false)
   const [menuFor, setMenuFor] = useState<number | null>(null)
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
+  const [imgFile, setImgFile] = useState<File | null>(null)
+  const [sending, setSending] = useState(false)
   const clientRef = useRef<Client | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const imgInputRef = useRef<HTMLInputElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -305,22 +309,43 @@ export default function ChatThread({
     }
   }
 
-  function send() {
+  async function send() {
     const content = text.trim()
-    if (!content || !conversationId) return
+    if ((!content && !imgFile) || !conversationId || sending) return
     const c = clientRef.current
-    if (c?.connected) {
+    if (!c?.connected) {
+      setWsError(true)
+      return
+    }
+    setSending(true)
+    try {
+      // Có ảnh: upload trước qua media pipeline (purpose CHAT) rồi gửi message_type IMAGE kèm media_urls
+      let mediaUrls: string[] = []
+      if (imgFile) {
+        mediaUrls = await uploadImages([imgFile], 'CHAT')
+      }
       chatSend(c, {
         conversation_id: Number(conversationId),
         content: applyEmotes(content),
-        message_type: 'TEXT',
+        message_type: imgFile ? 'IMAGE' : 'TEXT',
+        ...(mediaUrls.length ? { media_urls: mediaUrls, mediaUrls } : {}),
         ...(replyTo ? { reply_to_message_id: replyTo.message_id } : {}),
       })
       setText('')
+      setImgFile(null)
       setReplyTo(null)
-    } else {
-      setWsError(true)
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Không gửi được ảnh', 'error')
+    } finally {
+      setSending(false)
     }
+  }
+
+  function pickImage(f: File | undefined) {
+    if (!f) return
+    const msg = validateImages([f], 1)
+    if (msg) toast(msg, 'error')
+    else setImgFile(f)
   }
 
   if (history.isPending) return <Spinner />
@@ -561,7 +586,39 @@ export default function ChatThread({
           </button>
         </div>
       )}
+      {/* Preview ảnh đính kèm trước khi gửi */}
+      {imgFile && (
+        <div className="px-3 pt-2 shrink-0">
+          <div className="relative inline-block">
+            <img src={URL.createObjectURL(imgFile)} alt="" className="h-16 rounded" />
+            <button
+              className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-surface border border-border text-textMuted flex items-center justify-center"
+              onClick={() => setImgFile(null)}
+              aria-label="Bỏ ảnh"
+            >
+              <X size={12} />
+            </button>
+          </div>
+        </div>
+      )}
       <div className={`${compact ? 'p-2' : 'p-3'} border-t border-border flex gap-2 items-center shrink-0`}>
+        <input
+          ref={imgInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            pickImage(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+        <button
+          className="w-9 h-9 rounded-full text-primary hover:bg-hoverBg flex items-center justify-center shrink-0 transition-colors duration-150"
+          onClick={() => imgInputRef.current?.click()}
+          aria-label="Gửi ảnh"
+        >
+          <ImagePlus size={19} />
+        </button>
         <input
           ref={inputRef}
           className="input-pill"
@@ -574,7 +631,7 @@ export default function ChatThread({
         <button
           className="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center shrink-0 hover:bg-primaryHover transition-colors duration-150 disabled:opacity-50"
           onClick={send}
-          disabled={!text.trim() || !connected}
+          disabled={sending || (!text.trim() && !imgFile) || !connected}
           aria-label="Gửi"
         >
           <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z" /></svg>

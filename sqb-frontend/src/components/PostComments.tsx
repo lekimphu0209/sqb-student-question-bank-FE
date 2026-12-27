@@ -237,7 +237,16 @@ function CommentItem({
 
 // Hệ thống bình luận bài viết dùng chung — trang chi tiết (full) và inline trong feed (preview).
 // preview: chỉ 2 bình luận gốc đầu; "Xem thêm bình luận" mở rộng inline ngay trong feed (FB-style).
-export default function PostComments({ postId, preview = false }: { postId: number; preview?: boolean }) {
+export default function PostComments({
+  postId,
+  preview = false,
+  externalInputRef,
+}: {
+  postId: number
+  preview?: boolean
+  // PostCard truyền ref này để nút "Bình luận" trên action bar focus thẳng vào ô nhập inline (kiểu FB)
+  externalInputRef?: React.MutableRefObject<HTMLInputElement | null>
+}) {
   const qc = useQueryClient()
   const me = useAuthStore((s) => s.user)
   const [text, setText] = useState('')
@@ -246,8 +255,13 @@ export default function PostComments({ postId, preview = false }: { postId: numb
   const [reportId, setReportId] = useState<number | null>(null)
   // preview mode: false = chỉ 2 bình luận; bấm "xem thêm" → mở rộng inline ngay trong feed (không nhảy trang)
   const [expanded, setExpanded] = useState(false)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLInputElement | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  // callback ref gắn cả ref nội bộ lẫn ref ngoài
+  const setInputRefs = (el: HTMLInputElement | null) => {
+    inputRef.current = el
+    if (externalInputRef) externalInputRef.current = el
+  }
 
   const comments = useInfiniteQuery({
     queryKey: ['comments', 'POST', postId],
@@ -337,7 +351,7 @@ export default function PostComments({ postId, preview = false }: { postId: numb
             }}
           />
           <input
-            ref={inputRef}
+            ref={setInputRefs}
             className="input-pill !pr-20"
             placeholder="Viết bình luận..."
             value={text}

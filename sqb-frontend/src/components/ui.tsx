@@ -83,6 +83,20 @@ const AVATAR_TONES = [
   'bg-[#C74274]',
 ] as const
 
+// Backend đôi khi trả media path tương đối (VD: /assets/system-avatar.png cho avatar mặc định hệ thống).
+// Path đó host ở backend origin — nếu để nguyên, browser resolve sang origin frontend (Vercel) → 404 ảnh vỡ.
+export function resolveMediaUrl(url?: string | null): string | null {
+  if (!url) return null
+  if (/^https?:\/\//i.test(url) || url.startsWith('data:') || url.startsWith('blob:')) return url
+  if (url.startsWith('/')) {
+    const base: string = import.meta.env.VITE_API_BASE || '/api/v1'
+    // prod: VITE_API_BASE là full URL backend; dev: '/api/v1' tương đối → vẫn phải trỏ backend thật vì /assets không qua proxy vite
+    const origin = base.startsWith('http') ? new URL(base).origin : 'https://hieudv.id.vn'
+    return `${origin}${url}`
+  }
+  return url
+}
+
 export function Avatar({ src, name, size = 40 }: { src?: string | null; name: string; size?: number }) {
   // Bỏ phần email, lấy ký tự đầu họ + tên (VD: "Đỗ Hồng Nhân" -> "ĐN")
   const clean = name.replace(/@.*$/, '')
@@ -95,9 +109,10 @@ export function Avatar({ src, name, size = 40 }: { src?: string | null; name: st
   let hash = 0
   for (const ch of clean) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0
   const tone = AVATAR_TONES[hash % AVATAR_TONES.length]
-  return src ? (
+  const resolved = resolveMediaUrl(src)
+  return resolved ? (
     <img
-      src={src}
+      src={resolved}
       alt={name}
       width={size}
       height={size}
@@ -145,7 +160,7 @@ export function BadgeIcon({ src, name, size = 96 }: { src?: string | null; name:
         <div className="absolute inset-0 rounded-full bg-border/30 animate-pulse" />
       )}
       <img
-        src={src}
+        src={resolveMediaUrl(src) ?? ''}
         alt={name}
         width={size}
         height={size}
