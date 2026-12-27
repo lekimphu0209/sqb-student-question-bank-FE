@@ -121,15 +121,18 @@ function MembersModal({ cid, open, onClose }: { cid: number; open: boolean; onCl
 function normalizeWsMessage(payload: unknown): ChatMessage | null {
   const p = payload as Record<string, any>
   if (!p) return null
-  // WsMessageBroadcastDto có thể snake_case hoặc camelCase
+  // WsMessageBroadcastDto có thể snake_case hoặc camelCase.
+  // Verified live qua probe WS thật 2026-12: sender lồng trong object
+  // sender:{user_id, full_name, avatar_url, frame_url} — KHÔNG phải flat sender_id/sender_name.
+  const sender = (p.sender && typeof p.sender === 'object' ? p.sender : {}) as Record<string, any>
   const id = Number(p.message_id ?? p.messageId)
   if (!id || Number.isNaN(id)) return null
   return {
     message_id: id,
-    sender_id: Number(p.sender_id ?? p.senderId ?? 0),
-    sender_name: String(p.sender_name ?? p.senderName ?? ''),
-    avatar_url: String(p.avatar_url ?? p.avatarUrl ?? ''),
-    frame_url: String(p.frame_url ?? p.frameUrl ?? ''),
+    sender_id: Number(p.sender_id ?? p.senderId ?? sender.user_id ?? sender.userId ?? 0),
+    sender_name: String(p.sender_name ?? p.senderName ?? sender.full_name ?? sender.fullName ?? ''),
+    avatar_url: String(p.avatar_url ?? p.avatarUrl ?? sender.avatar_url ?? sender.avatarUrl ?? ''),
+    frame_url: String(p.frame_url ?? p.frameUrl ?? sender.frame_url ?? sender.frameUrl ?? ''),
     content: String(p.content ?? ''),
     message_type: (p.message_type ?? p.messageType ?? 'TEXT') as ChatMessage['message_type'],
     media_urls: (p.media_urls ?? p.mediaUrls ?? []) as ChatMessage['media_urls'],
