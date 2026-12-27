@@ -10,7 +10,7 @@ import { convApi } from '@/api/endpoints'
 import type { ChatMessage, MediaItem, MessageList } from '@/api/types'
 import { joinChat, chatSend, chatRead, chatTyping } from '@/lib/chatSocket'
 import { normalizeWsMessage, wsConversationId } from '@/lib/chatMessage'
-import { useConversations } from '@/lib/conversations'
+import { markConversationRead, useConversations } from '@/lib/conversations'
 import { usePresence } from '@/lib/presence'
 import { useAuthStore } from '@/store/auth'
 import { useChatDock } from '@/store/chatDock'
@@ -346,14 +346,20 @@ export default function ChatThread({
     }
   }
 
-  // Đánh dấu đã đọc tới tin cuối (cả khi socket nối xong sau lịch sử)
+  // Tắt chấm chưa đọc ngay khi tin đã hiện trên màn hình
+  useEffect(() => {
+    if (lastId) markConversationRead(qc, conversationId, lastId)
+  }, [lastId, conversationId, qc])
+
+  // Báo máy chủ đã đọc tới tin cuối (cả khi socket nối xong sau lịch sử)
   useEffect(() => {
     const c = clientRef.current
+    // Rớt mạng thì tín hiệu trước có thể đã mất: nối lại xong gửi lại
+    if (!connected) lastRead.current = 0
     if (!connected || !c?.connected || !lastId || lastRead.current === lastId) return
     try {
       chatRead(c, conversationId, lastId)
       lastRead.current = lastId
-      qc.invalidateQueries({ queryKey: ['conversations'] })
     } catch {
       // rớt socket — lần nối sau gửi lại
     }
