@@ -8,9 +8,10 @@ import {
 } from 'lucide-react'
 import { convApi } from '@/api/endpoints'
 import type { ChatMessage, MediaItem, MessageList } from '@/api/types'
-import { createChatClient, chatSend, chatRead, chatTyping } from '@/lib/chatSocket'
+import { joinChat, chatSend, chatRead, chatTyping } from '@/lib/chatSocket'
 import { normalizeWsMessage, wsConversationId } from '@/lib/chatMessage'
 import { useConversations } from '@/lib/conversations'
+import { usePresence } from '@/lib/presence'
 import { useAuthStore } from '@/store/auth'
 import { useChatDock } from '@/store/chatDock'
 import { useChatOutbox, type OutboxItem } from '@/store/chatOutbox'
@@ -26,7 +27,7 @@ const PAGE_SIZE = 50
 const ACK_TIMEOUT = 10_000
 // Backend không phải lúc nào cũng phát lại tin cho chính người gửi, nên hỏi lịch sử sớm ở các mốc này
 // thay vì để người dùng nhìn "Đang gửi..." tới hết ACK_TIMEOUT
-const ACK_CHECKS = [800, 2_000, 4_000, 7_000]
+const ACK_CHECKS = [500, 1_200, 2_500, 5_000, 8_000]
 const GROUP_GAP = 10 * 60_000 // tin cách nhau quá 10 phút thì tách nhóm
 
 type Row = ChatMessage & { local?: OutboxItem }
@@ -198,7 +199,7 @@ export default function ChatThread({
       }
     }
 
-    const client = createChatClient(
+    const { client, leave } = joinChat(
       {
         onConnect: () => {
           if (!alive) return
@@ -219,7 +220,7 @@ export default function ChatThread({
           if (uid === myId) return
           clearTimeout(peerTypingTimer.current)
           setPeerTyping(!!typing)
-          if (typing) peerTypingTimer.current = setTimeout(() => setPeerTyping(false), 4000)
+          if (typing) peerTypingTimer.current = setTimeout(() => setPeerTyping(false), 6000)
         },
       },
       conversationId,
@@ -229,7 +230,7 @@ export default function ChatThread({
       alive = false
       clearTimeout(peerTypingTimer.current)
       clearTimeout(myTypingTimer.current)
-      void client.deactivate()
+      leave()
       clientRef.current = null
     }
   }, [conversationId, myId, qc, flush, patchMessages, syncLatest])
@@ -272,7 +273,7 @@ export default function ChatThread({
       await syncLatest().catch(() => {})
       for (const x of late()) if (ids.includes(x.localId)) useChatOutbox.getState().patch(x.localId, { status: 'failed' })
       busy = false
-    }, 400)
+    }, 150)
     return () => clearInterval(t)
   }, [hasSending, conversationId, syncLatest])
 
@@ -438,7 +439,8 @@ export default function ChatThread({
   function onType(v: string) {
     setText(v)
     if (!v) return stopTyping()
-    if (Date.now() - lastTypingSent.current > 2000) {
+    // Long-poll gửi lần lượt từng gói: tín hiệu đang gõ càng thưa thì tin nhắn càng ít phải chờ
+    if (Date.now() - lastTypingSent.current > 3500) {
       sendTyping(true)
       lastTypingSent.current = Date.now()
     }
@@ -481,7 +483,9 @@ export default function ChatThread({
     setText('')
     setImgFile(null)
     setReplyTo(null)
-    stopTyping()
+    // Không gửi "ngừng gõ": nó sẽ chiếm lượt trước tin nhắn, còn bên nhận tự tắt khi tin tới
+    clearTimeout(myTypingTimer.current)
+    lastTypingSent.current = 0
     atBottomRef.current = true
     setAtBottom(true)
     flush()
@@ -515,13 +519,16 @@ export default function ChatThread({
     </button>
   )
 
+  const online = usePresence(conv ? [conv] : [])
   const subtitle = peerTyping
     ? 'Đang soạn tin...'
     : !connected
       ? 'Đang kết nối...'
       : isGroup
         ? `Nhóm${conv ? ` · ${conv.member_count} thành viên` : ''}`
-        : 'Trò chuyện trực tiếp'
+        : online.has(conversationId)
+          ? 'Đang hoạt động'
+          : 'Trò chuyện trực tiếp'
   const canSend = !uploading && (!!text.trim() || !!imgFile)
   const lastOwnIdx = rows.reduce((acc, m, i) => (m.sender_id === myId && !m.revoked ? i : acc), -1)
 
@@ -649,7 +656,7 @@ export default function ChatThread({
                         {m.content && (
                           <div
                             className={`${mine ? 'bubble-out' : 'bubble-in'} ${corner} relative max-w-full px-3 py-2 leading-snug whitespace-pre-wrap [overflow-wrap:anywhere] ${
-                              m.local ? 'opacity-70' : ''
+                              m.local && m.local.status !== 'sending' ? 'opacity-70' : ''
                             }`}
                             title={time(m.created_at)}
                           >

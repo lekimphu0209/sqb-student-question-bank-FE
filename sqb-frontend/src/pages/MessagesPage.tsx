@@ -2,13 +2,17 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { EyeOff, Lock, Mail, MessageSquareText, Search, Users } from 'lucide-react'
-import { convApi, friendApi } from '@/api/endpoints'
+import { convApi } from '@/api/endpoints'
 import type { Conversation } from '@/api/types'
 import { useConversations } from '@/lib/conversations'
 import { openDirectChat } from '@/lib/directChat'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { Avatar, CardSkeleton, EmptyState, ErrorBox, Modal, Spinner, timeAgo } from '@/components/ui'
 import ChatThread from '@/components/ChatThread'
+import GroupPicker from '@/components/GroupPicker'
+import GroupInvites from '@/components/GroupInvites'
+import { joinChat } from '@/lib/chatSocket'
+import { usePresence } from '@/lib/presence'
 import { toast } from '@/lib/toast'
 
 // Modal tạo nhóm chat: tên nhóm + chọn thành viên từ danh sách bạn bè
@@ -18,12 +22,6 @@ function CreateGroupModal({ open, onClose }: { open: boolean; onClose: () => voi
   const [name, setName] = useState('')
   const [picked, setPicked] = useState<number[]>([])
   const [err, setErr] = useState<string | null>(null)
-
-  const friends = useQuery({
-    queryKey: ['friends-for-group'],
-    queryFn: () => friendApi.list(null, 50),
-    enabled: open,
-  })
 
   const create = useMutation({
     mutationFn: () => convApi.createGroup(name.trim(), picked),
@@ -36,10 +34,6 @@ function CreateGroupModal({ open, onClose }: { open: boolean; onClose: () => voi
     onError: (e: Error) => setErr(e.message),
   })
 
-  function toggle(id: number) {
-    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
-  }
-
   return (
     <Modal open={open} onClose={onClose} title="Tạo nhóm chat">
       <div>
@@ -48,20 +42,7 @@ function CreateGroupModal({ open, onClose }: { open: boolean; onClose: () => voi
       </div>
       <div>
         <label className="label">Thêm thành viên ({picked.length}/tối thiểu 2)</label>
-        <div className="max-h-56 overflow-y-auto space-y-0.5">
-          {friends.isPending && <CardSkeleton />}
-          {friends.isError && <ErrorBox error={friends.error} onRetry={() => friends.refetch()} />}
-          {friends.data?.items.map((f) => (
-            <label key={f.user_id} className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-hoverBg/60 cursor-pointer">
-              <input type="checkbox" checked={picked.includes(f.user_id)} onChange={() => toggle(f.user_id)} />
-              <Avatar src={f.avatar_url} name={f.full_name} size={30} />
-              <span className="text-sm truncate">{f.full_name}</span>
-            </label>
-          ))}
-          {friends.isSuccess && friends.data.items.length === 0 && (
-            <p className="text-xs text-textMuted px-2 py-3">Chưa có bạn bè — kết bạn trước để tạo nhóm.</p>
-          )}
-        </div>
+        <GroupPicker enabled={open} picked={picked} onChange={setPicked} />
       </div>
       {err && <p className="error-text">{err}</p>}
       <div className="flex gap-2 justify-end">
@@ -201,6 +182,8 @@ export default function MessagesPage() {
 
   // Chọn hội thoại theo URL — canonical, back/forward + share link hoạt động tự nhiên
   const selectedId = routeId && routeId !== 'new' ? Number(routeId) : null
+  // Nối sẵn socket ngay ở danh sách để mở hội thoại là gửi được liền
+  useEffect(() => joinChat({}).leave, [])
   const q = useConversations()
   const sentinel = useInfiniteScroll(q)
 
@@ -215,6 +198,7 @@ export default function MessagesPage() {
   })
 
   const items = q.data?.pages.flatMap((p) => p.items) ?? []
+  const online = usePresence(items)
   const filtered = kw.trim()
     ? items.filter((c) => (c.display_name ?? '').toLowerCase().includes(kw.trim().toLowerCase()))
     : items
@@ -250,6 +234,7 @@ export default function MessagesPage() {
             />
           </div>
         </div>
+        <GroupInvites />
         <div className="flex-1 overflow-y-auto fb-scroll px-2 pb-2">
           {q.isPending && <CardSkeleton />}
           {q.isError && <ErrorBox error={q.error} onRetry={() => q.refetch()} />}
@@ -269,7 +254,10 @@ export default function MessagesPage() {
               }`}
             >
               <button className="flex-1 min-w-0 flex items-center gap-3 px-2 py-2 text-left" onClick={() => pick(c)}>
-              <Avatar src={c.display_avatar_url} name={c.display_name} size={48} />
+              <span className="relative shrink-0">
+                <Avatar src={c.display_avatar_url} name={c.display_name} size={48} />
+                {online.has(c.conversation_id) && <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-success border-2 border-surface" title="Đang hoạt động" />}
+              </span>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <span className={`truncate ${c.unread_count > 0 ? 'font-bold' : 'font-medium'}`}>{c.display_name}</span>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Clock, FileText, GraduationCap, Search, TrendingUp, User as UserIcon, BookOpen, Users as UsersIcon } from 'lucide-react'
 import { searchApi } from '@/api/endpoints'
 import type { SearchResultItem } from '@/api/types'
@@ -23,10 +23,13 @@ function ResultRow({ item, onPick }: { item: SearchResultItem; onPick: (to: stri
     item.type === 'QUESTION' ? <BookOpen size={16} /> :
     item.type === 'SESSION' ? <UsersIcon size={16} /> :
     <GraduationCap size={16} />
+  const to = item.type === 'POST' && item.post ? `/posts/${item.post.post_id}`
+    : item.type === 'SESSION' && item.session ? `/sessions/${item.session.session_id}/practice`
+    : item.type === 'QUESTION' && item.question?.session_id ? `/sessions/${item.question.session_id}/practice` : null
   const label =
     item.post?.content ?? item.question?.content ?? item.session?.title ?? item.subject?.name ?? ''
   return (
-    <button className="dropdown-item w-full text-left" onClick={() => onPick('/search?query=' + encodeURIComponent(label.slice(0, 60)))}>
+    <button className="dropdown-item w-full text-left" onClick={() => onPick(to ?? '/search?query=' + encodeURIComponent(label.slice(0, 60)))}>
       <span className="w-9 h-9 rounded-full bg-secondaryBtn flex items-center justify-center shrink-0 text-textMuted">
         {icon}
       </span>
@@ -38,6 +41,7 @@ function ResultRow({ item, onPick }: { item: SearchResultItem; onPick: (to: stri
 // Ô tìm kiếm pill trên navbar: focus mở dropdown gợi ý + lịch sử đã lưu
 export default function HeaderSearch() {
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const [kw, setKw] = useState('')
   const [deb, setDeb] = useState('')
   const [open, setOpen] = useState(false)
@@ -81,16 +85,22 @@ export default function HeaderSearch() {
     enabled: open && deb.length === 0,
   })
 
+  function remember(q: string) {
+    searchApi.save(q).then(() => qc.invalidateQueries({ queryKey: ['search-saved'] })).catch(() => {})
+  }
   function go(to: string) {
     setOpen(false)
     navigate(to)
   }
   function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (kw.trim()) go(`/search?query=${encodeURIComponent(kw.trim())}`)
+    if (!kw.trim()) return
+    remember(kw.trim())
+    go(`/search?query=${encodeURIComponent(kw.trim())}`)
   }
   function pickQuery(q: string) {
     setKw(q)
+    remember(q)
     go(`/search?query=${encodeURIComponent(q)}`)
   }
 

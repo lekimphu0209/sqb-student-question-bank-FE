@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { classApi, enrolledApi, sessionApi } from '@/api/endpoints'
-import type { ProposeQuestion } from '@/api/types'
+import { classApi, enrolledApi, sessionApi, topicApi } from '@/api/endpoints'
+import type { Difficulty, ProposeQuestion } from '@/api/types'
 import { ErrorBox, Spinner, PageHeader } from '@/components/ui'
 import { toast } from '@/lib/toast'
 
@@ -57,6 +57,7 @@ export default function ProposePage() {
   // Backend yêu cầu tối thiểu 3 câu hỏi mỗi phiên
   const [questions, setQuestions] = useState<ProposeQuestion[]>([emptyQuestion(), emptyQuestion(), emptyQuestion()])
   const [error, setError] = useState<string | null>(null)
+  const topics = useQuery({ queryKey: ['topics', subjectId], queryFn: () => topicApi.list(Number(subjectId)), enabled: !!subjectId })
 
   const propose = useMutation({
     mutationFn: () =>
@@ -65,11 +66,11 @@ export default function ProposePage() {
         content: content.trim() || undefined,
         subject_id: Number(subjectId),
         course_class_id: courseClassId === '' ? undefined : Number(courseClassId),
-        questions,
+        // Bỏ phương án để trống: backend lưu nguyên thì người luyện tập thấy ô rỗng
+        questions: questions.map((q) => ({ ...q, options: q.options.filter((o) => o.text.trim()) })),
       }),
     onSuccess: (d) => {
-      const warn = d.duplicate_warnings?.length ? ` — cảnh báo trùng lặp ${d.duplicate_warnings.length} câu` : ''
-      toast(`Đã gửi phiên #${d.session_id} (${d.questions_count} câu, trạng thái ${d.status})${warn}`, 'success')
+      toast(`Đã gửi ${d.question_count ?? questions.length} câu hỏi, chờ giảng viên duyệt`, 'success')
       navigate('/questions/my-submissions')
     },
     onError: (e: Error) => setError(e.message),
@@ -125,6 +126,8 @@ export default function ProposePage() {
               const cls = classes.find((x) => x.course_class_id === Number(e.target.value))
               setCourseClassId(Number(e.target.value) || '')
               setSubjectId(cls ? cls.subject_id : '')
+              // Chủ đề thuộc về môn: đổi môn thì chủ đề cũ không còn hợp lệ
+              if (cls?.subject_id !== subjectId) setQuestions((qs) => qs.map((q) => ({ ...q, topic_id: undefined })))
             }}
           >
             <option value="">-- Chọn lớp học phần --</option>
@@ -191,6 +194,18 @@ export default function ProposePage() {
             value={q.explanation}
             onChange={(e) => updateQ(i, { explanation: e.target.value })}
           />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <select className="input" aria-label={`Chủ đề câu ${i + 1}`} value={q.topic_id ?? ''} disabled={!topics.data?.length} onChange={(e) => updateQ(i, { topic_id: Number(e.target.value) || undefined })}>
+              <option value="">{subjectId ? 'Chủ đề (tuỳ chọn)' : 'Chọn lớp để xem chủ đề'}</option>
+              {topics.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+            <select className="input" aria-label={`Độ khó câu ${i + 1}`} value={q.difficulty ?? 'UNCLASSIFIED'} onChange={(e) => updateQ(i, { difficulty: e.target.value as Difficulty })}>
+              <option value="UNCLASSIFIED">Độ khó: chưa phân loại</option>
+              <option value="EASY">Dễ</option>
+              <option value="MEDIUM">Trung bình</option>
+              <option value="HARD">Khó</option>
+            </select>
+          </div>
           <div className="flex flex-wrap items-center gap-4 text-sm">
             <label className="flex items-center gap-2">
               <input

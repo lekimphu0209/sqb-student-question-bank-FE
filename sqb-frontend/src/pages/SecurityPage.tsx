@@ -53,6 +53,36 @@ function ChangePasswordCard() {
   )
 }
 
+function VerifyEmailCard() {
+  const [code, setCode] = useState('')
+  const me = useQuery({ queryKey: ['profile', 'me'], queryFn: userApi.me })
+  const ask = useMutation({
+    mutationFn: authApi.requestEmailCode,
+    onSuccess: () => toast('Đã gửi mã tới email của bạn', 'success'),
+    onError: (e: Error) => toast(e.message, 'error'),
+  })
+  const confirm = useMutation({
+    mutationFn: () => authApi.confirmEmail(code.trim()),
+    onSuccess: () => {
+      void me.refetch()
+      toast('Đã xác thực email', 'success')
+    },
+    onError: (e: Error) => toast(e.message, 'error'),
+  })
+  if (me.data?.verified !== false) return null
+  return (
+    <div className="card space-y-3">
+      <h2 className="font-semibold">Xác thực email</h2>
+      <p className="text-sm text-textMuted">Email {me.data.email} chưa được xác thực.</p>
+      <button className="btn-ghost" disabled={ask.isPending} onClick={() => ask.mutate()}>{ask.isPending ? 'Đang gửi...' : 'Gửi mã xác thực'}</button>
+      <div className="flex gap-2">
+        <input className="input" inputMode="numeric" autoComplete="one-time-code" placeholder="Mã trong email" aria-label="Mã xác thực email" value={code} onChange={(e) => setCode(e.target.value)} />
+        <button className="btn-primary shrink-0" disabled={!code.trim() || confirm.isPending} onClick={() => confirm.mutate()}>Xác nhận</button>
+      </div>
+    </div>
+  )
+}
+
 function HiddenPinCard() {
   const [pin, setPin] = useState('')
   const [oldPin, setOldPin] = useState('')
@@ -173,6 +203,7 @@ export default function SecurityPage() {
   return (
     <>
       <PageHeader title="Bảo mật & tài khoản" />
+      <VerifyEmailCard />
       <ChangePasswordCard />
       <HiddenPinCard />
       <DeleteAccountCard />
