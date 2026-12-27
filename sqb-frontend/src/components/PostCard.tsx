@@ -9,7 +9,7 @@ import { Avatar, Badge, Modal, resolveMediaUrl, timeAgo } from './ui'
 import ReportModal from './ReportModal'
 import Lightbox from './Lightbox'
 import PostComments from './PostComments'
-import { Flag, Globe, Link2, MessageCircle, MoreHorizontal, Pencil, StickyNote, ThumbsUp, Trash2 } from 'lucide-react'
+import { FileText, Flag, Globe, Link2, MessageCircle, MoreHorizontal, Pencil, StickyNote, ThumbsUp, Trash2 } from 'lucide-react'
 import { toast } from '@/lib/toast'
 
 const COLLAPSE_CHARS = 300
@@ -105,6 +105,9 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
   })
 
   function saveEdit() {
+    // Bài chỉ có media (video/tài liệu) hợp lệ với content rỗng — không bắt nhập chữ khi sửa
+    const hasMedia = (post.media_urls?.length ?? 0) > 0
+    if (!editText.trim() && hasMedia) return update.mutate()
     const err = validatePostContent(editText)
     if (err) return setEditErr(err)
     update.mutate()
@@ -113,6 +116,10 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
   const long = post.content.length > COLLAPSE_CHARS
   const text = long && !expanded ? post.content.slice(0, COLLAPSE_CHARS) + '…' : post.content
   const imageUrls = post.media_urls?.filter((m) => m.type === 'IMAGE').map((m) => resolveMediaUrl(m.url) ?? m.url) ?? []
+  // Video bài giảng/video đính kèm — trước đây bị lọc bỏ nên post LEARNING_VIDEO trông như trống nội dung
+  const videoUrls = post.media_urls?.filter((m) => m.type === 'VIDEO').map((m) => resolveMediaUrl(m.url) ?? m.url) ?? []
+  // Tài liệu đính kèm (PDF...) — hiển thị chip tải xuống thay vì lọc bỏ
+  const docUrls = post.media_urls?.filter((m) => m.type === 'DOCUMENT').map((m) => resolveMediaUrl(m.url) ?? m.url) ?? []
 
   return (
     <article className="card space-y-3">
@@ -229,15 +236,41 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
           {editErr && <p className="error-text">{editErr}</p>}
         </div>
       ) : (
-        <p className="whitespace-pre-wrap text-[15px]">
-          {text}
-          {long && !expanded && (
-            <button className="text-textMuted font-medium ml-1 hover:underline" onClick={() => setExpanded(true)}>
-              Xem thêm
-            </button>
-          )}
-        </p>
+        // Bài chỉ có media (content rỗng) không render đoạn text trống chiếm chỗ
+        !!post.content && (
+          <p className="whitespace-pre-wrap text-[15px]">
+            {text}
+            {long && !expanded && (
+              <button className="text-textMuted font-medium ml-1 hover:underline" onClick={() => setExpanded(true)}>
+                Xem thêm
+              </button>
+            )}
+          </p>
+        )
       )}
+
+      {videoUrls.map((u) => (
+        <video
+          key={u}
+          src={u}
+          controls
+          preload="metadata"
+          className="w-full max-h-[420px] rounded-lg bg-black"
+        />
+      ))}
+
+      {docUrls.map((u) => (
+        <a
+          key={u}
+          href={u}
+          target="_blank"
+          rel="noreferrer"
+          className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-primary hover:bg-hoverBg"
+        >
+          <FileText size={18} className="shrink-0" />
+          <span className="truncate">{decodeURIComponent(u.split('/').pop() ?? 'tai-lieu')}</span>
+        </a>
+      ))}
 
       {imageUrls.length > 0 && (() => {
         const imgs = imageUrls

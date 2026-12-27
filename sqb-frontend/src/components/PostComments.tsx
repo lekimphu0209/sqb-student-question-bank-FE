@@ -65,24 +65,25 @@ function CommentItem({
   const hiddenCount = Math.max(0, total - shown.length)
   const canExpand = children === null && ((c.has_more_replies ?? false) || hiddenCount > 0)
 
-  // Comment đã xoá/ẩn (backend soft-delete: author null, content bị thay thế):
-  // không có reply → ẩn hẳn khỏi UI như Facebook; có reply → giữ placeholder mỏng để thread không mất ngữ cảnh
+  // Comment đã xoá/ẩn (backend soft-delete: author null, content bị thay thế) → KHÔNG hiện placeholder ma.
+  // Reply còn sống (nếu có) được nâng lên hiển thị trực tiếp thay cha — không mất nội dung, không rác UI.
   const isGhost = c.hidden || c.deleted || !c.author
   if (isGhost) {
-    if (shown.length === 0 && total === 0) return null
     return (
-      <div className="flex gap-2">
-        <div className="flex-1 min-w-0">
-          <div className="text-xs text-textMuted italic pl-3 py-1">Bình luận đã bị xoá</div>
-          {shown.length > 0 && (
-            <div className="mt-2 space-y-2 pl-4 border-l border-border">
-              {shown.map((r) => (
-                <CommentItem key={r.comment_id} c={r} postId={postId} onDelete={onDelete} onReport={onReport} onEdit={onEdit} />
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+      <>
+        {shown.map((r) => (
+          <CommentItem key={r.comment_id} c={r} postId={postId} onDelete={onDelete} onReport={onReport} onEdit={onEdit} />
+        ))}
+        {canExpand && (
+          <button
+            className="text-xs font-semibold text-textMuted hover:underline pl-4 mt-1"
+            onClick={loadReplies}
+            disabled={loadingReplies}
+          >
+            {loadingReplies ? 'Đang tải...' : `Xem thêm ${hiddenCount > 0 ? `${hiddenCount} ` : ''}phản hồi`}
+          </button>
+        )}
+      </>
     )
   }
   // Qua được ghost check phía trên nghĩa là author chắc chắn tồn tại
@@ -144,7 +145,8 @@ function CommentItem({
               <button className="btn-ghost !py-1 !px-2 text-xs" onClick={() => setEditing(false)}>Huỷ</button>
             </div>
           ) : (
-            <div className="text-sm whitespace-pre-wrap break-words">{c.content}</div>
+            // comment chỉ có ảnh → content rỗng, không render khối text trống
+            !!c.content && <div className="text-sm whitespace-pre-wrap break-words">{c.content}</div>
           )}
           {c.media_url && <img src={resolveMediaUrl(c.media_url) ?? ''} alt="" className="mt-1 max-h-48 rounded" />}
         </div>

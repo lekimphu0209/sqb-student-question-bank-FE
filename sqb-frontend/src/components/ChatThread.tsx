@@ -543,9 +543,13 @@ export default function ChatThread({
                   </div>
                 )}
                 <div className="whitespace-pre-wrap break-words">{m.content}</div>
-                {m.media_urls?.map((media, i) => (
-                  <img key={i} src={resolveMediaUrl(media.url) ?? ''} alt="" className="mt-1 max-h-48 rounded" />
-                ))}
+                {m.media_urls?.map((media, i) =>
+                  media.type === 'VIDEO' ? (
+                    <video key={i} src={resolveMediaUrl(media.url) ?? ''} controls preload="metadata" className="mt-1 max-h-48 rounded bg-black" />
+                  ) : (
+                    <img key={i} src={resolveMediaUrl(media.url) ?? ''} alt="" className="mt-1 max-h-48 rounded" />
+                  ),
+                )}
                 {!nextSame && (
                   <div className={`text-[10px] mt-0.5 ${mine ? 'text-white/70' : 'text-textMuted'}`}>
                     {timeAgo(m.created_at)}{m.edited ? ' · đã sửa' : ''}

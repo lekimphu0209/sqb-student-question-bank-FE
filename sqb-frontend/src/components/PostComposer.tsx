@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { postApi } from '@/api/endpoints'
 import { useAuthStore } from '@/store/auth'
 import { countWords, LIMITS, validatePostContent } from '@/lib/validation'
-import { uploadImages, validateImages } from '@/lib/upload'
+import { uploadImages, validatePostMedia } from '@/lib/upload'
 import { applyEmotes, insertAtCursor } from '@/lib/emote'
 import EmoteButton from './EmoteButton'
 import { Avatar, Modal } from './ui'
@@ -41,7 +41,7 @@ export default function PostComposer() {
   function onPickImages(list: FileList | null) {
     if (!list) return
     const next = [...files, ...Array.from(list)].slice(0, LIMITS.maxImages)
-    const err = validateImages(next)
+    const err = validatePostMedia(next)
     if (err) {
       setError(err)
       return
@@ -51,8 +51,12 @@ export default function PostComposer() {
   }
 
   function submit() {
-    const err = validatePostContent(content)
-    if (err) return setError(err)
+    // Backend chấp nhận bài không chữ miễn có media (verified: post 1570/1554 content rỗng)
+    if (!content.trim() && files.length === 0) return setError(validatePostContent(content))
+    if (content.trim()) {
+      const err = validatePostContent(content)
+      if (err) return setError(err)
+    }
     create.mutate()
   }
 
@@ -106,11 +110,19 @@ export default function PostComposer() {
         <div className="grid grid-cols-4 gap-1">
           {files.map((f, i) => (
             <div key={i} className="relative group">
-              <img
-                src={URL.createObjectURL(f)}
-                alt={f.name}
-                className="aspect-square w-full rounded-md object-cover bg-bg"
-              />
+              {f.type.startsWith('video/') ? (
+                <video
+                  src={URL.createObjectURL(f)}
+                  controls
+                  className="aspect-square w-full rounded-md object-cover bg-black"
+                />
+              ) : (
+                <img
+                  src={URL.createObjectURL(f)}
+                  alt={f.name}
+                  className="aspect-square w-full rounded-md object-cover bg-bg"
+                />
+              )}
               <button
                 className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-5 h-5 text-xs opacity-0 group-hover:opacity-100"
                 onClick={() => setFiles((fs) => fs.filter((_, idx) => idx !== i))}
@@ -138,7 +150,7 @@ export default function PostComposer() {
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept="image/*,video/*"
             multiple
             hidden
             onChange={(e) => {
@@ -150,11 +162,11 @@ export default function PostComposer() {
       </div>
       <div className="flex items-center justify-between text-xs text-textMuted">
         <span className={words > LIMITS.postWords ? 'text-danger' : ''}>
-          {words}/{LIMITS.postWords} từ · ảnh {files.length}/{LIMITS.maxImages}
+          {words}/{LIMITS.postWords} từ · media {files.length}/{LIMITS.maxImages}
         </span>
         {error && <span className="error-text !mt-0">{error}</span>}
       </div>
-      <button className="btn-primary w-full" onClick={submit} disabled={create.isPending || !content.trim()}>
+      <button className="btn-primary w-full" onClick={submit} disabled={create.isPending || (!content.trim() && files.length === 0)}>
         {create.isPending ? 'Đang đăng...' : 'Đăng'}
       </button>
       </div>

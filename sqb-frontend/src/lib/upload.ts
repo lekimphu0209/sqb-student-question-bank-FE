@@ -14,6 +14,25 @@ export function validateImages(files: File[], max = LIMITS.maxImages): string | 
   return null
 }
 
+// Validate media cho BÀI VIẾT: ảnh theo rule trên, video ≤100MB (backend presign nhận video/mp4 — verified).
+// Tối đa 1 video mỗi bài (kết hợp ảnh được), tổng media vẫn ≤ maxImages.
+export function validatePostMedia(files: File[], max = LIMITS.maxImages): string | null {
+  if (files.length > max) return MESSAGES.tooManyImages
+  let videos = 0
+  for (const f of files) {
+    if (f.type.startsWith('video/')) {
+      videos++
+      if (videos > 1) return 'Mỗi bài viết chỉ đính kèm được 1 video.'
+      if (f.size > LIMITS.maxVideoBytes) return 'Video vượt quá 100MB, hãy chọn video nhỏ hơn.'
+      continue
+    }
+    if (!f.type.startsWith('image/')) return MESSAGES.imageOnly
+    if (f.type === 'image/gif') return MESSAGES.gifNotAllowed
+    if (f.size > LIMITS.maxImageBytes) return MESSAGES.imageTooLarge
+  }
+  return null
+}
+
 // Flow backend thực tế: POST /medias/presign -> PUT từng file lên R2 -> POST /medias/verify
 // Fallback: POST /medias/upload trực tiếp qua backend khi presign lỗi.
 export async function uploadImages(files: File[], purpose: MediaPurpose = 'POST'): Promise<string[]> {

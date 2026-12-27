@@ -12,6 +12,7 @@ export const LIMITS = {
   commentWords: 500,
   maxImages: 4,
   maxImageBytes: 4 * 1024 * 1024,
+  maxVideoBytes: 100 * 1024 * 1024,
 }
 
 export function countWords(text: string) {
