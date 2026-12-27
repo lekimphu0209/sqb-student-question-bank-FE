@@ -142,11 +142,11 @@ Các nút chat, biểu mẫu mới của sinh viên và phần giảng viên m�
 
 | Lỗi | Nguyên nhân | Kết quả sau khi sửa |
 |---|---|---|
-| Chat hay "Đang kết nối...", gửi chậm | Backend chạy nhiều máy, không giữ phiên chat ở một máy nên gói rơi nhầm máy bị 404. Proxy nay gửi lại trên kết nối mới | Bản xem trước: 240/240 gói gửi thành công, trung vị khoảng 180 ms. Bản cũ hỏng 26-41 trên 60 gói mỗi lượt |
+| Chat hay "Đang kết nối...", gửi chậm | Backend chạy nhiều máy, không giữ phiên chat ở một máy nên gói rơi nhầm máy bị 404. Proxy nay gửi lại trên kết nối mới | Bản xem trước: 240/240 gói gửi thành công, trung vị khoảng 180 ms. Bản cũ hỏng 26-42 trên 60 gói mỗi lượt |
 | Xem rồi vẫn còn chấm chưa đọc | Backend đổi `last_read_message_id` thành `message_id` nên bỏ qua tín hiệu cũ | Số chưa đọc trên máy chủ về 0 |
 | Không báo "đang soạn tin" | Backend đổi `is_typing` thành `typing` | Đã sửa theo tài liệu, chưa kiểm với hai tài khoản |
 
-**Trên trang chính thức sau khi deploy:** mở và chuyển hội thoại khoảng 50 ms, không rớt trong 12 giây theo dõi. Khi ép 4 phiên chạy cùng lúc vẫn còn 20/180 gói gửi lỗi (trước khi sửa: 107/180), nên cách sửa ở proxy chỉ giảm chứ chưa hết lỗi.
+**Trên trang chính thức sau khi deploy:** mở và chuyển hội thoại khoảng 50 ms, không rớt trong 12 giây theo dõi. Khi ép 4 phiên chạy cùng lúc vẫn còn 20/180 gói gửi lỗi (bản cũ: 175/300), nên cách sửa ở proxy chỉ giảm chứ chưa hết lỗi.
 
 **Đề nghị phía backend:** bật giữ phiên (sticky session) cho `/api/v1/ws` và thêm domain Vercel vào danh sách cho phép (hiện WebSocket trả 403). Khi đó app nối thẳng, không cần gửi lại.
 
