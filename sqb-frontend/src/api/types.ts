@@ -956,3 +956,154 @@ export interface PracticeCatalogItem {
   my_reaction: string | null
   comment_count: number
 }
+
+// ---- Quản trị (chỉ ADMIN) ----
+export interface Semester {
+  semester_id: number
+  name: string
+  start_date: string | null
+  active: boolean
+  is_finalize: boolean
+  created_at: string
+}
+
+// Mật khẩu tạm chỉ được backend trả về đúng một lần
+export interface IssuedCredential {
+  user_id: number
+  email: string
+  full_name: string | null
+  student_lecturer_code: string | null
+  temporary_password: string
+}
+
+export type NewUserRole = 'STUDENT' | 'LECTURER'
+
+export interface BulkUser {
+  email: string
+  full_name: string
+  role: NewUserRole
+  student_lecturer_code?: string
+  school_faculty?: string
+  major?: string
+  class_name?: string
+  gender?: 'MALE' | 'FEMALE' | 'OTHER'
+  date_of_birth?: string
+  timezone?: string
+}
+
+export interface BulkImportResult {
+  total_success: number
+  total_failed: number
+  errors: string[] | null
+  credentials: IssuedCredential[] | null
+}
+
+export interface ClassImportResult {
+  course_class_id: number
+  class_code: string
+  subject_code: string
+  subject_name: string
+  semester_name: string
+  total_rows_in_file: number
+  new_users_created: number
+  existing_users_found: number
+  new_enrollments: number
+  already_enrolled_count: number
+  credentials: IssuedCredential[] | null
+}
+
+export type BadgeTier = BadgeCatalog['badge_tier']
+export type BadgeTrigger =
+  | 'APPROVED_QUESTIONS'
+  | 'PROPOSED_QUESTIONS'
+  | 'REVIEWED_SESSIONS'
+  | 'ACCEPTED_FRIENDS'
+  | 'PUBLIC_POINTS'
+  | 'STUDY_STREAK'
+  | 'LEADERBOARD_RANK'
+  | 'MANUAL_GRANT'
+export type BadgeCriteria =
+  | { type: 'COUNTER_THRESHOLD'; threshold: number; target_role?: 'ALL' | 'STUDENT' | 'LECTURER' | 'ADMIN' }
+  | { type: 'STREAK'; streak_days: number }
+  | { type: 'SUBJECT_MASTERY'; subject_id: number; subject_code?: string; approved_questions_count: number }
+  | { type: 'LEADERBOARD_RANK'; target_rank: number; period: 'SUBJECT' | 'SEMESTER' }
+  | { type: 'MANUAL_GRANT'; description?: string }
+
+export interface AdminBadge {
+  badge_id: number
+  name: string
+  description: string | null
+  badge_tier: BadgeTier
+  badge_trigger_event: BadgeTrigger
+  icon_url: string | null
+  criteria: BadgeCriteria | null
+  total_earned_users: number
+  active: boolean
+  created_at: string
+}
+
+export interface BadgeBody {
+  name: string
+  description: string
+  badge_tier: BadgeTier
+  badge_trigger_event: BadgeTrigger
+  icon_url?: string
+  criteria: BadgeCriteria
+}
+
+export interface BadgeAccount {
+  user_id: number
+  full_name: string
+  email: string
+  role: 'ADMIN' | 'LECTURER' | 'STUDENT'
+}
+
+export type ViolationType = ReportBody['violation_type']
+export type ModerationAction = 'DISMISS' | 'HIDE_CONTENT' | 'WARN_ACCOUNT' | 'SUSPEND_ACCOUNT'
+
+export interface AdminReport {
+  id: number
+  target_type: 'POST' | 'COMMENT' | 'USER'
+  target_id: number
+  violation_type: ViolationType
+  status: 'PENDING' | 'RESOLVED'
+  outcome: 'DISMISSED' | 'TARGET_UNAVAILABLE' | 'ALREADY_MODERATED' | 'ACTION_TAKEN' | null
+  created_at: string
+  preview: string | null
+  target_state: 'AVAILABLE' | 'HIDDEN' | 'SUSPENDED' | 'UNAVAILABLE'
+  pending_count: number
+}
+
+export interface ReportSnapshot {
+  author_id: number | null
+  content: string | null
+  updated_at: string | null
+}
+
+export interface AdminReportDetail {
+  report: AdminReport
+  version: number
+  description: string | null
+  reporter: { id: number; full_name: string } | null
+  reviewer: { id: number; full_name: string } | null
+  reviewed_at: string | null
+  resolution_note: string | null
+  snapshot: ReportSnapshot | null
+  current: ReportSnapshot | null
+  suspended_until: string | null
+  active_action_id: number | null
+  allowed_actions: ModerationAction[] | null
+  history:
+    | {
+        id: number
+        type: 'HIDE_CONTENT' | 'WARN_ACCOUNT' | 'SUSPEND_ACCOUNT' | 'RESTORE_CONTENT' | 'LIFT_SUSPENSION'
+        reason: string | null
+        created_at: string
+        suspended_until: string | null
+        reversed_action_id: number | null
+        report_id: number | null
+        admin: { id: number; full_name: string } | null
+      }[]
+    | null
+  has_evidence: boolean
+}

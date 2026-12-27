@@ -1,9 +1,21 @@
-import { api, get, post, put, del, patch } from './client'
+import { api, get, post, postOnce, postWithoutCookies, put, del, patch } from './client'
 import type {
   AuthUser,
 } from '@/store/auth'
 import type {
+  AdminBadge,
+  AdminReport,
+  AdminReportDetail,
   AnswerResult,
+  BadgeAccount,
+  BadgeBody,
+  BulkImportResult,
+  BulkUser,
+  ClassImportResult,
+  IssuedCredential,
+  ModerationAction,
+  NewUserRole,
+  Semester,
   BadgeCatalog,
   BlockedUser,
   ChatMessage,
@@ -520,6 +532,82 @@ export const deviceApi = {
 export const pushApi = {
   get: () => get<PushSettings>('/settings/push'),
   update: (body: PushSettings) => put<PushSettings>('/settings/push', body),
+}
+
+// ---- Quản trị (chỉ ADMIN) ----
+// Mã thiết bị dùng khi tạo/xác thực tài khoản hộ người khác — tách khỏi mã của máy quản trị viên
+// để không gắn phiên của tài khoản mới vào thiết bị đang đăng nhập
+function provisioningDeviceId() {
+  const key = 'sqb-admin-provisioning-device'
+  let id = localStorage.getItem(key)
+  if (!id) {
+    id = `web-${crypto.randomUUID()}`
+    localStorage.setItem(key, id)
+  }
+  return id
+}
+
+export const adminAccountApi = {
+  register: (body: { email: string; password: string; role: NewUserRole }) =>
+    post<null>('/auth/admin/register', { ...body, device_id: provisioningDeviceId(), timezone: 'Asia/Ho_Chi_Minh' }),
+  // Response chứa token của tài khoản vừa kích hoạt — cố ý không trả ra ngoài để không ai lưu nhầm
+  verify: async (email: string, verify_code: string): Promise<void> => {
+    await postWithoutCookies<unknown>('/auth/admin/verify', { email, verify_code, device_id: provisioningDeviceId() })
+  },
+  resendVerify: (email: string) => post<null>('/auth/admin/resend-verify', { email }),
+  resetPassword: (email: string) => postOnce<IssuedCredential>('/auth/admin/reset-password', { email }),
+  bulkImport: (users: BulkUser[]) => postOnce<BulkImportResult>('/auth/admin/bulk-import', { users }),
+}
+
+export const adminSemesterApi = {
+  list: () => get<Semester[]>('/admin/semesters'),
+  create: (body: { name: string; start_date?: string }) => post<Semester>('/admin/semesters', body),
+  setStartDate: (id: number, start_date: string) => put<Semester>(`/admin/semesters/${id}/start-date`, { start_date }),
+  activate: (id: number) => put<Semester>(`/admin/semesters/${id}/activate`),
+  // "deactive-all" là đúng chính tả của backend
+  deactivateAll: () => put<string>('/admin/semesters/deactive-all'),
+  finalize: () => postOnce<string>('/admin/semesters/finalize-semester'),
+  remove: (id: number) => del<string>(`/admin/semesters/${id}`),
+  rebuildLeaderboard: (body: { type: 'SEMESTER' | 'SUBJECT'; subject_id?: number }) =>
+    postOnce<null>('/admin/leaderboards/rebuild', body),
+}
+
+export const adminClassApi = {
+  createSubject: (body: { name: string; code: string }) => post<Subject>('/admin/subjects', body),
+  importExcel: (file: File, lecturer_id?: number) => {
+    const form = new FormData()
+    form.append('file', file)
+    return postOnce<ClassImportResult>('/admin/course-classes/import-excel', form, {
+      params: { lecturer_id },
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+}
+
+export const adminBadgeApi = {
+  list: () => get<AdminBadge[]>('/admin/badges'),
+  create: (body: BadgeBody) => post<AdminBadge>('/admin/badges', body),
+  update: (id: number, body: Partial<BadgeBody> & { active?: boolean }) => put<AdminBadge>(`/admin/badges/${id}`, body),
+  disable: (id: number) => del<null>(`/admin/badges/${id}`),
+  accounts: (id: number, holders: boolean, query: string, after?: string | number | null) =>
+    get<CursorPage<BadgeAccount>>(`/admin/badges/${id}/accounts`, { holders, query, after }),
+  grant: (id: number, user_ids: number[], reason?: string) => post<null>(`/admin/badges/${id}/grant`, { user_ids, reason }),
+  revoke: (id: number, user_ids: number[]) => post<null>(`/admin/badges/${id}/revoke`, { user_ids }),
+}
+
+export const adminReportApi = {
+  list: (p: { status: string; target_type?: string; violation_type?: string; after?: string | number | null; limit?: number }) =>
+    get<CursorPage<AdminReport>>('/admin/reports', p),
+  detail: (id: number | string) => get<AdminReportDetail>(`/admin/reports/${id}`),
+  related: (id: number | string, after?: string | number | null) =>
+    get<CursorPage<AdminReport>>(`/admin/reports/${id}/related`, { after, limit: 20 }),
+  // URL có chữ ký, hết hạn sau 120 giây — mỗi lần xem phải gọi lại
+  evidence: (id: number | string) => get<{ url: string }>(`/admin/reports/${id}/evidence`),
+  resolve: (id: number | string, body: { version: number; action: ModerationAction; reason: string; suspension_days?: number }) =>
+    post<AdminReportDetail>(`/admin/reports/${id}/resolve`, body),
+  // id là mã biện pháp kiểm duyệt (active_action_id), không phải mã báo cáo
+  reverse: (action_id: number, reason: string) =>
+    post<AdminReportDetail>(`/admin/moderation-actions/${action_id}/reverse`, { reason }),
 }
 
 // Re-exports for convenient page imports
