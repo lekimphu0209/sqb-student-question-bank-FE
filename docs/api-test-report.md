@@ -65,3 +65,17 @@ Chưa kiểm: gửi ảnh, thu hồi/xoá tin, đổi tên và rời nhóm.
 ## Giao diện
 
 16 đường dẫn của sinh viên được mở ở 1440 px, 23 đường dẫn ở 390 px, với dữ liệu thật: không tràn ngang, không hiện lỗi API. Các trang giảng viên chưa xem được vì tài khoản kiểm thử là sinh viên. Lệnh `npm run build` (gồm kiểm tra kiểu) đạt.
+
+## Bản deploy (Vercel, bản xem trước của nhánh `fix/chat-send-redesign`)
+
+Kiểm khi chưa đăng nhập:
+
+| Hạng mục | Kết quả |
+|---|---|
+| Mở trực tiếp 9 đường dẫn (gồm trang con và trang không tồn tại) | Đạt, đều 200 trong 0,3–0,5 giây |
+| 36 tệp JS/CSS | Đạt, đều 200 |
+| Proxy API: 7 API đọc gọi không kèm token | Đạt, trả đúng 401 / 9998 trong 0,8–1,0 giây |
+| Kênh chat (SockJS, xhr-polling) qua proxy | Đạt: mở phiên, gửi khung và giữ kết nối 25 giây |
+| Trang đăng nhập | Đạt: báo lỗi khi để trống, không có lỗi console |
+
+**Chưa kiểm trên bản deploy:** các trang sau khi đăng nhập và việc gửi tin nhắn.
