@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { gameApi, sessionApi, subjectApi } from '@/api/endpoints'
+import { enrolledApi, sessionApi, subjectApi } from '@/api/endpoints'
 import type { ProposeQuestion } from '@/api/types'
 import { ErrorBox, Spinner } from '@/components/ui'
 import { toast } from '@/lib/toast'
@@ -20,11 +20,17 @@ function emptyQuestion(): ProposeQuestion {
 
 export default function ProposePage() {
   const navigate = useNavigate()
-  const subjects = useQuery({ queryKey: ['enrolled-subjects'], queryFn: sessionApi.enrolledSubjects })
-  // Backend chưa deploy /sessions/my-enrolled-subjects (404) → lấy lớp học phần qua game-1/classes,
-  // rớt tiếp thì fallback danh sách môn public (propose có thể fail vì thiếu course_class_id)
-  const subjectsFallback = useQuery({ queryKey: ['subjects'], queryFn: subjectApi.all, enabled: subjects.isError })
-  const classes = useQuery({ queryKey: ['game1-classes'], queryFn: gameApi.game1Classes })
+  // Verified live 2026-12-27: /sessions/my-enrolled-course-classes trả array LỚP (có course_class_id).
+  // Với ai không đăng ký lớp nào array RỖNG (không phải error) — bug cũ: fallback chỉ bật khi isError
+  // và `??` không rơi qua array rỗng → dropdown môn trống trơn, không thể đề xuất.
+  const classes = useQuery({ queryKey: ['enrolled-classes'], queryFn: enrolledApi.classes })
+  const hasClasses = (classes.data?.length ?? 0) > 0
+  // Chỉ cần fallback môn public khi không có lớp nào (giảng viên / chưa đăng ký)
+  const subjectsAll = useQuery({
+    queryKey: ['subjects'],
+    queryFn: subjectApi.all,
+    enabled: classes.isSuccess && !hasClasses,
+  })
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [subjectId, setSubjectId] = useState<number | ''>('')
@@ -75,18 +81,21 @@ export default function ProposePage() {
     propose.mutate()
   }
 
-  const pending = subjects.isPending || (subjects.isError && subjectsFallback.isPending)
-  const list = subjects.data ?? subjectsFallback.data ?? []
-  if (pending) return <Spinner />
-  if (list.length === 0 && subjectsFallback.isError) {
-    return <ErrorBox error={subjectsFallback.error} onRetry={() => { subjects.refetch(); subjectsFallback.refetch() }} />
+  const list = subjectsAll.data ?? []
+  if (classes.isPending) return <Spinner />
+  if (classes.isError) {
+    return <ErrorBox error={classes.error} onRetry={() => classes.refetch()} />
+  }
+  if (!hasClasses && subjectsAll.isPending) return <Spinner />
+  if (!hasClasses && subjectsAll.isError) {
+    return <ErrorBox error={subjectsAll.error} onRetry={() => subjectsAll.refetch()} />
   }
 
   return (
     <>
       <h1 className="text-xl font-bold">Đề xuất câu hỏi</h1>
-      {subjects.isError && subjectsFallback.isSuccess && (
-        <p className="text-xs text-textMuted">Hiển thị tất cả môn học (chưa lấy được danh sách môn đã đăng ký).</p>
+      {!hasClasses && list.length > 0 && (
+        <p className="text-xs text-textMuted">Bạn chưa đăng ký lớp học phần nào — hiển thị tất cả môn học (đề xuất có thể bị từ chối nếu backend yêu cầu mã lớp).</p>
       )}
 
       <div className="card space-y-3">

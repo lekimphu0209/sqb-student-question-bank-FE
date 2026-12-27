@@ -187,6 +187,24 @@ export const sessionApi = {
     get<{ contents?: Submission[]; content?: Submission[]; items?: Submission[]; pagination: unknown }>('/sessions/my-submissions', { after, limit }),
 }
 
+// Lớp học phần sinh viên đã đăng ký — shape thô từ /sessions/my-enrolled-course-classes
+export interface EnrolledClass {
+  course_class_id: number
+  class_code?: string
+  subject_id: number
+  subject_code?: string
+  subject_name?: string
+  lecturer_name?: string
+  semester_name?: string
+  [k: string]: unknown
+}
+
+export const enrolledApi = {
+  // Verified live 2026-12-27: trả array LỚP HỌC PHẦN (có course_class_id) — nguồn đúng
+  // để chọn lớp khi đề xuất câu hỏi; array rỗng với ai không đăng ký lớp nào (VD giảng viên)
+  classes: () => get<EnrolledClass[]>('/sessions/my-enrolled-course-classes'),
+}
+
 export const subjectApi = {
   all: () => get<Subject[]>('/subjects'),
 }
