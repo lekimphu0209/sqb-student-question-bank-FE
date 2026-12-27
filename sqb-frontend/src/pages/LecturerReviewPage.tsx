@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { reviewApi, subjectApi } from '@/api/endpoints'
+import { reviewApi, sessionApi, subjectApi } from '@/api/endpoints'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
-import { Avatar, Badge, CardSkeleton, EmptyState, ErrorBox, Spinner, StatusBadge, timeAgo, PageHeader } from '@/components/ui'
+import { Avatar, Badge, CardSkeleton, EmptyState, ErrorBox, Spinner, StatusBadge, Tabs, timeAgo, PageHeader } from '@/components/ui'
 import { ChevronRight } from 'lucide-react'
 
 const SORTS = [
@@ -13,7 +13,48 @@ const SORTS = [
   { key: 'CREATED', label: 'Cũ nhất' },
 ]
 
+// Backend không có danh sách phiên đã chốt riêng cho giảng viên, nên lấy từ kho luyện tập
+function ResolvedSessions() {
+  const q = useInfiniteQuery({
+    queryKey: ['practice-catalog'],
+    queryFn: ({ pageParam }) => sessionApi.practiceCatalog(pageParam, 20),
+    initialPageParam: null as string | number | null,
+    getNextPageParam: (last) => (last.pagination?.has_next ? last.pagination.after : undefined),
+  })
+  const sentinel = useInfiniteScroll(q)
+  const items = q.data?.pages.flatMap((p) => p.contents ?? []) ?? []
+  return (
+    <>
+      <p className="text-sm text-textMuted">Mở phiên để chấm sao và nhận xét từng câu. Bạn chỉ xem được phiên của lớp mình phụ trách.</p>
+      {q.isPending && <CardSkeleton />}
+      {q.isError && <ErrorBox error={q.error} onRetry={() => q.refetch()} />}
+      {q.isSuccess && items.length === 0 && <EmptyState>Chưa có phiên nào được chốt.</EmptyState>}
+      {items.map((s) => (
+        <Link key={s.session_id} to={`/lecturer/review/${s.session_id}`} className="card group flex items-center gap-3 hover:border-primary/40 transition-colors">
+          <div className="flex-1 min-w-0">
+            <div className="font-semibold line-clamp-2 [overflow-wrap:anywhere]">{s.title || `Phiên #${s.session_id}`}</div>
+            <div className="text-xs text-textMuted">{s.subject_code} · {s.question_counts} câu · {timeAgo(s.created_at)}</div>
+          </div>
+          <ChevronRight size={18} className="shrink-0 text-textMuted group-hover:text-primary" />
+        </Link>
+      ))}
+      <div ref={sentinel} className="py-2 flex justify-center">{q.isFetchingNextPage && <Spinner label="" />}</div>
+    </>
+  )
+}
+
 export default function LecturerReviewPage() {
+  const [tab, setTab] = useState('pending')
+  return (
+    <>
+      <PageHeader title="Duyệt câu hỏi" desc="Xem, chấm điểm và chọn câu hỏi sinh viên đề xuất vào ngân hàng đề." />
+      <Tabs tabs={[{ key: 'pending', label: 'Chờ duyệt' }, { key: 'done', label: 'Đã chốt' }]} active={tab} onChange={setTab} />
+      {tab === 'pending' ? <PendingSessions /> : <ResolvedSessions />}
+    </>
+  )
+}
+
+function PendingSessions() {
   const [subjectId, setSubjectId] = useState<number | ''>('')
   const [sortBy, setSortBy] = useState('')
   const subjects = useQuery({ queryKey: ['subjects'], queryFn: subjectApi.all })
@@ -30,8 +71,6 @@ export default function LecturerReviewPage() {
 
   return (
     <>
-      <PageHeader title="Duyệt câu hỏi" desc="Các phiên sinh viên đề xuất đang chờ bạn xem xét." />
-
       <div className="card flex flex-wrap gap-3">
         <select className="input w-auto" value={subjectId} onChange={(e) => setSubjectId(Number(e.target.value) || '')}>
           <option value="">Tất cả môn</option>

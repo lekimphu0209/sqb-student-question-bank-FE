@@ -1,14 +1,24 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { badgeApi, gameApi, sessionApi, subjectApi } from '@/api/endpoints'
 import { Avatar, Badge, CardSkeleton, EmptyState, ErrorBox, Tabs, timeAgo , resolveMediaUrl, statusLabel, PageHeader } from '@/components/ui'
 import { CheckCircle2, Gamepad2, Medal, PartyPopper } from 'lucide-react'
 import type { Submission } from '@/api/types'
 import { toast } from '@/lib/toast'
+import { useAuthStore } from '@/store/auth'
+import OrganizeGames from '@/components/OrganizeGames'
+import ErrorReports from '@/components/ErrorReports'
 
 // Màu huy chương top 1-3 (vàng/bạc/đồng) — hex trung tính, không đụng token theme
 const MEDAL_CLASS = ['text-[#C9971C]', 'text-[#8492A3]', 'text-[#A8683A]']
+
+const LECTURER_TABS = [
+  { key: 'organize', label: 'Tổ chức minigame' },
+  { key: 'reports', label: 'Xử lý báo lỗi' },
+  { key: 'leaderboard', label: 'Bảng xếp hạng' },
+  { key: 'badges', label: 'Huy hiệu' },
+]
 
 const TABS = [
   { key: 'play', label: 'Chơi minigame' },
@@ -54,6 +64,8 @@ function GameCard({
 
 // Tab chơi minigame: Game 1 (số SV nộp bài), Game 2 (câu LLM/người được duyệt), Game 4 (quy mô ngân hàng), Game 6 (thứ 7)
 function PlayTab() {
+  // Lời mời của giảng viên dẫn tới /games?tab=play&class=..&subject=.. để chọn sẵn
+  const [params] = useSearchParams()
   const qc = useQueryClient()
   const [err, setErr] = useState<Record<string, string>>({})
   const done = (key: string) => () => {
@@ -66,7 +78,7 @@ function PlayTab() {
 
   // ---- Game 1: đoán số SV nộp bài ngày mai ----
   const classes = useQuery({ queryKey: ['game1-classes'], queryFn: gameApi.game1Classes })
-  const [classId, setClassId] = useState<number | ''>('')
+  const [classId, setClassId] = useState<number | ''>(Number(params.get('class')) || '')
   const [cnt1, setCnt1] = useState('')
   const g1 = useMutation({
     mutationFn: () => gameApi.predictParticipants(Number(classId), Number(cnt1)),
@@ -88,7 +100,7 @@ function PlayTab() {
 
   // ---- Game 4: đoán quy mô ngân hàng câu hỏi cuối kỳ ----
   const subjects = useQuery({ queryKey: ['subjects'], queryFn: subjectApi.all })
-  const [subId, setSubId] = useState<number | ''>('')
+  const [subId, setSubId] = useState<number | ''>(Number(params.get('subject')) || '')
   const [bank, setBank] = useState('')
   const g4 = useMutation({
     mutationFn: () => gameApi.predictBankSize(Number(subId), Number(bank)),
@@ -100,7 +112,7 @@ function PlayTab() {
   const g6q = useQuery({ queryKey: ['game6-active'], queryFn: gameApi.game6Active, retry: false })
   const [picked6, setPicked6] = useState<number[]>([])
   const g6 = useMutation({
-    mutationFn: () => gameApi.game6Submit(g6q.data!.minigame_session_id, picked6),
+    mutationFn: () => gameApi.game6Submit((g6q.data!.session_id ?? g6q.data!.minigame_session_id)!, picked6),
     onSuccess: done('g6'),
     onError: fail('g6'),
   })
@@ -332,7 +344,13 @@ function BadgesTab() {
 }
 
 export default function GamesPage() {
-  const [tab, setTab] = useState('leaderboard')
+  const role = useAuthStore((s) => s.user?.role)
+  const isLecturer = role === 'LECTURER' || role === 'ADMIN'
+  const tabs = isLecturer ? LECTURER_TABS : TABS
+  const [params, setParams] = useSearchParams()
+  const wanted = params.get('tab')
+  const tab = tabs.some((t) => t.key === wanted) ? wanted! : isLecturer ? 'organize' : 'leaderboard'
+  const setTab = (key: string) => setParams({ tab: key }, { replace: true })
   const qc = useQueryClient()
   const checkInStatus = useQuery({ queryKey: ['checkin'], queryFn: gameApi.checkInStatus })
   const checkIn = useMutation({
@@ -342,7 +360,7 @@ export default function GamesPage() {
 
   return (
     <>
-      <PageHeader title="Xếp hạng & minigame" desc="Điểm danh, dự đoán và tích điểm theo học kỳ." />
+      <PageHeader title="Xếp hạng & minigame" desc={isLecturer ? 'Mời sinh viên chơi, xử lý báo lỗi và theo dõi xếp hạng.' : 'Điểm danh, dự đoán và tích điểm theo học kỳ.'} />
 
       {checkInStatus.isSuccess && (
         <div className="card flex items-center justify-between">
@@ -366,8 +384,10 @@ export default function GamesPage() {
         </div>
       )}
 
-      <Tabs tabs={TABS} active={tab} onChange={setTab} />
-      {tab === 'play' && <PlayTab />}
+      <Tabs tabs={tabs} active={tab} onChange={setTab} />
+      {tab === 'organize' && <OrganizeGames />}
+      {tab === 'reports' && <ErrorReports />}
+      {tab === 'play' && <PlayTab key={params.toString()} />}
       {tab === 'leaderboard' && <LeaderboardTab />}
       {tab === 'predictions' && <PredictionsTab />}
       {tab === 'badges' && <BadgesTab />}

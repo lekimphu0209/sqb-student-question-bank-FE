@@ -8,6 +8,7 @@ import { countWords, LIMITS, validatePostContent } from '@/lib/validation'
 import { uploadImages, validatePostMedia } from '@/lib/upload'
 import { Avatar, Badge, mediaType, mediaUrl, Modal, resolveMediaUrl, timeAgo } from './ui'
 import ReportModal from './ReportModal'
+import RichText from './RichText'
 import Lightbox from './Lightbox'
 import PostComments from './PostComments'
 import { FileText, Flag, ImagePlus, Link2, MessageCircle, MoreHorizontal, Pencil, StickyNote, ThumbsUp, Trash2, X } from 'lucide-react'
@@ -334,8 +335,8 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
       ) : (
         // Bài chỉ có media (content rỗng) không render đoạn text trống chiếm chỗ
         !!post.content && (
-          <p className="whitespace-pre-wrap text-[15px]">
-            {text}
+          <p className="whitespace-pre-wrap text-[15px] [overflow-wrap:anywhere]">
+            <RichText text={text} />
             {long && !expanded && (
               <button className="text-textMuted font-medium ml-1 hover:underline" onClick={() => setExpanded(true)}>
                 Xem thêm

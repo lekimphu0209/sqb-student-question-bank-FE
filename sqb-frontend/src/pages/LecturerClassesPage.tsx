@@ -26,12 +26,13 @@ function ClassStudents({ cls }: { cls: CourseClass }) {
   const assign = useMutation({
     mutationFn: () =>
       classApi.assignStudents(cls.course_class_id, {
-        studentCodes: codes.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean),
+        student_codes: codes.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean),
       }),
-    onSuccess: () => {
+    onSuccess: (r) => {
       setCodes('')
       qc.invalidateQueries({ queryKey: ['class-students', cls.course_class_id] })
-      toast('Đã gán sinh viên vào lớp', 'success')
+      if (r?.not_found_count) toast(`Không tìm thấy MSSV: ${(r.not_found_codes ?? []).join(', ')}`, 'error')
+      else toast('Đã gán sinh viên vào lớp', 'success')
     },
     onError: (e: Error) => toast(e.message, 'error'),
   })
