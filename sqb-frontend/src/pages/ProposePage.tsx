@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { enrolledApi, sessionApi, subjectApi } from '@/api/endpoints'
+import { classApi, enrolledApi, sessionApi } from '@/api/endpoints'
 import type { ProposeQuestion } from '@/api/types'
 import { ErrorBox, Spinner } from '@/components/ui'
 import { toast } from '@/lib/toast'
@@ -20,17 +20,36 @@ function emptyQuestion(): ProposeQuestion {
 
 export default function ProposePage() {
   const navigate = useNavigate()
-  // Verified live 2026-12-27: /sessions/my-enrolled-course-classes trả array LỚP (có course_class_id).
-  // Với ai không đăng ký lớp nào array RỖNG (không phải error) — bug cũ: fallback chỉ bật khi isError
-  // và `??` không rơi qua array rỗng → dropdown môn trống trơn, không thể đề xuất.
-  const classes = useQuery({ queryKey: ['enrolled-classes'], queryFn: enrolledApi.classes })
-  const hasClasses = (classes.data?.length ?? 0) > 0
-  // Chỉ cần fallback môn public khi không có lớp nào (giảng viên / chưa đăng ký)
-  const subjectsAll = useQuery({
-    queryKey: ['subjects'],
-    queryFn: subjectApi.all,
-    enabled: classes.isSuccess && !hasClasses,
-  })
+  // Verified live 2026-12-27: propose BẮT BUỘC course_class_id (không có -> 400) — không có
+  // đường đề xuất theo môn thuần. Nguồn lớp hợp lệ gồm: lớp sinh viên đã đăng ký
+  // (/sessions/my-enrolled-course-classes) + lớp giảng viên phụ trách (probe: GV propose
+  // vào lớp mình dạy được chấp nhận, 201). Truy vấn lớp GV lỗi 403 với sinh viên -> bỏ qua lỗi.
+  const enrolled = useQuery({ queryKey: ['enrolled-classes'], queryFn: enrolledApi.classes })
+  const teaching = useQuery({ queryKey: ['my-classes'], queryFn: classApi.myClasses, retry: false })
+  // Gộp + khử trùng theo course_class_id
+  const classes = (() => {
+    const map = new Map<number, { course_class_id: number; subject_id: number; label: string }>()
+    for (const c of enrolled.data ?? []) {
+      const id = Number(c.course_class_id)
+      if (!id) continue
+      map.set(id, {
+        course_class_id: id,
+        subject_id: Number(c.subject_id),
+        label: `${c.subject_name ?? ''} — lớp ${c.class_code ?? id}${c.lecturer_name ? ` (${c.lecturer_name})` : ''}`,
+      })
+    }
+    for (const c of teaching.data ?? []) {
+      const id = Number(c.course_class_id)
+      if (!id || map.has(id)) continue
+      map.set(id, {
+        course_class_id: id,
+        subject_id: Number(c.subject_id),
+        label: `${c.subject_name ?? ''} — lớp ${c.class_code ?? id} (bạn phụ trách)`,
+      })
+    }
+    return [...map.values()]
+  })()
+  const hasClasses = classes.length > 0
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [subjectId, setSubjectId] = useState<number | ''>('')
@@ -62,7 +81,7 @@ export default function ProposePage() {
 
   function validate(): string | null {
     if (!title.trim()) return 'Vui lòng nhập tiêu đề phiên.'
-    if (!subjectId) return 'Vui lòng chọn môn học.'
+    if (!courseClassId || !subjectId) return 'Vui lòng chọn lớp học phần.'
     if (questions.length < 3) return 'Mỗi phiên cần ít nhất 3 câu hỏi.'
     for (const [i, q] of questions.entries()) {
       if (!q.content.trim()) return `Câu ${i + 1}: thiếu nội dung.`
@@ -81,58 +100,40 @@ export default function ProposePage() {
     propose.mutate()
   }
 
-  const list = subjectsAll.data ?? []
-  if (classes.isPending) return <Spinner />
-  if (classes.isError) {
-    return <ErrorBox error={classes.error} onRetry={() => classes.refetch()} />
-  }
-  if (!hasClasses && subjectsAll.isPending) return <Spinner />
-  if (!hasClasses && subjectsAll.isError) {
-    return <ErrorBox error={subjectsAll.error} onRetry={() => subjectsAll.refetch()} />
+  if (enrolled.isPending) return <Spinner />
+  if (enrolled.isError) {
+    return <ErrorBox error={enrolled.error} onRetry={() => enrolled.refetch()} />
   }
 
   return (
     <>
       <h1 className="text-xl font-bold">Đề xuất câu hỏi</h1>
-      {!hasClasses && list.length > 0 && (
-        <p className="text-xs text-textMuted">Bạn chưa đăng ký lớp học phần nào — hiển thị tất cả môn học (đề xuất có thể bị từ chối nếu backend yêu cầu mã lớp).</p>
+      {!hasClasses && (
+        <p className="text-xs text-danger">
+          Bạn không đăng ký hay phụ trách lớp học phần nào — backend bắt buộc đề xuất gắn với một lớp nên hiện không thể gửi đề xuất.
+        </p>
       )}
 
       <div className="card space-y-3">
         <div>
-          <label className="label">Môn học / Lớp học phần</label>
-          {classes.isSuccess && classes.data.length > 0 ? (
-            <select
-              className="input"
-              value={courseClassId}
-              onChange={(e) => {
-                const cls = classes.data.find((c) => c.course_class_id === Number(e.target.value))
-                setCourseClassId(Number(e.target.value) || '')
-                setSubjectId(cls ? cls.subject_id : '')
-              }}
-            >
-              <option value="">-- Chọn lớp học phần --</option>
-              {classes.data.map((c) => (
-                <option key={c.course_class_id} value={c.course_class_id}>
-                  {c.subject_name} — lớp {c.class_code} ({c.lecturer_name})
-                </option>
-              ))}
-            </select>
-          ) : (
-            <select className="input" value={subjectId} onChange={(e) => setSubjectId(Number(e.target.value) || '')}>
-              <option value="">-- Chọn môn --</option>
-              {list.map((s) => (
-                <option key={s.subject_id} value={s.subject_id}>
-                  {s.code} - {s.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {classes.isSuccess && classes.data.length === 0 && (
-            <p className="text-xs text-textMuted mt-1">
-              Không lấy được lớp học phần — đề xuất có thể bị từ chối nếu backend yêu cầu mã lớp.
-            </p>
-          )}
+          <label className="label">Lớp học phần *</label>
+          <select
+            className="input"
+            value={courseClassId}
+            disabled={!hasClasses}
+            onChange={(e) => {
+              const cls = classes.find((x) => x.course_class_id === Number(e.target.value))
+              setCourseClassId(Number(e.target.value) || '')
+              setSubjectId(cls ? cls.subject_id : '')
+            }}
+          >
+            <option value="">-- Chọn lớp học phần --</option>
+            {classes.map((x) => (
+              <option key={x.course_class_id} value={x.course_class_id}>
+                {x.label}
+              </option>
+            ))}
+          </select>
         </div>
         <div>
           <label className="label">Tiêu đề phiên</label>
