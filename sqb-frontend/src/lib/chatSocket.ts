@@ -216,16 +216,16 @@ export function chatSend(client: Client, body: Record<string, unknown>) {
   client.publish({ destination: '/app/chat.send', body: JSON.stringify(body) })
 }
 
-export function chatRead(client: Client, conversation_id: number, last_read_message_id: number) {
+export function chatRead(client: Client, conversation_id: number, message_id: number) {
   client.publish({
     destination: '/app/chat.read',
-    body: JSON.stringify({ conversation_id, last_read_message_id }),
+    body: JSON.stringify({ conversation_id, message_id }),
   })
 }
 
-export function chatTyping(client: Client, conversation_id: number, is_typing: boolean) {
+export function chatTyping(client: Client, conversation_id: number, typing: boolean) {
   client.publish({
     destination: '/app/chat.typing',
-    body: JSON.stringify({ conversation_id, is_typing }),
+    body: JSON.stringify({ conversation_id, typing }),
   })
 }

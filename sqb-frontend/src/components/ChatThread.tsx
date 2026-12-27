@@ -9,7 +9,7 @@ import {
 import { convApi } from '@/api/endpoints'
 import type { ChatMessage, MediaItem, MessageList } from '@/api/types'
 import { joinChat, chatSend, chatRead, chatTyping } from '@/lib/chatSocket'
-import { normalizeWsMessage, wsConversationId } from '@/lib/chatMessage'
+import { normalizeWsMessage, wsConversationId, wsEvent } from '@/lib/chatMessage'
 import { markConversationRead, useConversations } from '@/lib/conversations'
 import { usePresence } from '@/lib/presence'
 import { useAuthStore } from '@/store/auth'
@@ -182,15 +182,36 @@ export default function ChatThread({
     let everConnected = false
 
     const receive = (payload: unknown) => {
+      const p = (payload ?? {}) as Record<string, any>
+      const cid = wsConversationId(payload)
+      const kind = wsEvent(payload)
+      if (kind === 'read') return
+      if (kind === 'typing') {
+        const uid = Number(p.user_id ?? p.sender_id ?? p.sender?.user_id ?? 0)
+        if ((cid !== null && cid !== conversationId) || uid === myId) return
+        const typing = !!(p.typing ?? p.is_typing)
+        clearTimeout(peerTypingTimer.current)
+        setPeerTyping(typing)
+        if (typing) peerTypingTimer.current = setTimeout(() => setPeerTyping(false), 6000)
+        return
+      }
+      qc.invalidateQueries({ queryKey: ['conversations'] })
+      if (kind === 'group') {
+        if (cid !== conversationId) return
+        qc.invalidateQueries({ queryKey: ['conv-members', conversationId] })
+        syncLatest().catch(() => {})
+        return
+      }
+      if (kind === 'revoked') {
+        const id = Number(p.message_id)
+        if (cid === conversationId) patchMessages((old) => old.map((x) => (x.message_id === id ? { ...x, revoked: true } : x)))
+        return
+      }
       const m = normalizeWsMessage(payload)
       if (!m) return
-      qc.invalidateQueries({ queryKey: ['conversations'] })
-      const cid = wsConversationId(payload)
       if (cid === conversationId) {
         patchMessages((old) => {
-          const had = old.find((x) => x.message_id === m.message_id)
-          if (had) return m.revoked ? old.map((x) => (x === had ? { ...x, revoked: true } : x)) : old
-          return [...old, m]
+          return old.some((x) => x.message_id === m.message_id) ? old : [...old, m]
         })
         setPeerTyping(false)
       } else if (cid === null) {
@@ -211,17 +232,7 @@ export default function ChatThread({
         },
         onDisconnect: () => alive && setConnected(false),
         onMessage: (p) => alive && receive(p),
-        onTopic: (payload) => {
-          if (!alive) return
-          const p = (payload ?? {}) as Record<string, any>
-          const typing = p.is_typing ?? p.isTyping
-          if (typing === undefined) return receive(payload) // tin nhắn nhóm
-          const uid = Number(p.user_id ?? p.userId ?? p.sender?.user_id ?? 0)
-          if (uid === myId) return
-          clearTimeout(peerTypingTimer.current)
-          setPeerTyping(!!typing)
-          if (typing) peerTypingTimer.current = setTimeout(() => setPeerTyping(false), 6000)
-        },
+        onTopic: (p) => alive && receive(p),
       },
       conversationId,
     )

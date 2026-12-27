@@ -1,5 +1,19 @@
 import type { ChatMessage } from '@/api/types'
 
+export type WsEvent = 'message' | 'revoked' | 'read' | 'typing' | 'group'
+
+// Mọi sự kiện đến chung /user/queue/messages. Nhận dạng theo tên sự kiện, thiếu tên thì theo trường có mặt:
+// biên nhận đã đọc và thu hồi cũng có message_id nên không được coi là tin mới.
+export function wsEvent(payload: unknown): WsEvent {
+  const p = (payload ?? {}) as Record<string, any>
+  const name = String(p.type ?? p.event_type ?? p.event ?? '').toUpperCase()
+  if (name.startsWith('GROUP_')) return 'group'
+  if (name.includes('TYPING') || p.typing !== undefined || p.is_typing !== undefined) return 'typing'
+  if (name.includes('REVOKED') || p.revoked === true) return 'revoked'
+  if (name.includes('READ')) return 'read'
+  return p.content !== undefined || p.media_urls !== undefined || p.sender !== undefined ? 'message' : 'read'
+}
+
 export function normalizeWsMessage(payload: unknown): ChatMessage | null {
   const p = payload as Record<string, any>
   if (!p) return null
