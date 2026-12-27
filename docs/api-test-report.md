@@ -148,6 +148,16 @@ Các nút chat, biểu mẫu mới của sinh viên và phần giảng viên m�
 
 **Trên trang chính thức sau khi deploy:** mở và chuyển hội thoại khoảng 50 ms, không rớt trong 12 giây theo dõi. Khi ép 4 phiên chạy cùng lúc vẫn còn 20/180 gói gửi lỗi (bản cũ: 175/300), nên cách sửa ở proxy chỉ giảm chứ chưa hết lỗi.
 
+**Gửi tin thật trên trang chính thức:** từ tài khoản Lê Kim Phú tới Hoàng Sĩ Anh Minh, một thẻ khác cũng đăng nhập Phú đóng vai thiết bị thứ hai.
+
+| Ca | Kết quả |
+|---|---|
+| Gửi 4 tin | 4/4 tin có trên máy chủ, đúng thứ tự; từ lúc Enter tới lúc hiện "Đã gửi": 842, 2774, 938, 963 ms |
+| Chữ có dấu, chữ gõ kiểu tách dấu, "Đáp án:D" | Đúng, không vỡ chữ, không đổi thành emoji |
+| Thiết bị thứ hai nhận tin | Đủ 4 tin; có một lần rớt kết nối giữa chừng (404), tự nối lại và lấy bù tin bị lỡ |
+| Thu hồi với mọi người | Đạt trên máy chủ và cả hai thiết bị |
+| Phía Minh nhận tin, "đang soạn tin", trả lời | Chưa kiểm: chưa đăng nhập tài khoản Minh |
+
 **Đề nghị phía backend:** bật giữ phiên (sticky session) cho `/api/v1/ws` và thêm domain Vercel vào danh sách cho phép (hiện WebSocket trả 403). Khi đó app nối thẳng, không cần gửi lại.
 
 ## Phần quản trị (28/12/2026)
