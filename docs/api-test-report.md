@@ -137,3 +137,13 @@ Lỗi đã sửa: chữ tổ hợp (dấu tách rời) được chuẩn hoá v�
 **42 API chưa dùng:** 28 API quản trị (app chưa có trang quản trị), 5 API tải video bài giảng, 3 API đăng nhập cho app di động, 2 API Firebase, và 4 API lẻ: tạo lớp, AI dạng luồng, chi tiết thông báo, ngữ cảnh bình luận.
 
 Các nút chat, biểu mẫu mới của sinh viên và phần giảng viên mới kiểm trên backend giả lập. Trên backend thật mới kiểm các thao tác đọc.
+
+## Chat trên trang chính thức (28/12/2026, lần 3)
+
+| Lỗi | Nguyên nhân | Kết quả sau khi sửa |
+|---|---|---|
+| Chat hay "Đang kết nối...", gửi chậm | Backend chạy nhiều máy, không giữ phiên chat ở một máy nên gói rơi nhầm máy bị 404. Proxy nay gửi lại trên kết nối mới | Bản xem trước: 240/240 gói gửi thành công, trung vị khoảng 180 ms. Bản cũ hỏng 26-41 trên 60 gói mỗi lượt |
+| Xem rồi vẫn còn chấm chưa đọc | Backend đổi `last_read_message_id` thành `message_id` nên bỏ qua tín hiệu cũ | Số chưa đọc trên máy chủ về 0 |
+| Không báo "đang soạn tin" | Backend đổi `is_typing` thành `typing` | Đã sửa theo tài liệu, chưa kiểm với hai tài khoản |
+
+**Đề nghị phía backend:** bật giữ phiên (sticky session) cho `/api/v1/ws` và thêm domain Vercel vào danh sách cho phép (hiện WebSocket trả 403). Khi đó app nối thẳng, không cần gửi lại.
