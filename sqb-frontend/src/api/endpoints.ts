@@ -334,6 +334,7 @@ export const practiceApi = {
   // Body chỉ nhận {rating: 0-4, comment?} — báo lỗi câu hỏi = rating 0 + mô tả (Game 5)
   rate: (question_id: number, rating: number, comment?: string) =>
     post<RateResult>(`/questions/${question_id}/rate`, { rating, comment }),
+  report: (question_id: number, description: string) => put<null>(`/questions/${question_id}/report`, { description }),
   statistics: (question_id: number) => get<QuestionStats>(`/questions/${question_id}/statistics`),
   ratings: (question_id: number, after?: string | number | null, limit = 10) =>
     get<QuestionRatings>(`/questions/${question_id}/ratings`, { after, limit }),

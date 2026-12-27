@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { practiceApi } from '@/api/endpoints'
 import type { AnswerResult, PracticeQuestion } from '@/api/types'
+import StarInput from '@/components/StarInput'
+import { toast } from '@/lib/toast'
 import CommentThread from '@/components/CommentThread'
 import { Badge, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo , resolveMediaUrl } from '@/components/ui'
 import { BarChart3, Check, CheckCircle2, FlagTriangleRight, MessageCircle, Star, ThumbsUp, XCircle } from 'lucide-react'
@@ -62,6 +64,18 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
   const rate = useMutation({
     mutationFn: () => practiceApi.rate(q.question_id, rating!, rateComment.trim() || undefined),
     onSuccess: () => setRated(true),
+  })
+
+  // Báo câu hỏi sai (PUT /questions/{id}/report): phiếu tới giảng viên ở Minigame > Xử lý báo lỗi
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportText, setReportText] = useState('')
+  const report = useMutation({
+    mutationFn: () => practiceApi.report(q.question_id, reportText.trim()),
+    onSuccess: () => {
+      setReportOpen(false)
+      setReportText('')
+      toast('Đã gửi báo lỗi tới giảng viên', 'success')
+    },
   })
 
   const toggle = (key: string) =>
@@ -139,25 +153,17 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
         </div>
       )}
 
-      {/* Rating + báo lỗi (Game 5) */}
+      {/* Đánh giá: API dùng thang 0-4, ứng với 1-5 sao */}
       {answered && !rated && (
         <div className="border-t border-border pt-3 space-y-2">
-          <div className="flex items-center gap-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
             <span>Đánh giá câu hỏi:</span>
-            {[0, 1, 2, 3, 4].map((v) => (
-              <button
-                key={v}
-                onClick={() => setRating(v)}
-                className={rating !== null && v <= rating ? 'text-primary' : 'text-border'}
-                aria-label={`${v} sao`}
-              >
-                <Star size={22} className={rating !== null && v <= rating ? 'fill-current' : ''} />
-              </button>
-            ))}
+            <StarInput label="Đánh giá câu hỏi" value={rating === null ? 0 : rating + 1} onChange={(n) => setRating(n - 1)} />
           </div>
           <input
             className="input"
-            placeholder="Nhận xét (báo lỗi câu hỏi: chọn 0⭐ và mô tả lỗi)"
+            placeholder="Nhận xét (tuỳ chọn)"
+            maxLength={500}
             value={rateComment}
             onChange={(e) => setRateComment(e.target.value)}
           />
@@ -173,7 +179,23 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
         </p>
       )}
 
-      <div className="flex items-center gap-1 text-xs text-textMuted border-t border-border pt-2">
+      {reportOpen && (
+        <div className="rounded-lg border border-border p-3 space-y-2">
+          <textarea
+            className="input min-h-[70px]" aria-label="Mô tả lỗi" placeholder="Câu này sai ở đâu?" maxLength={500}
+            value={reportText} onChange={(e) => setReportText(e.target.value)}
+          />
+          {report.isError && <p className="error-text">{(report.error as Error).message}</p>}
+          <div className="flex justify-end gap-2">
+            <button className="btn-ghost" onClick={() => setReportOpen(false)}>Huỷ</button>
+            <button className="btn-primary" disabled={!reportText.trim() || report.isPending} onClick={() => report.mutate()}>
+              {report.isPending ? 'Đang gửi...' : 'Gửi báo lỗi'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-1 text-xs text-textMuted border-t border-border pt-2">
         <button
           className={`btn-ghost !px-2 !py-1 text-xs inline-flex items-center gap-1 ${liked ? 'text-primary' : ''}`}
           onClick={() => like.mutate()}
@@ -195,6 +217,11 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
           >
             <BarChart3 size={13} />
             Thống kê
+          </button>
+        )}
+        {answered && (
+          <button className="btn-ghost !px-2 !py-1 text-xs inline-flex items-center gap-1" aria-expanded={reportOpen} onClick={() => setReportOpen((v) => !v)}>
+            <FlagTriangleRight size={13} /> Báo lỗi
           </button>
         )}
         <button
@@ -231,7 +258,7 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
                 )
               })}
               <div className="text-xs text-textMuted">
-                Đánh giá TB {stats.data.rating_summary?.avg_rating?.toFixed(1) ?? '—'} ·{' '}
+                Đánh giá TB {stats.data.rating_summary?.total_ratings ? `${(stats.data.rating_summary.avg_rating + 1).toFixed(1)}/5` : '—'} ·{' '}
                 {stats.data.rating_summary?.total_ratings ?? 0} lượt
               </div>
             </>
@@ -249,7 +276,7 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
             <div key={i} className="border-b border-border last:border-0 pb-2 last:pb-0">
               <div className="flex items-center gap-2 text-xs">
                 <span className="inline-flex items-center gap-0.5 text-warning font-semibold">
-                  <Star size={12} className="fill-current" /> {r.rating}
+                  <Star size={12} className="fill-current" /> {r.rating + 1}/5
                 </span>
                 {r.is_error && (
                   <span className="inline-flex items-center gap-1 text-danger">
