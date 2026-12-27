@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { EyeOff, Lock, Mail, MessageSquareText, Search, Users } from 'lucide-react'
 import { convApi, friendApi } from '@/api/endpoints'
@@ -163,12 +163,64 @@ function HiddenChats() {
   )
 }
 
+// Backend bug (probe live 2026-12-27): POST /conversations/direct trả 500 thay vì trả
+// conversation cũ khi direct conv với user đó ĐÃ tồn tại. Fallback: quét danh sách conv
+// direct rồi kiểm members để tìm conv hiện có với target user.
+async function findExistingDirect(targetUserId: number): Promise<number | null> {
+  try {
+    const list = await convApi.list(null, 50)
+    const directs = (list.items ?? []).filter((c) => c.type === 'DIRECT')
+    const checks = await Promise.all(
+      directs.map(async (c) => {
+        try {
+          const mems = await convApi.members(c.conversation_id)
+          const arr = (mems as { items?: { user_id: number }[] }).items ?? (mems as unknown as { user_id: number }[])
+          return { id: c.conversation_id, has: (arr as { user_id: number }[]).some((m) => m.user_id === targetUserId) }
+        } catch {
+          return { id: c.conversation_id, has: false }
+        }
+      }),
+    )
+    return checks.find((x) => x.has)?.id ?? null
+  } catch {
+    return null
+  }
+}
+
 export default function MessagesPage() {
   const qc = useQueryClient()
   const navigate = useNavigate()
+  const { id: routeId } = useParams()
+  const [searchParams] = useSearchParams()
   const [groupOpen, setGroupOpen] = useState(false)
-  const [sel, setSel] = useState<Conversation | null>(null)
   const [kw, setKw] = useState('')
+  const [newErr, setNewErr] = useState<string | null>(null)
+
+  // /messages/new?to=<userId>: tạo (hoặc lấy) direct conv rồi replace sang URL canonical
+  const targetUserId = routeId === 'new' ? searchParams.get('to') : null
+  useEffect(() => {
+    if (!targetUserId) return
+    let alive = true
+    const uid = Number(targetUserId)
+    convApi
+      .createDirect(uid)
+      .then((conv) => {
+        if (alive) navigate(`/messages/${conv.conversation_id}`, { replace: true })
+      })
+      .catch(async (e: Error) => {
+        const found = await findExistingDirect(uid)
+        if (!alive) return
+        if (found) navigate(`/messages/${found}`, { replace: true })
+        else setNewErr(e.message)
+      })
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetUserId])
+
+  // Chọn hội thoại theo URL — canonical, back/forward + share link hoạt động tự nhiên
+  const selectedId = routeId && routeId !== 'new' ? Number(routeId) : null
   const q = useInfiniteQuery({
     queryKey: ['conversations'],
     queryFn: ({ pageParam }) => convApi.list(pageParam, 20),
@@ -191,17 +243,17 @@ export default function MessagesPage() {
   const filtered = kw.trim()
     ? items.filter((c) => c.display_name.toLowerCase().includes(kw.trim().toLowerCase()))
     : items
+  const sel = items.find((c) => c.conversation_id === selectedId) ?? null
 
-  // Desktop: chọn hiển thị inline trong cột giữa; mobile: điều hướng sang trang chat
+  // URL là nguồn chân lý duy nhất — click hội thoại điều hướng sang /messages/:id
   function pick(c: Conversation) {
-    if (window.matchMedia('(min-width: 1024px)').matches) setSel(c)
-    else navigate(`/messages/${c.conversation_id}`)
+    navigate(`/messages/${c.conversation_id}`)
   }
 
   return (
     <div className="lg:flex lg:h-[calc(100vh-56px)]">
       {/* Cột trái: danh sách hội thoại */}
-      <aside className="lg:w-[360px] lg:shrink-0 lg:border-r lg:border-border bg-surface flex flex-col">
+      <aside className={`lg:w-[360px] lg:shrink-0 lg:border-r lg:border-border bg-surface flex-col ${selectedId ? 'hidden lg:flex' : 'flex'}`}>
         <div className="p-3 space-y-3">
           <div className="flex items-center justify-between">
             <h1 className="text-2xl font-bold">Đoạn chat</h1>
@@ -271,11 +323,21 @@ export default function MessagesPage() {
         </div>
       </aside>
 
-      {/* Cột giữa: khung chat (chỉ desktop) */}
-      <section className="hidden lg:flex flex-1 flex-col min-w-0 bg-bg">
-        {sel ? (
+      {/* Cột giữa: khung chat — desktop luôn hiển thị; mobile chỉ khi đã chọn hội thoại */}
+      <section className={`flex-1 flex-col min-w-0 bg-bg ${selectedId || routeId === 'new' ? 'flex' : 'hidden'} lg:flex`}>
+        {/* Nút back mobile — desktop đã có sidebar nên không cần */}
+        {(selectedId || routeId === 'new') && (
+          <div className="lg:hidden px-3 pt-2">
+            <button className="btn-ghost text-sm" onClick={() => navigate('/messages')}>← Đoạn chat</button>
+          </div>
+        )}
+        {routeId === 'new' ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 p-4">
+            {newErr ? <ErrorBox error={new Error(newErr)} /> : <Spinner label="Đang mở cuộc trò chuyện..." />}
+          </div>
+        ) : selectedId ? (
           <div className="flex-1 min-h-0">
-            <ChatThread conversationId={sel.conversation_id} compact />
+            <ChatThread conversationId={selectedId} compact />
           </div>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-textMuted gap-3">

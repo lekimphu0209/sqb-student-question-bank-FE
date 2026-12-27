@@ -17,7 +17,6 @@ const SearchPage = React.lazy(() => import('@/pages/SearchPage'))
 const FriendsPage = React.lazy(() => import('@/pages/FriendsPage'))
 const NotificationsPage = React.lazy(() => import('@/pages/NotificationsPage'))
 const MessagesPage = React.lazy(() => import('@/pages/MessagesPage'))
-const ChatPage = React.lazy(() => import('@/pages/ChatPage'))
 const BlockedPage = React.lazy(() => import('@/pages/BlockedPage'))
 const PushSettingsPage = React.lazy(() => import('@/pages/PushSettingsPage'))
 const SecurityPage = React.lazy(() => import('@/pages/SecurityPage'))
@@ -72,7 +71,7 @@ const router = createBrowserRouter([
           { path: '/friends', element: S(<FriendsPage />) },
           { path: '/notifications', element: S(<NotificationsPage />) },
           { path: '/messages', element: S(<MessagesPage />) },
-          { path: '/messages/:id', element: S(<ChatPage />) },
+          { path: '/messages/:id', element: S(<MessagesPage />) },
           { path: '/posts/:id', element: S(<PostDetailPage />) },
           { path: '/videos', element: S(<VideosPage />) },
           { path: '/me', element: S(<ProfilePage />) },
