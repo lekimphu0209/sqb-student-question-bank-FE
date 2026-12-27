@@ -42,6 +42,7 @@ const NotFoundPage = React.lazy(() => import('@/pages/NotFoundPage'))
 import { ErrorBox, PageLoader } from '@/components/ui'
 import ErrorBoundary, { RouteError } from '@/components/ErrorBoundary'
 import ToastHost from '@/components/Toast'
+import UpdateNotice from '@/components/UpdateNotice'
 import { initTheme } from '@/lib/theme'
 import './index.css'
 
@@ -137,6 +138,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <ToastHost />
+        <UpdateNotice />
         <RouterProvider router={router} />
       </QueryClientProvider>
     </ErrorBoundary>
