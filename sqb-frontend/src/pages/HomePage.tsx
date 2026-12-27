@@ -48,35 +48,77 @@ function SessionFeedCard({ item }: { item: FeedItem }) {
     },
   })
 
+  const cmtCount = Number(c.comment_count ?? 0)
   return (
-    <div className="card space-y-2">
-      <div className="flex items-center gap-2 text-xs text-textMuted">
-        <BookOpenCheck size={14} className="text-success" />
-        <span className="font-medium text-success">{c.subject_code ? `${c.subject_code} · ` : ''}{c.subject_name}</span>
-        <span className="ml-auto">{c.post_type === 'QUESTION_APPROVED_NOTIFICATION' ? 'Câu hỏi được duyệt' : 'Phiên câu hỏi'}</span>
-      </div>
-      {c.title && <div className="font-semibold text-sm">{c.title}</div>}
-      {c.description && <p className="text-sm text-textMuted line-clamp-2">{c.description}</p>}
-      <div className="flex items-center gap-3 text-xs border-t border-border pt-2">
-        <button
-          className={`inline-flex items-center gap-1 font-semibold transition-colors hover:underline ${liked ? 'text-like' : 'text-textMuted'}`}
-          onClick={() => like.mutate()}
-          disabled={like.isPending}
-        >
-          <ThumbsUp size={12} className={liked ? 'fill-current' : ''} /> {count}
-        </button>
-        <button
-          className={`inline-flex items-center gap-1 font-semibold transition-colors hover:underline ${commentsOpen ? 'text-primary' : 'text-textMuted'}`}
-          onClick={() => setCommentsOpen((o) => !o)}
-        >
-          <MessageCircle size={12} /> {Number(c.comment_count ?? 0)}
-        </button>
-        {resolved && (
-          <Link to={`/sessions/${sessionId}/practice`} className="btn-primary !py-1 !px-3 text-xs ml-auto">
-            Luyện tập
+    <div className="card space-y-3">
+      {/* Header giống PostCard: avatar + tên tác giả + thời gian */}
+      <div className="flex items-center gap-3">
+        <Link to={`/users/${item.actor.user_id}`} className="shrink-0">
+          <Avatar src={item.actor.avatar_url} name={item.actor.full_name} size={40} />
+        </Link>
+        <div className="leading-tight flex-1 min-w-0">
+          <Link to={`/users/${item.actor.user_id}`} className="font-semibold hover:underline">
+            {item.actor.full_name}
           </Link>
-        )}
+          <div className="text-xs text-textMuted mt-0.5 flex items-center gap-1">
+            {timeAgo(item.created_at)}
+            <span>·</span>
+            <BookOpenCheck size={12} className="text-success" />
+            <span className="text-success font-medium truncate">
+              {c.subject_code ? `${c.subject_code} · ` : ''}{c.subject_name ?? (c.post_type === 'QUESTION_APPROVED_NOTIFICATION' ? 'Câu hỏi được duyệt' : 'Phiên câu hỏi')}
+            </span>
+          </div>
+        </div>
       </div>
+
+      {c.title && <div className="font-semibold text-[15px]">{c.title}</div>}
+      {c.description && <p className="text-sm whitespace-pre-wrap break-words">{c.description}</p>}
+
+      {/* Hàng số đếm giống PostCard */}
+      {(count > 0 || cmtCount > 0) && (
+        <div className="flex items-center text-sm text-textMuted">
+          {count > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-[18px] h-[18px] rounded-full bg-primary flex items-center justify-center">
+                <ThumbsUp size={11} className="text-white fill-current" />
+              </span>
+              {count}
+            </span>
+          )}
+          {cmtCount > 0 && <span className="ml-auto">{cmtCount} bình luận</span>}
+        </div>
+      )}
+
+      {/* Action bar full-width giống PostCard */}
+      <footer className="border-t border-border pt-1">
+        <div className={`grid ${resolved ? 'grid-cols-3' : 'grid-cols-2'} gap-1`}>
+          <button
+            className={`flex items-center justify-center gap-1.5 h-8 rounded-md text-[15px] font-semibold transition-colors duration-150 hover:bg-hoverBg ${liked ? 'text-like' : 'text-textMuted'}`}
+            onClick={() => like.mutate()}
+            disabled={like.isPending}
+          >
+            <ThumbsUp size={18} className={liked ? 'fill-current' : ''} />
+            Thích
+          </button>
+          <button
+            className={`flex items-center justify-center gap-1.5 h-8 rounded-md text-[15px] font-semibold transition-colors duration-150 hover:bg-hoverBg ${commentsOpen ? 'text-primary' : 'text-textMuted'}`}
+            onClick={() => setCommentsOpen((o) => !o)}
+          >
+            <MessageCircle size={18} />
+            Bình luận
+          </button>
+          {resolved && (
+            <Link
+              to={`/sessions/${sessionId}/practice`}
+              className="flex items-center justify-center gap-1.5 h-8 rounded-md text-[15px] font-semibold text-success transition-colors duration-150 hover:bg-hoverBg"
+            >
+              <BookOpenCheck size={18} />
+              Luyện tập
+            </Link>
+          )}
+        </div>
+      </footer>
+
       {commentsOpen && <CommentThread targetType="SESSION" targetId={sessionId} />}
     </div>
   )

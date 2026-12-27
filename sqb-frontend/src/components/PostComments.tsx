@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { commentApi } from '@/api/endpoints'
 import type { Comment } from '@/api/types'
@@ -237,7 +236,7 @@ function CommentItem({
 }
 
 // Hệ thống bình luận bài viết dùng chung — trang chi tiết (full) và inline trong feed (preview).
-// preview: chỉ hiện tối đa 2 bình luận gốc + link "Xem tất cả" tới trang chi tiết.
+// preview: chỉ 2 bình luận gốc đầu; "Xem thêm bình luận" mở rộng inline ngay trong feed (FB-style).
 export default function PostComments({ postId, preview = false }: { postId: number; preview?: boolean }) {
   const qc = useQueryClient()
   const me = useAuthStore((s) => s.user)
@@ -245,6 +244,8 @@ export default function PostComments({ postId, preview = false }: { postId: numb
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reportId, setReportId] = useState<number | null>(null)
+  // preview mode: false = chỉ 2 bình luận; bấm "xem thêm" → mở rộng inline ngay trong feed (không nhảy trang)
+  const [expanded, setExpanded] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -292,9 +293,10 @@ export default function PostComments({ postId, preview = false }: { postId: numb
   })
 
   const fetched = comments.data?.pages.flatMap((p) => p.items) ?? []
-  // preview: chỉ 2 bình luận gốc đầu; còn nữa (trong trang hoặc trang sau) → link xem tất cả
-  const allComments = preview ? fetched.slice(0, 2) : fetched
-  const hasMore = preview && (fetched.length > 2 || !!comments.hasNextPage)
+  // preview chưa mở rộng: chỉ 2 bình luận gốc đầu; đã mở rộng → hiện tất cả đã fetch + nút tải trang sau
+  const collapsed = preview && !expanded
+  const allComments = collapsed ? fetched.slice(0, 2) : fetched
+  const hasMore = collapsed && (fetched.length > 2 || !!comments.hasNextPage)
 
   function submit() {
     const err = validateComment(text)
@@ -379,7 +381,8 @@ export default function PostComments({ postId, preview = false }: { postId: numb
           />
         ))}
       </div>
-      {!preview && comments.hasNextPage && (
+      {/* Chế độ mở rộng (trang chi tiết hoặc feed đã expand): nút tải trang bình luận tiếp theo inline */}
+      {!collapsed && comments.hasNextPage && (
         <button
           className="text-sm font-semibold text-textMuted hover:underline"
           onClick={() => comments.fetchNextPage()}
@@ -388,10 +391,17 @@ export default function PostComments({ postId, preview = false }: { postId: numb
           {comments.isFetchingNextPage ? 'Đang tải...' : 'Xem thêm bình luận'}
         </button>
       )}
+      {/* Preview trong feed: bấm là mở rộng inline ngay tại chỗ — kiểu Facebook, không nhảy sang trang chi tiết */}
       {hasMore && (
-        <Link to={`/posts/${postId}`} className="block text-sm font-semibold text-textMuted hover:underline">
-          Xem tất cả bình luận
-        </Link>
+        <button
+          className="block text-sm font-semibold text-textMuted hover:underline"
+          onClick={() => {
+            setExpanded(true)
+            if (comments.hasNextPage && !comments.isFetchingNextPage) comments.fetchNextPage()
+          }}
+        >
+          Xem thêm bình luận
+        </button>
       )}
 
       {/* input ở cuối như Facebook */}
