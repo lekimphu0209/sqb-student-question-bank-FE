@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { badgeApi, blockApi, convApi, followApi, friendApi, postApi, userApi } from '@/api/endpoints'
+import { badgeApi, blockApi, followApi, friendApi, postApi, userApi } from '@/api/endpoints'
 import { ApiError } from '@/api/client'
 import type { CursorPage, FollowUser, Profile } from '@/api/types'
 import { useAuthStore } from '@/store/auth'
@@ -9,6 +9,7 @@ import PostCard from '@/components/PostCard'
 import PostComposer from '@/components/PostComposer'
 import ReportModal from '@/components/ReportModal'
 import { Avatar, Badge, EmptyState, ErrorBox, Modal, Spinner, timeAgo , resolveMediaUrl } from '@/components/ui'
+import { openDirectChat } from '@/lib/directChat'
 import { uploadImages } from '@/lib/upload'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { toast } from '@/lib/toast'
@@ -35,8 +36,8 @@ function RelationActions({ userId }: { userId: number }) {
   const block = useMutation({ mutationFn: () => blockApi.block(userId), onSuccess: invalidate })
   const unblock = useMutation({ mutationFn: () => blockApi.unblock(userId), onSuccess: invalidate })
   const chat = useMutation({
-    mutationFn: () => convApi.createDirect(userId),
-    onSuccess: (c) => navigate(`/messages/${c.conversation_id}`),
+    mutationFn: () => openDirectChat(userId),
+    onSuccess: (conversationId) => navigate(`/messages/${conversationId}`),
   })
   if (stats.isPending) return <Spinner label="" />
   if (stats.isError) return null
