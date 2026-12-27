@@ -54,6 +54,7 @@ function DiffLine({ label, before, after }: { label: string; before?: string; af
 function QuestionExtras({ q, onChanged }: { q: ReviewQuestion; onChanged: () => void }) {
   const [showErrors, setShowErrors] = useState(false)
   const [aiRefined, setAiRefined] = useState<unknown>(null)
+  const [aiLogId, setAiLogId] = useState<number | undefined>()
   const [aiErr, setAiErr] = useState<string | null>(null)
   const [note, setNote] = useState<Record<number, string>>({})
 
@@ -69,12 +70,13 @@ function QuestionExtras({ q, onChanged }: { q: ReviewQuestion; onChanged: () => 
     onSuccess: (d) => {
       setAiErr(null)
       setAiRefined(d.refined ?? d)
+      setAiLogId(d.edit_log_id)
     },
     onError: (e: Error) => setAiErr(e.message),
   })
   const apply = useMutation({
     // Gửi nguyên object backend trả về — không qua vòng JSON.stringify/parse (tránh méo shape)
-    mutationFn: () => reviewApi.aiApply(q.question_id, aiRefined),
+    mutationFn: () => reviewApi.aiApply(q.question_id, aiRefined, aiLogId),
     onSuccess: () => {
       setAiRefined(null)
       onChanged()

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { reviewApi, subjectApi } from '@/api/endpoints'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
-import { Avatar, Badge, CardSkeleton, EmptyState, ErrorBox, Spinner, StatusBadge, timeAgo } from '@/components/ui'
+import { Avatar, Badge, CardSkeleton, EmptyState, ErrorBox, Spinner, StatusBadge, timeAgo, PageHeader } from '@/components/ui'
 import { ChevronRight } from 'lucide-react'
 
 const SORTS = [
@@ -30,7 +30,7 @@ export default function LecturerReviewPage() {
 
   return (
     <>
-      <h1 className="text-xl font-bold">Phiên câu hỏi chờ duyệt</h1>
+      <PageHeader title="Duyệt câu hỏi" desc="Các phiên sinh viên đề xuất đang chờ bạn xem xét." />
 
       <div className="card flex flex-wrap gap-3">
         <select className="input w-auto" value={subjectId} onChange={(e) => setSubjectId(Number(e.target.value) || '')}>

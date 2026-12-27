@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban } from 'lucide-react'
 import { blockApi } from '@/api/endpoints'
-import { Avatar, CardSkeleton, EmptyState, ErrorBox, timeAgo } from '@/components/ui'
+import { Avatar, CardSkeleton, EmptyState, ErrorBox, timeAgo, PageHeader } from '@/components/ui'
 
 export default function BlockedPage() {
   const qc = useQueryClient()
@@ -14,10 +14,7 @@ export default function BlockedPage() {
 
   return (
     <>
-      <h1 className="text-xl font-bold">Người dùng đã chặn</h1>
-      <p className="text-sm text-textMuted">
-        Người bị chặn không thể xem hồ sơ, nhắn tin hay tương tác với bạn. Bạn cũng không thấy nội dung của họ.
-      </p>
+      <PageHeader title="Đã chặn" desc="Người bị chặn không thể xem hồ sơ, nhắn tin hay tương tác với bạn. Bạn cũng không thấy nội dung của họ." />
 
       {q.isPending && <CardSkeleton />}
       {q.isError && <ErrorBox error={q.error} onRetry={() => q.refetch()} />}

@@ -248,7 +248,7 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
           {ratings.data?.items.map((r, i) => (
             <div key={i} className="border-b border-border last:border-0 pb-2 last:pb-0">
               <div className="flex items-center gap-2 text-xs">
-                <span className="inline-flex items-center gap-0.5 text-amber-500 font-semibold">
+                <span className="inline-flex items-center gap-0.5 text-warning font-semibold">
                   <Star size={12} className="fill-current" /> {r.rating}
                 </span>
                 {r.is_error && (
@@ -283,7 +283,7 @@ export default function PracticePage() {
   return (
     <>
       <div className="card">
-        <h1 className="text-xl font-bold">{s.title || `Phiên #${s.session_id}`}</h1>
+        <h1 className="page-title">{s.title || `Phiên #${s.session_id}`}</h1>
         <p className="text-sm text-textMuted">
           {s.subject_code} · {s.subject_name} · {s.total_questions} câu hỏi
         </p>

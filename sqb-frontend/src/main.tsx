@@ -22,6 +22,7 @@ const PushSettingsPage = React.lazy(() => import('@/pages/PushSettingsPage'))
 const SecurityPage = React.lazy(() => import('@/pages/SecurityPage'))
 const DevicesPage = React.lazy(() => import('@/pages/DevicesPage'))
 const PracticePage = React.lazy(() => import('@/pages/PracticePage'))
+const PracticeCatalogPage = React.lazy(() => import('@/pages/PracticeCatalogPage'))
 const GamesPage = React.lazy(() => import('@/pages/GamesPage'))
 const ShopPage = React.lazy(() => import('@/pages/ShopPage'))
 const LecturerReviewPage = React.lazy(() => import('@/pages/LecturerReviewPage'))
@@ -80,6 +81,7 @@ const router = createBrowserRouter([
           { path: '/questions/my-submissions', element: S(<MySubmissionsPage />) },
           { path: '/questions/my-submissions/:sessionId', element: S(<SubmissionDetailPage />) },
           { path: '/sessions/:id/practice', element: S(<PracticePage />) },
+          { path: '/practice', element: S(<PracticeCatalogPage />) },
           { path: '/games', element: S(<GamesPage />) },
           { path: '/shop', element: S(<ShopPage />) },
           { path: '/settings/blocked', element: S(<BlockedPage />) },

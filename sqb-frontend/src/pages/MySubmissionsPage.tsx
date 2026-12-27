@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { sessionApi } from '@/api/endpoints'
 import type { Submission } from '@/api/types'
-import { ErrorBox, Spinner, StatusBadge, timeAgo } from '@/components/ui'
+import { ErrorBox, Spinner, StatusBadge, timeAgo, PageHeader } from '@/components/ui'
 import { ChevronRight, Plus } from 'lucide-react'
 
 // Nhóm trạng thái phục vụ filter — RESOLVED/APPROVED đều nghĩa là đã duyệt xong
@@ -57,12 +57,11 @@ export default function MySubmissionsPage() {
     <div className="space-y-4">
       {/* Header: tiêu đề + CTA nghiệp vụ chính — SV vào trang này chủ yếu để theo dõi
           phiên đã nộp hoặc tạo phiên mới */}
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">Phiên đề xuất của tôi</h1>
-        <Link to="/questions/propose" className="btn-primary flex items-center gap-1.5 !py-2 text-sm shrink-0">
+      <PageHeader title="Phiên của tôi" desc="Theo dõi các phiên câu hỏi bạn đã gửi và kết quả duyệt.">
+        <Link to="/questions/propose" className="btn-primary">
           <Plus size={16} /> Đề xuất câu hỏi
         </Link>
-      </div>
+      </PageHeader>
 
       {items.length === 0 ? (
         // Empty state theo docs D6 §5: phải có gợi ý hành động, không icon trang trí thuần
@@ -85,10 +84,10 @@ export default function MySubmissionsPage() {
                 <button
                   key={k}
                   onClick={() => setFilter(k)}
-                  className={`rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+                  className={`rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors ${
                     filter === k
                       ? 'bg-primary text-white'
-                      : 'bg-card border border-border text-textMuted hover:bg-hoverBg'
+                      : 'bg-surface border border-border text-textMuted hover:bg-hoverBg'
                   }`}
                 >
                   {FILTER_LABELS[k]} ({k === 'ALL' ? counts.ALL : counts[k]})
@@ -101,14 +100,14 @@ export default function MySubmissionsPage() {
             <p className="text-sm text-textMuted text-center py-8">Không có phiên nào ở trạng thái này.</p>
           )}
 
-          <div className="space-y-2.5">
+          <div className={filtered.length ? 'card !p-0 divide-y divide-border overflow-hidden' : ''}>
             {filtered.map((s) => {
               const subjectCode = (s as { subject_code?: string }).subject_code
               return (
                 <Link
                   key={s.session_id}
                   to={`/questions/my-submissions/${s.session_id}`}
-                  className="card group flex items-center gap-3 hover:border-primary/50 transition-colors"
+                  className="group flex items-center gap-3 px-4 sm:px-5 py-4 hover:bg-hoverBg transition-colors"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -119,7 +118,7 @@ export default function MySubmissionsPage() {
                     </div>
                     <div className="flex items-center gap-2 min-w-0">
                       {subjectCode && (
-                        <span className="rounded bg-secondaryBtn px-1.5 py-0.5 text-xs font-semibold text-primary shrink-0">
+                        <span className="chip shrink-0">
                           {subjectCode}
                         </span>
                       )}

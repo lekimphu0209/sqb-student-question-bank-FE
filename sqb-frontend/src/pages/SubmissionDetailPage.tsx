@@ -140,7 +140,7 @@ export default function SubmissionDetailPage() {
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl font-bold leading-tight">{s.title || `Phiên #${s.session_id}`}</h1>
+              <h1 className="page-title">{s.title || `Phiên #${s.session_id}`}</h1>
               {/* Badge text-only — icon trong badge là trang trí thuần, không tương tác được */}
               {s.reviewed_by_lecturer ? <Badge tone="success">Đã duyệt</Badge> : <Badge tone="muted">Chờ duyệt</Badge>}
             </div>

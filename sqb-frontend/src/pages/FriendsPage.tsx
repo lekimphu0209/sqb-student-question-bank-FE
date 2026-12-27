@@ -68,6 +68,14 @@ export default function FriendsPage() {
   const unfriend = useMutation({ mutationFn: (id: number) => friendApi.unfriend(id), onSuccess: invalidate })
   const accept = useMutation({ mutationFn: (id: number) => friendApi.accept(id), onSuccess: invalidate })
   const decline = useMutation({ mutationFn: (id: number) => friendApi.decline(id), onSuccess: invalidate })
+  const cancelReq = useMutation({
+    mutationFn: (id: number) => friendApi.cancelRequest(id),
+    onSuccess: () => {
+      invalidate()
+      toast('Đã thu hồi lời mời', 'success')
+    },
+    onError: (e: Error) => toast(e.message, 'error'),
+  })
   const unfollow = useMutation({ mutationFn: (id: number) => followApi.unfollow(id), onSuccess: invalidate })
   const block = useMutation({
     mutationFn: (id: number) => blockApi.block(id),
@@ -79,7 +87,7 @@ export default function FriendsPage() {
     onError: (e: Error) => toast(e.message, 'error'),
   })
 
-  const busy = unfriend.isPending || accept.isPending || decline.isPending || unfollow.isPending || block.isPending
+  const busy = unfriend.isPending || cancelReq.isPending || accept.isPending || decline.isPending || unfollow.isPending || block.isPending
   const active = TABS.find((t) => t.key === tab)!
 
   return (
@@ -89,7 +97,7 @@ export default function FriendsPage() {
         <div className="px-4 pt-4 pb-2">
           <h1 className="text-2xl font-bold">Bạn bè</h1>
         </div>
-        <nav className="px-2 pb-3 flex lg:flex-col gap-1 overflow-x-auto">
+        <nav className="px-2 pb-3 flex lg:flex-col gap-1 overflow-x-auto [scrollbar-width:none]">
           {TABS.map(({ key, label, Icon }) => (
             <button
               key={key}
@@ -196,8 +204,11 @@ export default function FriendsPage() {
                     user={u}
                     sub={`${r.mutual_friends_count} bạn chung · ${timeAgo(r.created_at)}`}
                   >
+                    <button className="btn-secondary w-full" disabled={busy} onClick={() => cancelReq.mutate(u.user_id)}>
+                      Thu hồi lời mời
+                    </button>
                     <button
-                      className="btn-secondary w-full text-danger"
+                      className="text-xs text-textMuted hover:text-danger hover:underline self-center"
                       disabled={busy}
                       onClick={() => setBlockTarget(u)}
                     >

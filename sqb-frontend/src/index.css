@@ -11,21 +11,24 @@ body {
 }
 
 @layer components {
-  /* Kiểu Facebook: card trắng bo 8px, bóng 0 1px 2px rgba(0,0,0,.2), không viền */
-  .card { @apply bg-surface rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.2)] dark:shadow-none dark:border dark:border-border p-4; }
+  /* Kiểu Facebook: card trắng bo 8px, bóng mảnh, không viền */
+  .card { @apply bg-surface rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.2)] p-4; }
+  .page-title { @apply text-2xl font-bold tracking-tight leading-tight; }
+  .section-title { @apply text-base font-semibold; }
+  .chip { @apply inline-flex items-center rounded-md bg-secondaryBtn px-2 py-0.5 text-xs font-semibold text-textMuted; }
   /* Dropdown/popover: bóng sâu + fade + translateY(8px) */
-  .dropdown { @apply bg-surface rounded-lg shadow-[0_12px_28px_rgba(0,0,0,0.2)] dark:border dark:border-border;
+  .dropdown { @apply bg-surface rounded-lg shadow-[0_12px_28px_rgba(0,0,0,0.2),0_2px_4px_rgba(0,0,0,0.1)];
     animation: fb-drop .15s ease-out; }
-  .dropdown-item { @apply flex items-center gap-2.5 rounded-md px-3 py-2 text-[15px] font-medium cursor-pointer transition-colors duration-150 hover:bg-hoverBg; }
-  .btn { @apply inline-flex items-center justify-center rounded-md px-4 py-2 text-[15px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150; }
+  .dropdown-item { @apply flex items-center gap-2.5 rounded-lg px-2 py-2 text-[15px] font-medium cursor-pointer transition-colors duration-150 hover:bg-hoverBg; }
+  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-[15px] font-semibold whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150; }
   .btn-primary { @apply btn bg-primary text-white hover:bg-primaryHover; }
   /* Nút phụ xám kiểu FB (#E4E6EB / #3A3B3C) */
   .btn-ghost { @apply btn bg-secondaryBtn text-text hover:bg-secondaryBtnHover; }
   .btn-secondary { @apply btn bg-secondaryBtn text-text hover:bg-secondaryBtnHover; }
   .btn-text { @apply btn bg-transparent text-textMuted hover:bg-hoverBg; }
-  .input { @apply w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary; }
+  .input { @apply w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm placeholder:text-textMuted/80 outline-none focus:border-primary focus:ring-1 focus:ring-primary; }
   /* Ô tròn kiểu FB (search header, composer pill, comment box) */
-  .input-pill { @apply w-full rounded-full bg-secondaryBtn px-4 py-2 text-[15px] outline-none placeholder:text-textMuted focus:bg-secondaryBtn/80 dark:focus:bg-secondaryBtn; }
+  .input-pill { @apply w-full rounded-full bg-bg dark:bg-secondaryBtn px-4 py-2 text-[15px] outline-none placeholder:text-textMuted; }
   /* Bong bóng tin nhắn */
   .bubble-in { @apply rounded-[18px] bg-secondaryBtn text-text; }
   .bubble-out { @apply rounded-[18px] bg-sent text-white; }
@@ -33,7 +36,7 @@ body {
   .nav-btn { @apply relative w-10 h-10 rounded-full bg-secondaryBtn text-text flex items-center justify-center transition-colors duration-150 hover:bg-secondaryBtnHover; }
   /* Badge đỏ số thông báo */
   .nav-badge { @apply absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[11px] font-bold flex items-center justify-center; }
-  .label { @apply block text-sm font-medium text-textMuted mb-1; }
+  .label { @apply block text-sm font-medium text-text mb-1.5; }
   .error-text { @apply text-sm text-danger mt-1; }
 }
 

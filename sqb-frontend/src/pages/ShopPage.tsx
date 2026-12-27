@@ -4,14 +4,14 @@ import { cosmeticApi } from '@/api/endpoints'
 import type { CosmeticRarity, InventoryItem, ShopItem } from '@/api/types'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { toast } from '@/lib/toast'
-import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, Tabs , resolveMediaUrl } from '@/components/ui'
+import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, Tabs , resolveMediaUrl, PageHeader } from '@/components/ui'
 import { Gem } from 'lucide-react'
 
 const RARITY: Record<CosmeticRarity, { label: string; cls: string }> = {
   COMMON: { label: 'Thường', cls: 'text-textMuted border-border' },
   RARE: { label: 'Hiếm', cls: 'text-primary border-primary/40' },
   EPIC: { label: 'Sử thi', cls: 'text-purple-500 border-purple-500/40' },
-  LEGENDARY: { label: 'Huyền thoại', cls: 'text-amber-500 border-amber-500/40' },
+  LEGENDARY: { label: 'Huyền thoại', cls: 'text-warning border-warning/40' },
 }
 
 const SORTS = [
@@ -39,7 +39,7 @@ function ShopCard({ item, points, buying, onBuy }: { item: ShopItem; points: num
   const r = RARITY[item.rarity] ?? RARITY.COMMON
   const afford = points >= item.price
   return (
-    <div className={`card space-y-2 border ${r.cls} !border-t-2`}>
+    <div className={`card space-y-2 border ${r.cls} `}>
       <div className="flex items-center justify-center bg-bg rounded-lg py-4">
         <ItemArt url={item.asset_url} name={item.name} />
       </div>
@@ -47,7 +47,7 @@ function ShopCard({ item, points, buying, onBuy }: { item: ShopItem; points: num
       <div className="text-xs text-textMuted line-clamp-2 min-h-[2rem]">{item.description}</div>
       <div className={`text-xs ${r.cls.split(' ')[0]}`}>{r.label}</div>
       <div className="flex items-center justify-between pt-1">
-        <span className="text-sm font-bold text-amber-500">
+        <span className="text-sm font-bold tabular-nums">
           {item.price} xu
           {item.original_price && item.original_price > item.price && (
             <s className="text-xs text-textMuted font-normal">{item.original_price}</s>
@@ -78,7 +78,7 @@ function InventoryCard({
 }) {
   const r = RARITY[item.rarity] ?? RARITY.COMMON
   return (
-    <div className={`card space-y-2 border ${equipped ? 'border-success' : r.cls} !border-t-2`}>
+    <div className={`card space-y-2 border ${equipped ? 'border-success' : r.cls} `}>
       <div className="flex items-center justify-center bg-bg rounded-lg py-4 relative">
         <ItemArt url={item.asset_url} name={item.name} />
         {equipped && (
@@ -155,10 +155,11 @@ export default function ShopPage() {
 
   return (
     <>
-      <div className="card flex items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">Cửa hàng vật phẩm</h1>
-        <span className="font-bold text-amber-500">{points} xu</span>
-      </div>
+      <PageHeader title="Cửa hàng" desc="Đổi xu lấy khung ảnh đại diện và bong bóng chat.">
+        <span className="rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+          Số dư <b className="tabular-nums">{points} xu</b>
+        </span>
+      </PageHeader>
 
       <Tabs
         tabs={[
@@ -172,8 +173,17 @@ export default function ShopPage() {
       {tab === 'SHOP' && (
         <>
           <div className="flex flex-wrap gap-2 items-center">
-            <Tabs tabs={TYPE_TABS} active={type} onChange={setType} />
-            <select className="input !w-auto !py-1.5 text-sm ml-auto" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+            {TYPE_TABS.map((t) => (
+              <button
+                key={t.key}
+                aria-pressed={type === t.key}
+                className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${type === t.key ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-hoverBg'}`}
+                onClick={() => setType(t.key)}
+              >
+                {t.label}
+              </button>
+            ))}
+            <select aria-label="Sắp xếp" className="input !w-auto !py-1.5 ml-auto" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
               {SORTS.map((s) => (
                 <option key={s.key} value={s.key}>{s.label}</option>
               ))}
@@ -183,7 +193,7 @@ export default function ShopPage() {
           {shop.isPending && <CardSkeleton />}
           {shop.isError && <ErrorBox error={shop.error} onRetry={() => shop.refetch()} />}
           {shop.isSuccess && items.length === 0 && (
-            <EmptyState>Cửa hàng chưa có vật phẩm nào.</EmptyState>
+            <EmptyState icon={<Gem size={26} />}>Cửa hàng chưa có vật phẩm nào.</EmptyState>
           )}
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             {items.map((it) => (

@@ -3,7 +3,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { notiApi } from '@/api/endpoints'
 import type { NotificationItem } from '@/api/types'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
-import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo } from '@/components/ui'
+import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo, PageHeader } from '@/components/ui'
 import {
   AlertTriangle, BarChart3, Bell, BellOff, CheckCircle2, Medal, MessageCircle, Trophy, UserPlus,
   type LucideIcon,
@@ -57,25 +57,24 @@ export default function NotificationsPage() {
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Thông báo {unread > 0 && <span className="text-sm text-textMuted">({unread} chưa đọc)</span>}</h1>
+      <PageHeader title="Thông báo" desc={unread > 0 ? `${unread} thông báo chưa đọc` : undefined}>
         {unread > 0 && (
           <button className="btn-ghost text-sm" onClick={() => readAll.mutate()} disabled={readAll.isPending}>
             Đánh dấu đã đọc tất cả
           </button>
         )}
-      </div>
+      </PageHeader>
 
       {q.isPending && <CardSkeleton />}
       {q.isError && <ErrorBox error={q.error} onRetry={() => q.refetch()} />}
       {q.isSuccess && items.length === 0 && <EmptyState icon={<BellOff size={32} />}>Chưa có thông báo nào.</EmptyState>}
 
-      <div className="space-y-1">
+      <div className={items.length ? 'card !p-0 divide-y divide-border overflow-hidden' : ''}>
         {items.map((n) => (
           <button
             key={n.notification_id}
             onClick={() => open(n)}
-            className={`card w-full text-left flex gap-3 items-start transition-colors hover:bg-hoverBg/60 ${!n.read_at ? 'border-l-4 border-l-primary' : ''}`}
+            className={`w-full text-left flex gap-3 items-start px-4 sm:px-5 py-3.5 transition-colors hover:bg-hoverBg ${!n.read_at ? 'bg-primary/5' : ''}`}
           >
             <div className="relative shrink-0">
               {(() => {

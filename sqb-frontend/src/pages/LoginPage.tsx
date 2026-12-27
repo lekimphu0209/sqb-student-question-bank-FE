@@ -72,6 +72,7 @@ export default function LoginPage() {
               type="email"
               autoComplete="username"
               placeholder="Email"
+              aria-label="Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
@@ -82,6 +83,7 @@ export default function LoginPage() {
               type="password"
               autoComplete="current-password"
               placeholder="Mật khẩu"
+              aria-label="Mật khẩu"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
@@ -94,7 +96,7 @@ export default function LoginPage() {
               {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
             </button>
             <div className="text-center">
-              <button type="button" className="text-sm text-primary hover:underline">
+              <button type="button" className="text-sm text-primary hover:underline" onClick={() => setSignupOpen(true)}>
                 Quên mật khẩu?
               </button>
             </div>
@@ -115,11 +117,11 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* Modal đăng ký: hệ thống chưa mở tự đăng ký */}
-      <Modal open={signupOpen} onClose={() => setSignupOpen(false)} title="Đăng ký tài khoản">
+      {/* Hệ thống chưa có tự đăng ký / tự đặt lại mật khẩu */}
+      <Modal open={signupOpen} onClose={() => setSignupOpen(false)} title="Cần hỗ trợ tài khoản?">
         <p className="text-sm text-textMuted">
           Tài khoản SQB được cấp theo danh sách sinh viên/giảng viên của khoa — không mở đăng ký tự do.
-          Vui lòng liên hệ quản trị viên khoa để được tạo tài khoản.
+          Vui lòng liên hệ quản trị viên khoa để được tạo tài khoản hoặc đặt lại mật khẩu.
         </p>
         <button className="btn-primary w-full" onClick={() => setSignupOpen(false)}>
           Đã hiểu

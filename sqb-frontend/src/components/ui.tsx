@@ -3,11 +3,11 @@ import { Award, X } from 'lucide-react'
 import { ApiError } from '@/api/client'
 import { MESSAGES } from '@/i18n/messages'
 
-// Logo chữ SQB — vòng tròn xanh giống favicon, dùng thống nhất navbar/login
+// Logo chữ SQB — giống favicon, dùng thống nhất navbar/login
 export function Logo({ size = 40 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-label="SQB" role="img">
-      <rect width="64" height="64" rx="14" fill="#0866FF" />
+      <rect width="64" height="64" rx="32" fill="#0866FF" />
       <path
         d="M40 24c-1.6-3.2-5-5-9.6-5-5.8 0-9.9 3-9.9 7.9 0 2.4 1.1 4.4 3.2 5.7 1.9 1.2 4.4 1.9 7.5 2.4 4.1.7 6.1 1.6 6.1 3.4 0 2-2.2 3.4-5.7 3.4-3.1 0-5.4-1.4-6.4-3.9l-4.5 2.4c1.7 4 5.8 6.2 11 6.2 6.4 0 10.7-3.2 10.7-8.1 0-2.7-1.2-4.7-3.4-6-1.9-1.2-4.5-1.9-7.7-2.4-3.8-.6-5.7-1.5-5.7-3.2 0-1.7 1.9-3 5-3 2.8 0 4.7 1.2 5.6 3.6z"
         fill="white"
@@ -45,7 +45,10 @@ export function Spinner({ label = 'Đang tải...' }: { label?: string }) {
 }
 
 export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
-  const msg = error instanceof ApiError ? `${error.message} (mã ${error.code})` : MESSAGES.connectionError
+  // Lỗi tự tạo trong app (VD "chỉ dành cho giảng viên") phải hiện đúng nội dung, không quy hết về lỗi mạng
+  const msg = error instanceof ApiError
+    ? `${error.message} (mã ${error.code})`
+    : (error instanceof Error && error.message) || MESSAGES.connectionError
   return (
     <div className="card border-danger/40 bg-danger/5 text-danger text-sm flex items-center justify-between gap-3">
       <span>{msg}</span>
@@ -60,9 +63,9 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
 
 export function EmptyState({ children = MESSAGES.empty, icon }: { children?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="card text-center text-textMuted text-sm py-12">
+    <div className="card text-center text-textMuted text-sm !py-14">
       {icon && (
-        <div className="mb-4 mx-auto w-16 h-16 rounded-full bg-secondaryBtn flex items-center justify-center text-textMuted">
+        <div className="mb-4 mx-auto w-14 h-14 rounded-xl bg-secondaryBtn flex items-center justify-center text-textMuted">
           {icon}
         </div>
       )}
@@ -73,14 +76,14 @@ export function EmptyState({ children = MESSAGES.empty, icon }: { children?: Rea
 
 // Màu nền avatar cố định theo tên — mỗi user một tông riêng, không đổi giữa các phiên
 const AVATAR_TONES = [
-  'bg-[#0866FF]',
-  'bg-[#00A6A6]',
-  'bg-[#E7B916]',
-  'bg-[#E37B33]',
-  'bg-[#D34C4C]',
-  'bg-[#8C51C7]',
-  'bg-[#2D9B51]',
-  'bg-[#C74274]',
+  'bg-[#3A6EA5]',
+  'bg-[#2F7F7A]',
+  'bg-[#8A6A2F]',
+  'bg-[#A65F3C]',
+  'bg-[#9C4A55]',
+  'bg-[#6B5B95]',
+  'bg-[#4A7C59]',
+  'bg-[#7A5072]',
 ] as const
 
 // Backend đôi khi trả media path tương đối (VD: /assets/system-avatar.png cho avatar mặc định hệ thống).
@@ -194,7 +197,7 @@ export function BadgeIcon({ src, name, size = 96 }: { src?: string | null; name?
     return (
       <div
         style={{ width: size, height: size }}
-        className="rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg"
+        className="rounded-full bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center"
         aria-label={safeName}
       >
         <Award size={size * 0.5} className="text-white" />
@@ -273,6 +276,19 @@ export function CardSkeleton() {
   )
 }
 
+// Tiêu đề trang dùng chung: tên trang, mô tả ngắn, hành động chính bên phải
+export function PageHeader({ title, desc, children }: { title: ReactNode; desc?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-1">
+      <div className="min-w-0">
+        <h1 className="page-title">{title}</h1>
+        {desc && <p className="text-sm text-textMuted mt-1 max-w-[62ch]">{desc}</p>}
+      </div>
+      {children && <div className="flex items-center gap-2 shrink-0">{children}</div>}
+    </div>
+  )
+}
+
 export function Tabs({
   tabs,
   active,
@@ -283,12 +299,14 @@ export function Tabs({
   onChange: (key: string) => void
 }) {
   return (
-    <div className="flex gap-1 border-b border-border">
+    <div className="flex gap-1 border-b border-border overflow-x-auto [scrollbar-width:none]" role="tablist">
       {tabs.map((t) => (
         <button
           key={t.key}
           onClick={() => onChange(t.key)}
-          className={`px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+          role="tab"
+          aria-selected={active === t.key}
+          className={`px-3 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
             active === t.key ? 'border-primary text-primary' : 'border-transparent text-textMuted hover:text-text'
           }`}
         >
@@ -324,10 +342,13 @@ export function Modal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative card !p-0 w-full max-w-[500px] max-h-[90vh] overflow-y-auto animate-modal-pop shadow-[0_12px_28px_rgba(0,0,0,0.2)]">
+      <div role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="relative card !p-0 w-full max-w-[500px] max-h-[90vh] overflow-y-auto animate-modal-pop shadow-[0_12px_28px_rgba(0,0,0,0.2)]">
         {title ? (
-          <div className="relative flex items-center justify-center border-b border-border px-4 py-3">
-            <h3 className="font-bold text-xl">{title}</h3>
+          <div className="relative flex items-center justify-center border-b border-border px-14 py-3.5">
+            <h3 className="font-bold text-xl text-center">{title}</h3>
             <button
               className="absolute right-3 w-9 h-9 rounded-full bg-secondaryBtn hover:bg-secondaryBtnHover flex items-center justify-center transition-colors duration-150"
               onClick={onClose}
@@ -354,11 +375,11 @@ export function Modal({
 export function Badge({ children, tone = 'primary' }: { children: ReactNode; tone?: 'primary' | 'muted' | 'success' | 'danger' }) {
   const map = {
     primary: 'bg-primary/10 text-primary',
-    muted: 'bg-bg text-textMuted',
+    muted: 'bg-secondaryBtn text-textMuted',
     success: 'bg-success/10 text-success',
     danger: 'bg-danger/10 text-danger',
   } as const
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${map[tone]}`}>{children}</span>
+  return <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${map[tone]}`}>{children}</span>
 }
 
 // Trạng thái phiên/câu hỏi dịch sang tiếng Việt — không bao giờ hiển thị enum ALL_CAPS thô ra UI
@@ -386,6 +407,6 @@ export function StatusBadge({ status }: { status?: string | null }) {
 // Độ khó câu hỏi — map cả dạng chuỗi enum lẫn số (0-4) sang nhãn tiếng Việt
 export function difficultyLabel(d?: string | number | null): string {
   if (d === null || d === undefined) return ''
-  const map: Record<string, string> = { EASY: 'Dễ', MEDIUM: 'Trung bình', HARD: 'Khó', '0': 'Rất dễ', '1': 'Dễ', '2': 'Trung bình', '3': 'Khó', '4': 'Rất khó' }
+  const map: Record<string, string> = { EASY: 'Dễ', MEDIUM: 'Trung bình', HARD: 'Khó', UNCLASSIFIED: 'Chưa phân loại', '0': 'Rất dễ', '1': 'Dễ', '2': 'Trung bình', '3': 'Khó', '4': 'Rất khó' }
   return map[String(d)] ?? String(d)
 }

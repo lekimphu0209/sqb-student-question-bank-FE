@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { classApi, enrolledApi, sessionApi } from '@/api/endpoints'
 import type { ProposeQuestion } from '@/api/types'
-import { ErrorBox, Spinner } from '@/components/ui'
+import { ErrorBox, Spinner, PageHeader } from '@/components/ui'
 import { toast } from '@/lib/toast'
 
 const KEYS = ['A', 'B', 'C', 'D']
@@ -107,7 +107,7 @@ export default function ProposePage() {
 
   return (
     <>
-      <h1 className="text-xl font-bold">Đề xuất câu hỏi</h1>
+      <PageHeader title="Đề xuất câu hỏi" desc="Mỗi phiên cần ít nhất 3 câu. Giảng viên duyệt xong, câu hỏi sẽ vào ngân hàng để cả lớp luyện tập." />
       {!hasClasses && (
         <p className="text-xs text-danger">
           Bạn không đăng ký hay phụ trách lớp học phần nào — backend bắt buộc đề xuất gắn với một lớp nên hiện không thể gửi đề xuất.

@@ -3,7 +3,15 @@ import { Smile } from 'lucide-react'
 import { EMOTES } from '@/lib/emote'
 
 // Nút 😊 mở popover chọn emote; gọi onPick(emoji) — caller chèn vào vị trí con trỏ.
-export default function EmoteButton({ onPick }: { onPick: (emoji: string) => void }) {
+export default function EmoteButton({
+  onPick,
+  align = 'left',
+  className = 'btn-ghost px-2',
+}: {
+  onPick: (emoji: string) => void
+  align?: 'left' | 'right'
+  className?: string
+}) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -20,7 +28,7 @@ export default function EmoteButton({ onPick }: { onPick: (emoji: string) => voi
     <div ref={ref} className="relative">
       <button
         type="button"
-        className="btn-ghost px-2"
+        className={className}
         aria-label="Chèn biểu cảm"
         title="Chèn biểu cảm (hoặc gõ :code:, :) ...)"
         onClick={() => setOpen((o) => !o)}
@@ -28,7 +36,7 @@ export default function EmoteButton({ onPick }: { onPick: (emoji: string) => voi
         <Smile size={20} />
       </button>
       {open && (
-        <div className="absolute bottom-full mb-1 left-0 z-20 card !p-2 w-64 grid grid-cols-8 gap-0.5 shadow-lg">
+        <div className={`absolute bottom-full mb-1 ${align === 'right' ? 'right-0' : 'left-0'} z-20 card !p-2 w-64 grid grid-cols-8 gap-0.5 shadow-lg`}>
           {EMOTES.map((e) => (
             <button
               key={e.code}

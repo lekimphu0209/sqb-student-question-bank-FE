@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { pushApi } from '@/api/endpoints'
 import type { PushSettings } from '@/api/types'
-import { CardSkeleton, ErrorBox } from '@/components/ui'
+import { CardSkeleton, ErrorBox, PageHeader } from '@/components/ui'
 import { MESSAGES } from '@/i18n/messages'
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -42,7 +42,7 @@ export default function PushSettingsPage() {
 
   return (
     <>
-      <h1 className="text-xl font-bold">Cài đặt thông báo đẩy</h1>
+      <PageHeader title="Thông báo đẩy" desc="Chọn loại thông báo bạn muốn nhận và khung giờ yên tĩnh." />
 
       <div className="card space-y-4">
         <label className="flex items-center justify-between">

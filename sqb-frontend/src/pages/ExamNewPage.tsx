@@ -64,7 +64,7 @@ export default function ExamNewPage() {
   return (
     <>
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Tạo đề thi</h1>
+        <h1 className="page-title">Tạo đề thi</h1>
         <Link to="/lecturer/exams" className="text-sm text-textMuted hover:text-primary inline-flex items-center gap-1"><ArrowLeft size={14} /> Danh sách đề</Link>
       </div>
 
@@ -95,7 +95,7 @@ export default function ExamNewPage() {
           <div className="grid grid-cols-3 gap-3">
             {([
               ['Dễ', easy, setEasy, 'text-success'],
-              ['Trung bình', medium, setMedium, 'text-amber-500'],
+              ['Trung bình', medium, setMedium, 'text-warning'],
               ['Khó', hard, setHard, 'text-danger'],
             ] as const).map(([label, val, set, cls]) => (
               <div key={label} className="rounded-lg border border-border p-2.5">

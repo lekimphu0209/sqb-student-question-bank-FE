@@ -13,6 +13,7 @@ import type {
   Comment,
   Conversation,
   ConversationList,
+  ConvMember,
   ConvMembersPage,
   CourseClass,
   CursorPage,
@@ -39,6 +40,7 @@ import type {
   Pagination,
   PendingSession,
   Post,
+  PracticeCatalogItem,
   PracticeQuestion,
   PresignFile,
   PresignedUrl,
@@ -98,6 +100,9 @@ export const userApi = {
     get<CursorPage<PracticeQuestion>>(`/users/${user_id}/questions`, { after, limit }),
   // DELETE /users/me — xoá tài khoản vĩnh viễn
   deleteMe: () => del<null>('/users/me'),
+  // Lịch xoá tài khoản: scheduled_for = null nghĩa là không có yêu cầu xoá nào
+  deletion: () => get<{ scheduled_for: string | null; can_cancel: boolean }>('/users/me/deletion'),
+  cancelDeletion: () => del<null>('/users/me/deletion'),
   // POST /users/me/hidden-chat-pin — cài đặt/đổi mã PIN kho chat ẩn
   setHiddenChatPin: (pin: string, old_pin?: string) =>
     post<null>('/users/me/hidden-chat-pin', { pin, old_pin }),
@@ -182,6 +187,9 @@ export const sessionApi = {
       '/sessions/propose',
       body,
     ),
+  // Phiên đã duyệt để luyện tập — verified live 2026-12-28
+  practiceCatalog: (after?: string | number | null, limit = 20) =>
+    get<{ contents: PracticeCatalogItem[]; pagination: Pagination }>('/sessions/practice-catalog', { after, limit }),
   // Backend trả key 'contents' (số nhiều — verified live) khác với các endpoint items thông thường
   mySubmissions: (after?: string | null, limit = 10) =>
     get<{ contents?: Submission[]; content?: Submission[]; items?: Submission[]; pagination: unknown }>('/sessions/my-submissions', { after, limit }),
@@ -224,6 +232,7 @@ export const friendApi = {
   accept: (requester_id: number) => post<null>('/friendships/accept', { requester_id }),
   decline: (requester_id: number) => post<null>('/friendships/decline', { requester_id }),
   unfriend: (friend_id: number) => del<null>(`/friendships/${friend_id}`),
+  cancelRequest: (receiver_id: number) => del<null>(`/friendships/requests/sent/${receiver_id}`),
   received: (after?: string | number | null, limit = 20) =>
     get<FriendRequestsPage>('/friendships/requests/received', { after, limit }),
   sent: (after?: string | number | null, limit = 20) =>
@@ -271,19 +280,23 @@ export const convApi = {
   // Kho trò chuyện ẩn (hidden chats) + PIN
   hidden: () => get<ConversationList>('/conversations/hidden'),
   unlock: (pin: string) => post<null>('/conversations/hidden/unlock', { pin }),
+  lock: () => post<null>('/conversations/hidden/lock'),
   hide: (conversation_id: number | string) => patch<null>(`/conversations/${conversation_id}/hide`, {}),
   unhide: (conversation_id: number | string) => patch<null>(`/conversations/${conversation_id}/unhide`, {}),
   updateConv: (conversation_id: number | string, body: { name?: string; avatar_url?: string }) =>
     put<Conversation>(`/conversations/${conversation_id}`, body),
   leave: (conversation_id: number | string) => post<null>(`/conversations/${conversation_id}/leave`, {}),
-  members: (conversation_id: number | string, after?: string | number | null, limit = 50) =>
-    get<ConvMembersPage>(`/conversations/${conversation_id}/members`, { after, limit }),
+  // openapi: data là mảng trần; có bản backend trả {items} — chuẩn hoá về {items}
+  members: async (conversation_id: number | string, after?: string | number | null, limit = 50) => {
+    const d = await get<ConvMembersPage | ConvMember[]>(`/conversations/${conversation_id}/members`, { after, limit })
+    return (Array.isArray(d) ? { items: d } : d) as ConvMembersPage
+  },
   // Verified live: backend tu choi camelCase userIds (HTTP 400) — phai gui snake_case user_ids
   addMembers: (conversation_id: number | string, userIds: number[]) =>
     post<null>(`/conversations/${conversation_id}/members`, { user_ids: userIds }),
   removeMember: (conversation_id: number | string, user_id: number) =>
     del<null>(`/conversations/${conversation_id}/members/${user_id}`),
-  setMemberRole: (conversation_id: number | string, user_id: number, role: 'ADMIN' | 'MEMBER') =>
+  setMemberRole: (conversation_id: number | string, user_id: number, role: 'CHIEF' | 'VILLAGE_ELDER' | 'VILLAGER') =>
     put<null>(`/conversations/${conversation_id}/members/${user_id}/role`, { role }),
   messages: (conversation_id: number | string, after?: string | number | null, limit = 30) =>
     get<MessageList>(`/conversations/${conversation_id}/messages`, { after, limit }),
@@ -362,9 +375,11 @@ export const reviewApi = {
   // AI: GV nhờ AI gợi ý/áp dụng chỉnh sửa câu hỏi.
   // Verified live: body field là `prompt` (gửi `instruction` sẽ bị validation pipe loại bỏ -> lỗi thiếu prompt)
   aiRefine: (question_id: number, prompt?: string) =>
-    post<{ refined: unknown }>(`/questions/${question_id}/ai-refine`, { prompt }),
-  aiApply: (question_id: number, refined: unknown) =>
-    post<null>(`/questions/${question_id}/ai-apply`, refined as object),
+    post<{ refined?: unknown; edit_log_id?: number }>(`/questions/${question_id}/ai-refine`, { prompt }),
+  // Tài liệu API: body là { edit_log_id, approve }; id lấy từ phản hồi ai-refine.
+  // Backend bản cũ không trả id thì gửi nguyên nội dung gợi ý như trước.
+  aiApply: (question_id: number, refined: unknown, edit_log_id?: number) =>
+    post<null>(`/questions/${question_id}/ai-apply`, edit_log_id != null ? { edit_log_id, approve: true } : (refined as object)),
 }
 
 export const classApi = {

@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { Trash2 } from 'lucide-react'
 import { authApi, userApi } from '@/api/endpoints'
 import { useAuthStore } from '@/store/auth'
-import { Modal } from '@/components/ui'
+import { Modal, PageHeader } from '@/components/ui'
 import { toast } from '@/lib/toast'
 
 function ChangePasswordCard() {
@@ -110,12 +110,24 @@ function DeleteAccountCard() {
   const del = useMutation({
     mutationFn: userApi.deleteMe,
     onSuccess: () => {
-      toast('Tài khoản đã bị xoá vĩnh viễn', 'success')
+      toast('Đã gửi yêu cầu xoá tài khoản', 'success')
       logout()
       navigate('/login')
     },
     onError: (e: Error) => setErr(e.message),
   })
+
+  // Backend có thể xếp lịch xoá thay vì xoá ngay — cho người dùng thấy và huỷ được
+  const schedule = useQuery({ queryKey: ['account-deletion'], queryFn: userApi.deletion })
+  const cancel = useMutation({
+    mutationFn: userApi.cancelDeletion,
+    onSuccess: () => {
+      void schedule.refetch()
+      toast('Đã huỷ yêu cầu xoá tài khoản', 'success')
+    },
+    onError: (e: Error) => toast(e.message, 'error'),
+  })
+  const scheduledFor = schedule.data?.scheduled_for
 
   return (
     <div className="card space-y-3 border-danger/40">
@@ -123,7 +135,17 @@ function DeleteAccountCard() {
       <p className="text-sm text-textMuted">
         Xoá vĩnh viễn tài khoản và toàn bộ dữ liệu liên quan. Hành động này không thể hoàn tác.
       </p>
-      <button className="btn-primary !bg-danger" onClick={() => setOpen(true)}>
+      {scheduledFor && (
+        <div className="rounded-lg bg-danger/10 px-3 py-2.5 text-sm flex flex-wrap items-center justify-between gap-2">
+          <span>Tài khoản sẽ bị xoá vào {new Date(scheduledFor).toLocaleString('vi-VN')}.</span>
+          {schedule.data?.can_cancel && (
+            <button className="btn-ghost" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+              {cancel.isPending ? 'Đang huỷ...' : 'Huỷ yêu cầu xoá'}
+            </button>
+          )}
+        </div>
+      )}
+      <button className="btn-primary !bg-danger" disabled={!!scheduledFor} onClick={() => setOpen(true)}>
         <Trash2 size={15} className="inline mr-1.5 -mt-0.5" />Xoá tài khoản của tôi
       </button>
 
@@ -150,7 +172,7 @@ function DeleteAccountCard() {
 export default function SecurityPage() {
   return (
     <>
-      <h1 className="text-xl font-bold">Bảo mật & Tài khoản</h1>
+      <PageHeader title="Bảo mật & tài khoản" />
       <ChangePasswordCard />
       <HiddenPinCard />
       <DeleteAccountCard />

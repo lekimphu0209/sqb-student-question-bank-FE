@@ -193,7 +193,7 @@ function ActivityFeedCard({ item }: { item: FeedItem }) {
         </div>
       </div>
       {c.media_url && (
-        <div className="rounded-xl bg-gradient-to-br from-primary/10 via-primary/5 to-transparent py-8 flex items-center justify-center">
+        <div className="rounded-lg bg-secondaryBtn/60 py-8 flex items-center justify-center">
           <BadgeIcon src={c.media_url} name={c.badge_name ?? c.title ?? 'Badge'} size={96} />
         </div>
       )}

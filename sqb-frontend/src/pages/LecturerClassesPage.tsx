@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, UserPlus } from 'lucide-react'
 import { classApi } from '@/api/endpoints'
 import type { ClassStudent, CourseClass, LecturerInfo } from '@/api/types'
-import { Avatar, CardSkeleton, EmptyState, ErrorBox } from '@/components/ui'
+import { Avatar, CardSkeleton, EmptyState, ErrorBox, PageHeader } from '@/components/ui'
 import { toast } from '@/lib/toast'
 
 function asItems<T>(d: { items: T[] } | T[] | undefined): T[] {
@@ -94,7 +94,7 @@ export default function LecturerClassesPage() {
 
   return (
     <>
-      <h1 className="text-xl font-bold">Quản lý lớp học phần</h1>
+      <PageHeader title="Lớp học phần" />
 
       {classes.isPending && <CardSkeleton />}
       {classes.isError && <ErrorBox error={classes.error} onRetry={() => classes.refetch()} />}

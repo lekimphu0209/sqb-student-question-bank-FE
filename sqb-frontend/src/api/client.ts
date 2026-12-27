@@ -38,7 +38,7 @@ api.interceptors.request.use((config) => {
 // Refresh thất bại -> logout, điều hướng về /login.
 let refreshing: Promise<string> | null = null
 
-function doRefresh(): Promise<string> {
+export function doRefresh(): Promise<string> {
   if (!refreshing) {
     refreshing = (async () => {
       const { refreshToken } = useAuthStore.getState()
@@ -56,6 +56,10 @@ function doRefresh(): Promise<string> {
         useAuthStore.getState().setTokens(d.data.access_token, d.data.refresh_token ?? refreshToken)
         return d.data.access_token
       } catch (e) {
+        // Mất mạng / backend lỗi 5xx không có nghĩa là phiên hết hạn — giữ đăng nhập để thử lại sau
+        if (e instanceof AxiosError && (!e.response || e.response.status >= 500)) {
+          throw new ApiError('CLIENT_NETWORK', MESSAGES.connectionError, e.response?.status)
+        }
         useAuthStore.getState().logout()
         if (e instanceof ApiError) throw e
         throw new ApiError('9998', MESSAGES.sessionExpired)
