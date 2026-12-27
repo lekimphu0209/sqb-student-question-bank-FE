@@ -76,7 +76,7 @@ function PlayTab() {
 
   // ---- Game 2: đoán số câu LLM/con người được duyệt của 1 phiên ----
   const subs = useQuery({ queryKey: ['g2-sessions'], queryFn: () => sessionApi.mySubmissions(null, 20) })
-  const sessions: Submission[] = subs.data?.items ?? subs.data?.content ?? []
+  const sessions: Submission[] = subs.data?.contents ?? subs.data?.items ?? subs.data?.content ?? []
   const [sessId, setSessId] = useState<number | ''>('')
   const [llm, setLlm] = useState('')
   const [human, setHuman] = useState('')

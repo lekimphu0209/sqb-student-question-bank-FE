@@ -181,8 +181,9 @@ export const sessionApi = {
       '/sessions/propose',
       body,
     ),
+  // Backend trả key 'contents' (số nhiều — verified live) khác với các endpoint items thông thường
   mySubmissions: (after?: string | null, limit = 10) =>
-    get<{ content?: Submission[]; items?: Submission[]; pagination: unknown }>('/sessions/my-submissions', { after, limit }),
+    get<{ contents?: Submission[]; content?: Submission[]; items?: Submission[]; pagination: unknown }>('/sessions/my-submissions', { after, limit }),
 }
 
 export const subjectApi = {

@@ -33,6 +33,7 @@ const ExamNewPage = React.lazy(() => import('@/pages/ExamNewPage'))
 const VideosPage = React.lazy(() => import('@/pages/VideosPage'))
 const NotFoundPage = React.lazy(() => import('@/pages/NotFoundPage'))
 import { ErrorBox, PageLoader } from '@/components/ui'
+import ErrorBoundary, { RouteError } from '@/components/ErrorBoundary'
 import ToastHost from '@/components/Toast'
 import { initTheme } from '@/lib/theme'
 import './index.css'
@@ -57,12 +58,14 @@ function RequireLecturer() {
 }
 
 const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage /> },
+  { path: '/login', element: <LoginPage />, errorElement: <RouteError /> },
   {
     element: <RequireAuth />,
+    errorElement: <RouteError />,
     children: [
       {
         element: <Layout />,
+        errorElement: <RouteError />,
         children: [
           { path: '/', element: <HomePage /> },
           { path: '/search', element: S(<SearchPage />) },
@@ -103,9 +106,11 @@ const router = createBrowserRouter([
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <ToastHost />
-      <RouterProvider router={router} />
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <ToastHost />
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ErrorBoundary>
   </React.StrictMode>,
 )

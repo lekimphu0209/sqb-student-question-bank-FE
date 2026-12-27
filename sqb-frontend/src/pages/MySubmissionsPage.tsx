@@ -10,7 +10,8 @@ export default function MySubmissionsPage() {
   if (q.isPending) return <Spinner />
   if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />
 
-  const items = q.data.content ?? q.data.items ?? []
+  // Backend trả key 'contents' (số nhiều) — trước đọc sai key nên list luôn rỗng dù có phiên
+  const items = q.data.contents ?? q.data.content ?? q.data.items ?? []
 
   return (
     <>

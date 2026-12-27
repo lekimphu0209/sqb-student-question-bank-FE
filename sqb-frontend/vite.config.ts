@@ -10,6 +10,19 @@ export default defineConfig(({ mode }) => {
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Tách vendor ít đổi ra khỏi bundle app — browser cache lâu, deploy bản mới
+        // chỉ phải tải lại phần code app thay vì toàn bộ 515kB
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          'query-vendor': ['@tanstack/react-query', 'axios', 'zustand'],
+          'realtime-vendor': ['@stomp/stompjs', 'sockjs-client'],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

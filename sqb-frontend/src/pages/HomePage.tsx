@@ -3,7 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { Link } from 'react-router-dom'
 import { ArrowUp, BookOpenCheck, MessageCircle, Newspaper, ThumbsUp } from 'lucide-react'
 import { feedApi, postApi, reactApi } from '@/api/endpoints'
-import type { FeedItem } from '@/api/types'
+import type { FeedItem, Post } from '@/api/types'
 import PostComposer from '@/components/PostComposer'
 import PostCard from '@/components/PostCard'
 import PostComments from '@/components/PostComments'
@@ -13,11 +13,39 @@ import { MESSAGES } from '@/i18n/messages'
 
 // Feed chỉ trả activity summary — hydrate full post qua /posts/{id} để render PostCard
 // tương tác đầy đủ (like/comment/menu) với reacted_by_me + react_count chính xác từ server.
-// React Query cache + dedupe theo post_id; like mutation trong PostCard invalidate đúng key này.
-function HydratedPostCard({ postId }: { postId: number }) {
-  const q = useQuery({ queryKey: ['post', postId], queryFn: () => postApi.byId(postId) })
-  if (q.isPending) return <CardSkeleton />
+// Tối ưu N+1: dựng Post tạm từ feed payload làm placeholderData -> card hiển thị NGAY
+// (text/author/count có sẵn trong feed), React Query vẫn fetch nền đúng 1 lần/post (dedupe
+// theo post_id) rồi thay bằng dữ liệu đầy đủ — không còn skeleton flash xếp chồng.
+function seedPostFromFeed(item: FeedItem): Post {
+  const c = item.content as Record<string, any>
+  const mediaUrl = c.media_url ?? c.media_urls?.[0]?.url
+  return {
+    post_id: Number(c.post_id ?? item.target_id),
+    content: String(c.content ?? c.description ?? c.title ?? ''),
+    media_urls: mediaUrl ? [{ key: 'feed-preview', url: String(mediaUrl), type: 'IMAGE' as const }] : [],
+    author: item.actor,
+    react_count: Number(c.react_count ?? 0),
+    comment_count: Number(c.comment_count ?? 0),
+    reacted_by_me: !!c.my_reaction || c.reacted_by_me === true,
+    my_reaction: c.my_reaction ?? null,
+    created_at: item.created_at,
+    post_type: c.post_type,
+    subject_name: c.subject_name,
+    subject_code: c.subject_code,
+    session_id: c.session_id != null ? Number(c.session_id) : undefined,
+  }
+}
+
+function HydratedPostCard({ item }: { item: FeedItem }) {
+  const postId = Number((item.content as Record<string, any>).post_id ?? item.target_id)
+  // placeholderData luôn coi là stale -> vẫn fetch nền, chỉ thay đổi trải nghiệm chờ
+  const q = useQuery({
+    queryKey: ['post', postId],
+    queryFn: () => postApi.byId(postId),
+    placeholderData: seedPostFromFeed(item),
+  })
   if (q.isError) return null // post đã xoá / không có quyền xem → bỏ qua khỏi feed
+  if (!q.data) return <CardSkeleton />
   return <PostCard post={q.data} showComments />
 }
 
@@ -300,7 +328,7 @@ export default function HomePage() {
           return <SessionFeedCard key={`${item.target_type}-${item.target_id}-${i}`} item={item} />
         // Mọi bài viết thường → hydrate thành PostCard tương tác đầy đủ (like/comment/menu hoạt động)
         if (item.target_type === 'POST')
-          return <HydratedPostCard key={`${item.target_type}-${item.target_id}-${i}`} postId={Number(c.post_id ?? item.target_id)} />
+          return <HydratedPostCard key={`${item.target_type}-${item.target_id}-${i}`} item={item} />
         return (
           <ActivityFeedCard key={`${item.target_type}-${item.target_id}-${i}`} item={item} />
         )

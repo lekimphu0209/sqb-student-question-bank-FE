@@ -6,10 +6,54 @@ import type { PracticeOption, PracticeQuestion, ReviewQuestion } from '@/api/typ
 import { CardSkeleton, EmptyState, ErrorBox, Modal, StatusBadge } from '@/components/ui'
 import { AlertTriangle, ArrowLeft, Bug, Check, Pencil, Sparkles, X } from 'lucide-react'
 
+// Backend trả refined dạng object tự do (openapi: {}) — bóc phòng thủ, thiếu field thì bỏ qua thay vì crash
+interface RefinedQuestion {
+  content?: string
+  options?: { key: string; text: string; is_correct?: boolean }[]
+  correct_answer?: string
+  explanation?: string
+}
+
+function normalizeRefined(raw: unknown): RefinedQuestion {
+  if (!raw || typeof raw !== 'object') return {}
+  const r = raw as Record<string, any>
+  return {
+    content: typeof r.content === 'string' ? r.content : undefined,
+    options: Array.isArray(r.options)
+      ? r.options.map((o: any) => ({
+          key: String(o?.key ?? ''),
+          text: String(o?.text ?? ''),
+          is_correct: typeof o?.is_correct === 'boolean' ? o.is_correct : undefined,
+        }))
+      : undefined,
+    correct_answer: typeof r.correct_answer === 'string' ? r.correct_answer : undefined,
+    explanation: typeof r.explanation === 'string' ? r.explanation : undefined,
+  }
+}
+
+// Một dòng so sánh trước/sau — highlight vàng khi AI thay đổi field (hallucination audit):
+// GV phải thấy rõ AI sửa gì trước khi bấm áp dụng, thay vì đọc raw JSON như trước
+function DiffLine({ label, before, after }: { label: string; before?: string; after?: string }) {
+  if (after === undefined) return null // AI không đề xuất sửa field này
+  const changed = after !== (before ?? '')
+  return (
+    <div className={`rounded px-2 py-1.5 text-xs space-y-1 ${changed ? 'bg-warning/10 border border-warning/30' : 'bg-bg'}`}>
+      <div className="font-semibold text-textMuted">
+        {label}
+        {changed && <span className="text-warning"> · AI thay đổi</span>}
+      </div>
+      {changed && !!before && <div className="line-through text-danger/80 whitespace-pre-wrap">{before}</div>}
+      <div className={`whitespace-pre-wrap ${changed ? 'text-success font-medium' : ''}`}>
+        {after || <i className="text-textMuted">(trống)</i>}
+      </div>
+    </div>
+  )
+}
+
 // Panel AI gợi ý + thẩm định báo lỗi (Game 5) cho từng câu hỏi
 function QuestionExtras({ q, onChanged }: { q: ReviewQuestion; onChanged: () => void }) {
   const [showErrors, setShowErrors] = useState(false)
-  const [aiText, setAiText] = useState<string | null>(null)
+  const [aiRefined, setAiRefined] = useState<unknown>(null)
   const [aiErr, setAiErr] = useState<string | null>(null)
   const [note, setNote] = useState<Record<number, string>>({})
 
@@ -19,19 +63,20 @@ function QuestionExtras({ q, onChanged }: { q: ReviewQuestion; onChanged: () => 
     enabled: showErrors,
   })
 
-  // AI: gợi ý chỉnh sửa câu hỏi -> xem trước -> áp dụng
+  // AI: gợi ý chỉnh sửa câu hỏi -> xem diff trước -> áp dụng
   const refine = useMutation({
     mutationFn: () => reviewApi.aiRefine(q.question_id),
     onSuccess: (d) => {
       setAiErr(null)
-      setAiText(JSON.stringify(d.refined ?? d, null, 2))
+      setAiRefined(d.refined ?? d)
     },
     onError: (e: Error) => setAiErr(e.message),
   })
   const apply = useMutation({
-    mutationFn: () => reviewApi.aiApply(q.question_id, JSON.parse(aiText ?? '{}')),
+    // Gửi nguyên object backend trả về — không qua vòng JSON.stringify/parse (tránh méo shape)
+    mutationFn: () => reviewApi.aiApply(q.question_id, aiRefined),
     onSuccess: () => {
-      setAiText(null)
+      setAiRefined(null)
       onChanged()
     },
     onError: (e: Error) => setAiErr(e.message),
@@ -66,17 +111,53 @@ function QuestionExtras({ q, onChanged }: { q: ReviewQuestion; onChanged: () => 
       </div>
 
       {aiErr && <p className="error-text">{aiErr}</p>}
-      {aiText && (
-        <div className="space-y-2">
-          <pre className="text-xs bg-bg rounded p-2 overflow-x-auto whitespace-pre-wrap">{aiText}</pre>
-          <div className="flex gap-2">
-            <button className="btn-ghost text-xs" onClick={() => setAiText(null)}>Bỏ qua</button>
-            <button className="btn-primary !py-1 text-xs" disabled={apply.isPending} onClick={() => apply.mutate()}>
-              {apply.isPending ? 'Đang áp dụng...' : 'Áp dụng gợi ý AI'}
-            </button>
-          </div>
-        </div>
-      )}
+      {aiRefined != null &&
+        (() => {
+          const ref = normalizeRefined(aiRefined)
+          const correctKey = ref.correct_answer ?? ref.options?.find((o) => o.is_correct)?.key
+          const hasContent =
+            ref.content !== undefined || ref.options !== undefined || correctKey !== undefined || ref.explanation !== undefined
+          if (!hasContent)
+            return (
+              <div className="rounded-lg border border-warning/30 bg-warning/5 p-2.5 space-y-2">
+                <p className="text-xs text-warning">AI trả về dữ liệu không đúng định dạng câu hỏi — không thể áp dụng.</p>
+                <pre className="text-[11px] bg-bg rounded p-2 overflow-x-auto whitespace-pre-wrap max-h-40">
+                  {JSON.stringify(aiRefined, null, 2)}
+                </pre>
+                <button className="btn-ghost text-xs" onClick={() => setAiRefined(null)}>
+                  Đóng
+                </button>
+              </div>
+            )
+          return (
+            <div className="rounded-lg border border-primary/30 bg-primary/5 p-2.5 space-y-2">
+              <div className="text-xs font-semibold flex items-center gap-1 text-primary">
+                <Sparkles size={12} /> Gợi ý của AI — kiểm tra kỹ trước khi áp dụng
+              </div>
+              <DiffLine label="Nội dung câu hỏi" before={q.content} after={ref.content} />
+              {ref.options?.map((o) => {
+                const orig = q.options.find((x) => x.key === o.key)
+                return <DiffLine key={o.key || o.text} label={`Phương án ${o.key}`} before={orig?.text} after={o.text} />
+              })}
+              {correctKey !== undefined && correctKey !== q.correct_answer && (
+                <div className="rounded px-2 py-1.5 text-xs bg-warning/10 border border-warning/30">
+                  Đáp án đúng đổi: <b className="text-danger line-through">{q.correct_answer}</b>
+                  {' → '}
+                  <b className="text-success">{correctKey}</b>
+                </div>
+              )}
+              <DiffLine label="Giải thích" before={q.explanation} after={ref.explanation} />
+              <div className="flex gap-2 pt-1">
+                <button className="btn-ghost text-xs" onClick={() => setAiRefined(null)}>
+                  Bỏ qua
+                </button>
+                <button className="btn-primary !py-1 text-xs" disabled={apply.isPending} onClick={() => apply.mutate()}>
+                  {apply.isPending ? 'Đang áp dụng...' : 'Áp dụng gợi ý AI'}
+                </button>
+              </div>
+            </div>
+          )
+        })()}
 
       {showErrors && (
         <div className="space-y-2">

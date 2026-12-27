@@ -69,18 +69,25 @@ Nguồn tham khảo: Mobbin (pattern feed/chat thực tế), facebook.com (đề
 /messages/:id                ── chat 1-1 realtime STOMP (+ /messages/new?to=uid tạo direct)
 /posts/:id                   ── chi tiết bài + comment (reply 1 cấp, comment ẩn)
 /me  /users/:userId          ── profile (RelationActions: kết bạn/follow/chặn/nhắn tin/report)
+/videos                      ── video bài giảng (riêng theo môn/lớp, nhận xét GV)
 /questions/propose           ── wizard đề xuất phiên câu hỏi
 /questions/my-submissions    ── phiên đề xuất của tôi
+/questions/my-submissions/:sessionId ── chi tiết phiên + sửa khi còn chờ duyệt / rút phiên
 /sessions/:id/practice       ── luyện tập: trả lời → đúng/sai + giải thích → rate 0-4 + báo lỗi
 /games                       ── điểm danh + BXH (học kỳ/theo môn) + lịch sử dự đoán + huy hiệu
+/shop                        ── cửa hàng cosmetics (khung avatar/bong bóng chat) bằng điểm
 /settings/blocked            ── danh sách chặn + bỏ chặn
 /settings/push               ── bật/tắt push, 4+ category, giờ yên tĩnh, âm thanh/rung
 /settings/devices            ── thiết bị đăng nhập + đăng xuất thiết bị khác
+/settings/security           ── đổi mật khẩu + PIN kho chat ẩn
+/lecturer/classes            ── [GV] lớp học phần phụ trách
 /lecturer/review             ── [GV] phiên chờ duyệt (lọc môn, sort)
-/lecturer/review/:sessionId  ── [GV] chọn câu → approve/reject(lý do) → complete-review
+/lecturer/review/:sessionId  ── [GV] chọn câu → approve/reject(lý do) → complete-review + AI refine + thẩm định báo lỗi
 /lecturer/exams              ── [GV] đề thi + export PDF/Excel + xuất ngân hàng
 /lecturer/exams/new          ── [GV] tạo đề: môn, số câu, phân bố độ khó, lớp, shuffle, đáp án
 ```
+
+Ghi chú: badges/leaderboard là tab trong `/games`, following/followers xem trong `/users/:userId`, inventory xem trong `/shop` — không tách route riêng.
 
 `/lecturer/*` được guard bởi `RequireLecturer` (role LECTURER/ADMIN), STUDENT thấy thông báo từ chối.
 
