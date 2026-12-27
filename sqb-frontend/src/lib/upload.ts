@@ -3,6 +3,8 @@ import type { MediaPurpose } from '@/api/types'
 import { MESSAGES } from '@/i18n/messages'
 import { LIMITS } from './validation'
 
+const PROXY_MAX_BYTES = 4.4 * 1024 * 1024
+
 // Validate file ảnh phía client TRƯỚC khi upload (rule: ≤4 ảnh, ≤4MB, không gif)
 export function validateImages(files: File[], max = LIMITS.maxImages): string | null {
   if (files.length > max) return MESSAGES.tooManyImages
@@ -56,7 +58,11 @@ export async function uploadImages(files: File[], purpose: MediaPurpose = 'POST'
     if (v.missing_urls?.length) throw new Error(MESSAGES.uploadFailed)
     return publicUrls
   } catch (e) {
-    // Fallback: upload trực tiếp qua backend
+    // Kho lưu trữ (R2) mới cho localhost tải thẳng, chưa cho domain Vercel (kiểm lại 2026-12-28: preflight 403).
+    // Đường vòng qua proxy Vercel chỉ nhận khoảng 4,5MB, nên file lớn thì báo ngay thay vì gửi rồi hỏng.
+    if (files.some((f) => f.size > PROXY_MAX_BYTES)) {
+      throw new Error('Trang này hiện chỉ tải lên được file dưới 4,5MB vì kho lưu trữ chưa cho phép tải thẳng. Hãy chọn file nhỏ hơn.')
+    }
     try {
       const urls: string[] = []
       for (const f of files) {
@@ -65,16 +71,8 @@ export async function uploadImages(files: File[], purpose: MediaPurpose = 'POST'
       }
       return urls
     } catch (e2) {
-      // Probe live 2026-12-27: PUT R2 từ production fail vì R2 CORS chỉ whitelist localhost:5173
-      // ("Failed to fetch" gốc là lỗi browser block preflight). Fallback /medias/upload qua
-      // Vercel proxy cũng chịu giới hạn body serverless ~4.5MB — video lớn không qua được.
-      // Fix đúng nằm ở infra: thêm production origin vào R2 CORS. Ghi rõ cả 2 nguyên nhân
-      // thay vì chỉ ném lỗi gốc "Failed to fetch" vô nghĩa.
-      const big = files.some((f) => f.size > 4.5 * 1024 * 1024)
-      const hint = big ? ' File vượt ~4.5MB nên không thể đi đường vòng qua proxy — cần backend mở CORS R2 cho tên miền production.' : ''
-      const m1 = e instanceof Error ? e.message : String(e)
-      const m2 = e2 instanceof Error ? e2.message : String(e2)
-      throw new Error(`Upload thất bại (R2: ${m1}; dự phòng: ${m2}).${hint}`)
+      console.error('[upload]', e, e2)
+      throw new Error(e2 instanceof Error && e2.message ? `${MESSAGES.uploadFailed} (${e2.message})` : MESSAGES.uploadFailed)
     }
   }
 }

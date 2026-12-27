@@ -117,12 +117,9 @@ export const userApi = {
   byId: (id: number | string) => get<Profile>(`/users/${id}`),
   updateMe: (body: Partial<Pick<Profile, 'full_name' | 'bio' | 'avatar_url' | 'cover_url'>>) =>
     put<Profile>('/users/me', body),
-  // Danh sách phiên đề xuất của một user (người khác chỉ thấy phiên RESOLVED)
+  // Danh sách phiên đề xuất của một user (backend chỉ cho xem của chính mình)
   sessions: (user_id: number | string, after?: number | string | null, limit = 10, status?: string) =>
     get<{ contents: Submission[]; pagination: Pagination }>(`/users/${user_id}/sessions`, { after, limit, status }),
-  // GET /users/{userId}/questions — danh sách câu hỏi đã đề xuất của user
-  questions: (user_id: number | string, after?: string | null, limit = 10) =>
-    get<CursorPage<PracticeQuestion>>(`/users/${user_id}/questions`, { after, limit }),
   // DELETE /users/me — xoá tài khoản vĩnh viễn
   deleteMe: () => del<null>('/users/me'),
   // Lịch xoá tài khoản: scheduled_for = null nghĩa là không có yêu cầu xoá nào

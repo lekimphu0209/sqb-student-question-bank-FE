@@ -4,9 +4,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, GraduationCap, MessageCircle, Pencil, ThumbsUp, Trash2 } from 'lucide-react'
 import { reactApi, submissionApi } from '@/api/endpoints'
 import CommentThread from '@/components/CommentThread'
-import { Badge, EmptyState, ErrorBox, Modal, resolveMediaUrl, Spinner, timeAgo } from '@/components/ui'
+import { EmptyState, ErrorBox, Modal, resolveMediaUrl, Spinner, StatusBadge, timeAgo } from '@/components/ui'
 import { toast } from '@/lib/toast'
 import type { UpdateQuestion } from '@/api/types'
+
+// Mã lý do từ chối của backend, dùng khi giảng viên không ghi chú thêm
+const REJECTION_LABELS: Record<string, string> = {
+  DUPLICATE: 'Trùng với câu đã có',
+  INCORRECT_ANSWER: 'Đáp án chưa đúng',
+  AMBIGUOUS_OR_INCOMPLETE: 'Đề bài mơ hồ hoặc thiếu dữ kiện',
+  OUT_OF_SCOPE: 'Ngoài phạm vi môn học',
+  LOW_QUALITY: 'Chất lượng chưa đạt',
+  ERROR_REPORT_CONFIRMED: 'Câu bị báo lỗi và đã xác nhận',
+  AUTO_REJECTED_ON_COMPLETION: 'Chưa được chọn khi giảng viên chốt phiên',
+}
 
 const EDIT_KEYS = ['A', 'B', 'C', 'D', 'E', 'F']
 
@@ -45,6 +56,12 @@ export default function SubmissionDetailPage() {
       setLiked(!liked)
       setLikeCount((c) => (c ?? q.data?.react_count ?? 0) + (liked ? -1 : 1))
     },
+    // API chi tiết không cho biết mình đã thích từ trước hay chưa, nên lấy theo kết quả thật
+    onSuccess: (d) => {
+      if (!d) return
+      setLiked(!!d.my_reaction)
+      setLikeCount(d.total_count)
+    },
     onError: () => {
       setLiked(liked)
       setLikeCount((c) => (c ?? 0) + (liked ? 1 : -1))
@@ -62,8 +79,9 @@ export default function SubmissionDetailPage() {
           question_id: x.question_id,
           content: x.content.trim(),
           options: x.options
-            .filter((o) => o.text.trim())
-            .map((o, oi) => ({ key: EDIT_KEYS[oi], text: o.text.trim(), is_correct: o.is_correct })),
+            .filter((o) => o.text.trim() || o.media_url)
+            // Gửi lại ảnh của phương án, nếu không backend thay cả danh sách và ảnh bị mất
+            .map((o, oi) => ({ key: EDIT_KEYS[oi], text: o.text.trim(), is_correct: o.is_correct, media_id: o.media_id ?? undefined, media_url: o.media_url ?? undefined })),
           explanation: x.explanation?.trim() || undefined,
           source: x.source,
           confidence: x.confidence,
@@ -91,6 +109,10 @@ export default function SubmissionDetailPage() {
   if (q.isPending) return <Spinner />
   if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />
   const s = q.data
+  // Có tên giảng viên chưa có nghĩa là đã duyệt: backend ghi tên ngay khi giảng viên bắt đầu xem
+  const resolved = s.status === 'RESOLVED'
+  // Backend chỉ cho sửa/rút khi phiên còn chờ duyệt
+  const editable = !s.status || s.status === 'PENDING'
 
   function openEdit() {
     setEditTitle(s.title ?? '')
@@ -100,7 +122,7 @@ export default function SubmissionDetailPage() {
       (s.questions ?? []).map((x) => ({
         question_id: x.question_id,
         content: x.content,
-        options: x.options.map((o) => ({ key: o.key, text: o.text, is_correct: !!o.is_correct })),
+        options: x.options.map((o) => ({ key: o.key, text: o.text ?? '', is_correct: !!o.is_correct, media_id: o.media_id, media_url: o.media_url })),
         explanation: x.explanation ?? '',
         source: x.source ?? 'HOMO_SAPIENS',
         confidence: x.confidence_score ?? 2,
@@ -118,7 +140,7 @@ export default function SubmissionDetailPage() {
     if (editQs.length < 3) return setEditErr('Phiên cần ít nhất 3 câu hỏi.')
     for (const [i, qu] of editQs.entries()) {
       if (!qu.content.trim()) return setEditErr(`Câu ${i + 1}: thiếu nội dung.`)
-      const filled = qu.options.filter((o) => o.text.trim())
+      const filled = qu.options.filter((o) => o.text.trim() || o.media_url)
       if (filled.length < 2) return setEditErr(`Câu ${i + 1}: cần ít nhất 2 phương án.`)
       if (!filled.some((o) => o.is_correct)) return setEditErr(`Câu ${i + 1}: chưa chọn đáp án đúng.`)
     }
@@ -142,7 +164,7 @@ export default function SubmissionDetailPage() {
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="page-title">{s.title || `Phiên #${s.session_id}`}</h1>
               {/* Badge text-only — icon trong badge là trang trí thuần, không tương tác được */}
-              {s.reviewed_by_lecturer ? <Badge tone="success">Đã duyệt</Badge> : <Badge tone="muted">Chờ duyệt</Badge>}
+              <StatusBadge status={s.status ?? 'PENDING'} />
             </div>
             <div className="flex items-center gap-1.5 text-sm text-textMuted flex-wrap">
               <span className="rounded bg-secondaryBtn px-1.5 py-0.5 text-xs font-semibold text-primary">{s.subject_code}</span>
@@ -151,26 +173,26 @@ export default function SubmissionDetailPage() {
             </div>
           </div>
           {/* Nút có nhãn chữ — rõ hành động hơn icon-only, vẫn giữ icon vì nằm trong button tương tác */}
-          <div className="flex gap-2 shrink-0">
+          {editable && <div className="flex gap-2 shrink-0">
             <button className="btn-ghost !py-1.5 !px-3 text-sm inline-flex items-center gap-1.5" onClick={openEdit}>
               <Pencil size={14} /> Sửa
             </button>
             <button className="btn-ghost !py-1.5 !px-3 text-sm text-danger inline-flex items-center gap-1.5" onClick={() => setConfirmOpen(true)}>
               <Trash2 size={14} /> Rút phiên
             </button>
-          </div>
+          </div>}
         </div>
 
         {s.content && <p className="text-[15px] whitespace-pre-wrap leading-relaxed">{s.content}</p>}
 
         {s.reviewed_by_lecturer && (
-          <div className="rounded-lg bg-success/10 text-success px-3 py-2 text-sm font-medium">
-            Đã duyệt bởi <span className="font-semibold">{s.reviewed_by_lecturer}</span>
+          <div className={`rounded-lg px-3 py-2 text-sm font-medium ${resolved ? 'bg-success/10 text-success' : 'bg-bg text-textMuted'}`}>
+            {resolved ? 'Đã duyệt bởi' : 'Đang được duyệt bởi'} <span className="font-semibold">{s.reviewed_by_lecturer}</span>
             {s.reviewed_at ? ` · ${timeAgo(s.reviewed_at)}` : ''}
           </div>
         )}
 
-        {s.reviewed_by_lecturer && (
+        {resolved && (
           <Link
             to={`/sessions/${s.session_id}/practice`}
             className="btn-primary !py-2.5 text-[15px] flex items-center justify-center gap-2"
@@ -247,7 +269,13 @@ export default function SubmissionDetailPage() {
             ) : (
               <span className="rounded-full bg-secondaryBtn text-textMuted px-2 py-0.5 text-xs font-semibold">Người dùng</span>
             )}
+            <StatusBadge status={question.status} />
           </div>
+          {question.status === 'REJECTED' && (
+            <p className="text-sm text-danger">
+              Lý do từ chối: {question.rejection_reason || REJECTION_LABELS[question.rejection_code ?? ''] || 'Giảng viên không ghi lý do'}
+            </p>
+          )}
         </div>
       ))}
 

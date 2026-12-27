@@ -111,6 +111,8 @@ export interface QuestionOption {
   key: string
   text: string
   is_correct: boolean
+  media_id?: number | null
+  media_url?: string | null
 }
 
 export interface Topic {
@@ -480,6 +482,7 @@ export interface MediaUploadResult {
 export interface PracticeOption {
   key: string
   text: string
+  media_id?: number | null
   media_url?: string
   is_correct?: boolean
 }
@@ -540,6 +543,9 @@ export interface SubmissionQuestion {
   explanation: string
   source: 'LLM' | 'HOMO_SAPIENS'
   confidence_score: number
+  status?: 'PENDING' | 'APPROVED' | 'REJECTED'
+  rejection_code?: string | null
+  rejection_reason?: string | null
   comment_count: number
   react_count: number
   rating_count: number
@@ -547,6 +553,7 @@ export interface SubmissionQuestion {
 
 export interface SubmissionDetail {
   session_id: number
+  status?: 'PENDING' | 'REVIEWING' | 'RESOLVED'
   session_code: string
   title: string
   content: string

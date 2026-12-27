@@ -2,13 +2,12 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { badgeApi, blockApi, followApi, friendApi, postApi, userApi } from '@/api/endpoints'
-import { ApiError } from '@/api/client'
 import type { CursorPage, FollowUser, Profile } from '@/api/types'
 import { useAuthStore } from '@/store/auth'
 import PostCard from '@/components/PostCard'
 import PostComposer from '@/components/PostComposer'
 import ReportModal from '@/components/ReportModal'
-import { Avatar, Badge, EmptyState, ErrorBox, Modal, Spinner, timeAgo , resolveMediaUrl } from '@/components/ui'
+import { Avatar, EmptyState, ErrorBox, Modal, Spinner, timeAgo , resolveMediaUrl } from '@/components/ui'
 import { openDirectChat } from '@/lib/directChat'
 import { uploadImages } from '@/lib/upload'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
@@ -212,54 +211,8 @@ function EditProfileModal({ profile, open, onClose }: { profile: Profile; open: 
   )
 }
 
-// Danh sách câu hỏi đã đề xuất của user (GET /users/{id}/questions)
-function ProfileQuestions({ userId }: { userId: number }) {
-  const q = useInfiniteQuery({
-    queryKey: ['user-questions', userId],
-    queryFn: ({ pageParam }) => userApi.questions(userId, pageParam as string | null, 10),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last) => (last.pagination.has_next ? last.pagination.after : undefined),
-  })
-  const sentinel = useInfiniteScroll(q)
-  const items = q.data?.pages.flatMap((pg) => pg.items) ?? []
-
-  if (q.isPending) return null
-  if (q.isError) {
-    // GET /users/{id}/questions có trong spec slide #16 nhưng backend live chưa triển khai
-    // (trả 1012 resource-not-found) — ẩn section thay vì error box chắn UI. Khi backend
-    // implement endpoint này, section tự hoạt động lại mà không cần sửa code.
-    if (q.error instanceof ApiError && q.error.code === '1012') return null
-    return <ErrorBox error={q.error} onRetry={() => q.refetch()} />
-  }
-  if (items.length === 0) return null
-
-  return (
-    <>
-      <h2 className="font-semibold">Câu hỏi đã đề xuất</h2>
-      <div className="card !p-0 divide-y divide-border">
-        {items.map((qq) => (
-          <div key={qq.question_id} className="px-4 py-3 space-y-1">
-            <div className="flex items-center gap-2 text-xs text-textMuted">
-              <span className="font-mono">{qq.question_code}</span>
-              {qq.source && (
-                <Badge tone={qq.source === 'LLM' ? 'primary' : 'muted'}>
-                  {qq.source === 'LLM' ? 'AI' : 'Người viết'}
-                </Badge>
-              )}
-            </div>
-            <p className="text-sm line-clamp-2">{qq.content}</p>
-          </div>
-        ))}
-      </div>
-      <div ref={sentinel} className="py-1 flex justify-center">
-        {q.isFetchingNextPage && <Spinner label="" />}
-      </div>
-    </>
-  )
-}
-
-// Danh sách phiên đề xuất của user trên profile (RESOLVED → luyện tập; của mình → chi tiết phiên)
-function ProfileSessions({ userId, isMe }: { userId: number; isMe: boolean }) {
+// Phiên đề xuất trên trang cá nhân của mình. Backend chặn xem của người khác (403) nên chỉ gọi khi là mình.
+function ProfileSessions({ userId }: { userId: number }) {
   const q = useInfiniteQuery({
     queryKey: ['user-sessions', userId],
     queryFn: ({ pageParam }) => userApi.sessions(userId, pageParam as number | null, 10),
@@ -278,7 +231,7 @@ function ProfileSessions({ userId, isMe }: { userId: number; isMe: boolean }) {
       <h2 className="font-semibold">Phiên câu hỏi</h2>
       {items.map((s) => {
         const resolved = s.status === 'RESOLVED'
-        const to = resolved ? `/sessions/${s.session_id}/practice` : isMe ? `/questions/my-submissions/${s.session_id}` : undefined
+        const to = resolved ? `/sessions/${s.session_id}/practice` : `/questions/my-submissions/${s.session_id}`
         const title = (s as { title?: string | null }).title || `Phiên #${s.session_id}`
         const inner = (
           <>
@@ -296,12 +249,10 @@ function ProfileSessions({ userId, isMe }: { userId: number; isMe: boolean }) {
             <div className="text-xs text-textMuted">{s.subject_name}</div>
           </>
         )
-        return to ? (
+        return (
           <Link key={s.session_id} to={to} className="card block hover:bg-hoverBg/50 space-y-1">
             {inner}
           </Link>
-        ) : (
-          <div key={s.session_id} className="card space-y-1">{inner}</div>
         )
       })}
       <div ref={sentinel} className="py-1 flex justify-center">
@@ -470,8 +421,7 @@ export default function ProfilePage() {
           {/* Cột phải: composer + phiên/câu hỏi + bài viết */}
           <div className="space-y-4 min-w-0">
             {isMe && <PostComposer />}
-            <ProfileSessions userId={p.user_id} isMe={isMe} />
-            <ProfileQuestions userId={p.user_id} />
+            {isMe && <ProfileSessions userId={p.user_id} />}
             {posts.isPending && <Spinner />}
             {posts.isError && <ErrorBox error={posts.error} onRetry={() => posts.refetch()} />}
             {posts.isSuccess && items.length === 0 && (
@@ -523,8 +473,7 @@ export default function ProfilePage() {
               </div>
             </div>
           )}
-          <ProfileSessions userId={p.user_id} isMe={isMe} />
-          <ProfileQuestions userId={p.user_id} />
+          {isMe && <ProfileSessions userId={p.user_id} />}
         </div>
       )}
 
