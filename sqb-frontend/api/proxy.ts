@@ -3,6 +3,8 @@
 // Lưu ý: WebSocket (chat /api/v1/ws) KHÔNG đi qua function — FE connect thẳng qua VITE_WS_URL.
 // vercel.json rewrite: /api/v1/:path* -> /api/proxy (path lấy lại từ req.url gốc / header x-vercel).
 
+import { request as httpsRequest } from 'node:https'
+
 // Kiểu tối thiểu cho Node req/res của Vercel (tránh phải thêm @types/node chỉ cho file này)
 interface NodeRequest {
   url?: string
@@ -22,7 +24,7 @@ interface NodeResponse {
 // Backend mới (2026-12): hieudv.id.vn — override bằng env BACKEND_URL trên Vercel nếu cần
 const BACKEND = process.env.BACKEND_URL || 'https://hieudv.id.vn'
 const BACKEND_HOST = new URL(BACKEND).host
-const CHAT_RETRIES = 20
+const CHAT_RETRIES = 12
 
 // Header hop-by-hop không forward qua proxy
 const SKIP_REQ = new Set([
@@ -33,6 +35,29 @@ const SKIP_REQ = new Set([
 // nếu giữ header này client sẽ decompress lần nữa -> body rỗng/hỏng (bug login production:
 // response lỗi nhỏ không bị gzip nên tưởng OK, response login thành công lớn bị gzip -> trắng)
 const SKIP_RES = new Set(['connection', 'transfer-encoding', 'keep-alive', 'content-length', 'content-encoding'])
+
+// Gửi trên một kết nối MỚI. fetch giữ kết nối cũ, mà cùng kết nối thì luôn về cùng một máy backend.
+function postFresh(url: string, headers: Headers, body: string | Uint8Array | undefined): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const h: Record<string, string> = {}
+    headers.forEach((v, k) => (h[k] = v))
+    const data = typeof body === 'string' ? new TextEncoder().encode(body) : body
+    h['content-length'] = String(data?.byteLength ?? 0)
+    const req = httpsRequest(url, { method: 'POST', agent: false, headers: h }, (r) => {
+      const chunks: Uint8Array[] = []
+      r.on('data', (c: Uint8Array) => chunks.push(c))
+      r.on('error', reject)
+      r.on('end', () => {
+        const status = r.statusCode ?? 502
+        const out = new Headers()
+        for (const [k, v] of Object.entries(r.headers)) if (v) out.set(k, String(v))
+        resolve(new Response(status === 204 ? null : Buffer.concat(chunks), { status, headers: out }))
+      })
+    })
+    req.on('error', reject)
+    req.end(data)
+  })
+}
 
 export default async function handler(req: NodeRequest, res: NodeResponse) {
   const raw = req.url || '/'
@@ -97,11 +122,12 @@ export default async function handler(req: NodeRequest, res: NodeResponse) {
     // 404 nghĩa là máy đó không biết phiên này nên chưa xử lý gì, gửi lại không bị trùng tin.
     const isChat = /^\/api\/v1\/ws\/[^/]+\/[^/]+\/xhr(_send)?$/.test(apiPath)
     const replayable = payload === undefined || typeof payload === 'string' || payload instanceof Uint8Array
+    if (isChat) headers.set('accept-encoding', 'identity') // node:https không tự giải nén
     for (let i = 0; isChat && replayable && upstream.status === 404 && i < CHAT_RETRIES; i++) {
       await upstream.arrayBuffer() // đọc hết để trả kết nối về pool
       // Nghỉ ngẫu nhiên: gửi lại đều nhịp với người khác thì lượt nào cũng rơi đúng vào máy sai
       if (i > 0) await new Promise((r) => setTimeout(r, Math.random() * 60))
-      upstream = await fetch(target, init)
+      upstream = await postFresh(target, headers, payload as string | Uint8Array | undefined)
     }
 
     res.statusCode = upstream.status
