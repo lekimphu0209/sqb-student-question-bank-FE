@@ -42,11 +42,12 @@ export function doRefresh(): Promise<string> {
   if (!refreshing) {
     refreshing = (async () => {
       const { refreshToken } = useAuthStore.getState()
-      if (!refreshToken) throw new ApiError('9998', MESSAGES.sessionExpired)
       try {
         const res = await axios.post<Envelope<{ access_token: string; refresh_token: string }>>(
           `${api.defaults.baseURL}/auth/refresh`,
-          { refresh_token: refreshToken },
+          // Bản web: refresh token nằm trong cookie httpOnly, login trả refresh_token = null. Phải gọi KHÔNG kèm
+          // body thì backend mới đọc cookie; gửi {} hoặc null sẽ bị 400/1002 (verified live 2026-12-28).
+          refreshToken ? { refresh_token: refreshToken } : undefined,
           { timeout: 15000 },
         )
         const d = res.data

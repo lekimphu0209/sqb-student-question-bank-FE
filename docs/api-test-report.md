@@ -41,6 +41,7 @@ Thời gian phản hồi khoảng 280–940 ms.
 |---|---|---|---|
 | 1 | `GET /conversations/presence` trả 500 / 9999 với mọi tham số đã thử | Backend | Còn |
 | 2 | STOMP: token sai hoặc hết hạn thì backend im lặng, không báo lỗi, không đóng kết nối. Đây là nguyên nhân khung chat không gửi được tin | Backend; frontend đã tự khắc phục (hết giờ chờ, làm mới token, nối lại) | Frontend đã sửa |
+| 2b | `POST /auth/refresh`: bản web lưu refresh token trong cookie httpOnly, phải gọi không kèm body. Frontend đòi refresh token trong bộ nhớ (luôn rỗng) nên hết hạn token là chat và mọi trang kẹt ở lỗi 9998 | Frontend và proxy Vercel | Đã sửa, đã thử với phiên hết hạn thật ở localhost |
 | 3 | `GET /users/{id}/questions` không tồn tại (404 / 1012) | Backend bổ sung, hoặc bỏ khỏi frontend | Frontend ẩn mục này |
 | 4 | `POST /questions/{id}/ratings/{uid}/review-error` không có trên backend. Có vẻ đã thay bằng `/games/error-reports/{id}/review` nhưng chưa có tài liệu body | Cần backend xác nhận | Còn |
 | 5 | `ai-apply` cần `edit_log_id` và `approve`, frontend gửi cả nội dung gợi ý | Frontend | Đã sửa theo tài liệu, chưa thử bằng tài khoản giảng viên |
