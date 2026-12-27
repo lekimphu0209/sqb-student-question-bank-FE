@@ -22,7 +22,7 @@ interface NodeResponse {
 // Backend mới (2026-12): hieudv.id.vn — override bằng env BACKEND_URL trên Vercel nếu cần
 const BACKEND = process.env.BACKEND_URL || 'https://hieudv.id.vn'
 const BACKEND_HOST = new URL(BACKEND).host
-const CHAT_RETRIES = 8
+const CHAT_RETRIES = 20
 
 // Header hop-by-hop không forward qua proxy
 const SKIP_REQ = new Set([
@@ -93,12 +93,14 @@ export default async function handler(req: NodeRequest, res: NodeResponse) {
     } as RequestInit
 
     let upstream = await fetch(target, init)
-    // Backend chạy nhiều máy mà không giữ phiên SockJS ở một máy: gói rơi nhầm máy bị trả 404 và chat rớt.
+    // Backend chia gói lần lượt cho nhiều máy mà không giữ phiên SockJS ở một máy: rơi nhầm máy bị 404 và chat rớt.
     // 404 nghĩa là máy đó không biết phiên này nên chưa xử lý gì, gửi lại không bị trùng tin.
     const isChat = /^\/api\/v1\/ws\/[^/]+\/[^/]+\/xhr(_send)?$/.test(apiPath)
     const replayable = payload === undefined || typeof payload === 'string' || payload instanceof Uint8Array
     for (let i = 0; isChat && replayable && upstream.status === 404 && i < CHAT_RETRIES; i++) {
       await upstream.arrayBuffer() // đọc hết để trả kết nối về pool
+      // Nghỉ ngẫu nhiên: gửi lại đều nhịp với người khác thì lượt nào cũng rơi đúng vào máy sai
+      if (i > 0) await new Promise((r) => setTimeout(r, Math.random() * 60))
       upstream = await fetch(target, init)
     }
 
