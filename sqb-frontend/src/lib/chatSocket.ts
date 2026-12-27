@@ -46,18 +46,20 @@ function unwrap(body: string): unknown {
 }
 
 export function createChatClient(handlers: ChatSocketHandlers, conversationId?: number | string): Client {
-  const token = useAuthStore.getState().accessToken ?? ''
   const client = new Client({
     // Backend chỉ hỗ trợ SockJS — không dùng brokerURL thuần được (handshake 400)
     // FORCE_POLLING: ép xhr-polling duy nhất — websocket/streaming không qua được serverless proxy
     webSocketFactory: () =>
       new SockJS(socketHttpUrl(), null, FORCE_POLLING ? { transports: ['xhr-polling'] } : undefined) as unknown as WebSocket,
-    connectHeaders: { Authorization: `Bearer ${token}` },
     reconnectDelay: 5000,
     heartbeatIncoming: 10000,
     heartbeatOutgoing: 10000,
   })
 
+  // Đọc token mới nhất ở MỖI lần (re)connect — token có thể đã được refresh từ lúc mở chat
+  client.beforeConnect = () => {
+    client.connectHeaders = { Authorization: `Bearer ${useAuthStore.getState().accessToken ?? ''}` }
+  }
   client.onConnect = () => {
     client.subscribe('/user/queue/messages', (msg) => handlers.onMessage?.(unwrap(msg.body), msg))
     if (conversationId) {
@@ -66,6 +68,8 @@ export function createChatClient(handlers: ChatSocketHandlers, conversationId?: 
     handlers.onConnect?.()
   }
   client.onDisconnect = () => handlers.onDisconnect?.()
+  // onDisconnect chỉ chạy khi ngắt chủ động; rớt mạng/server đóng socket thì chỉ có onWebSocketClose
+  client.onWebSocketClose = () => handlers.onDisconnect?.()
   client.onStompError = (f) => handlers.onError?.(f)
   client.onWebSocketError = (e) => handlers.onError?.(e)
 

@@ -196,17 +196,27 @@ export default function ChatThread({
   // STOMP: nhận tin nhắn realtime + typing
   useEffect(() => {
     if (!conversationId) return
+    // Client cũ ngắt kết nối bất đồng bộ — bỏ qua event của nó sau khi đã chuyển hội thoại
+    let active = true
+    setConnected(false)
     const client = createChatClient(
       {
         onConnect: () => {
+          if (!active) return
           setConnected(true)
           setWsError(false)
         },
-        onDisconnect: () => setConnected(false),
-        onError: () => setWsError(true),
+        onDisconnect: () => active && setConnected(false),
+        onError: () => active && setWsError(true),
         onMessage: (payload) => {
+          if (!active) return
           const m = normalizeWsMessage(payload)
-          if (m) {
+          // /user/queue/messages nhận tin của MỌI hội thoại — chỉ thêm tin thuộc hội thoại đang mở
+          const p = payload as Record<string, any> | null
+          const msgConvId = p?.conversation_id ?? p?.conversationId
+          if (m && msgConvId != null && Number(msgConvId) !== Number(conversationId)) {
+            qc.invalidateQueries({ queryKey: ['messages', Number(msgConvId)] })
+          } else if (m) {
             qc.setQueryData(['messages', conversationId], (old: any) => {
               if (!old) return old
               if (old.messages?.some((x: ChatMessage) => x.message_id === m.message_id)) return old
@@ -228,6 +238,7 @@ export default function ChatThread({
     )
     clientRef.current = client
     return () => {
+      active = false
       client.deactivate()
       clientRef.current = null
     }
