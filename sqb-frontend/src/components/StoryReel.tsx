@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Play, Plus, X } from 'lucide-react'
 import { videoApi } from '@/api/endpoints'
 import type { VideoPostItem } from '@/api/types'
-import { Avatar, resolveMediaUrl } from './ui'
+import { Avatar, mediaThumb, mediaType, mediaUrl, resolveMediaUrl } from './ui'
 import { useNavigate } from 'react-router-dom'
 
 // Thanh cuộn ngang kiểu Stories đầu feed — nguồn: video bài giảng của giảng viên
@@ -19,7 +19,7 @@ export default function StoryReel() {
     <>
       <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map((v, i) => {
-          const media = v.media_urls.find((m) => m.type === 'VIDEO') ?? v.media_urls[0]
+          const media = v.media_urls.find((m) => mediaType(m) === 'VIDEO') ?? v.media_urls[0]
           return (
             <button
               key={v.post_id}
@@ -28,7 +28,7 @@ export default function StoryReel() {
             >
               {media?.thumbnail_url ? (
                 <img
-                  src={resolveMediaUrl(media.thumbnail_url) ?? ''}
+                  src={resolveMediaUrl(mediaThumb(media)) ?? ''}
                   alt=""
                   className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                 />
@@ -86,7 +86,7 @@ function StoryViewer({
   onNav: (i: number) => void
 }) {
   const v = items[index]
-  const media = v.media_urls.find((m) => m.type === 'VIDEO') ?? v.media_urls[0]
+  const media = v.media_urls.find((m) => mediaType(m) === 'VIDEO') ?? v.media_urls[0]
   const [progress, setProgress] = useState(0)
 
   // Thanh tiến trình theo thời lượng video
@@ -169,8 +169,8 @@ function StoryViewer({
         {media && (
           <video
             key={v.post_id}
-            src={resolveMediaUrl(media.url) ?? ''}
-            poster={media.thumbnail_url}
+            src={resolveMediaUrl(mediaUrl(media)) ?? ''}
+            poster={mediaThumb(media)}
             controls
             autoPlay
             className="w-full max-h-[60vh] object-contain bg-black"

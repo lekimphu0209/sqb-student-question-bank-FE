@@ -18,7 +18,7 @@ import { MESSAGES } from '@/i18n/messages'
 // theo post_id) rồi thay bằng dữ liệu đầy đủ — không còn skeleton flash xếp chồng.
 function seedPostFromFeed(item: FeedItem): Post {
   const c = item.content as Record<string, any>
-  const mediaUrl = c.media_url ?? c.media_urls?.[0]?.url
+  const mediaUrl = c.media_url ?? (typeof c.media_urls?.[0] === 'string' ? c.media_urls[0] : c.media_urls?.[0]?.url)
   return {
     post_id: Number(c.post_id ?? item.target_id),
     content: String(c.content ?? c.description ?? c.title ?? ''),

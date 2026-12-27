@@ -108,7 +108,8 @@ export const postApi = {
   create: (body: { content: string; media_urls?: unknown[]; visibility: 'PUBLIC'; post_type: 'SOCIAL_POST' }) =>
     post<Post>('/posts', body),
   byId: (id: number | string) => get<Post>(`/posts/${id}`),
-  update: (id: number | string, body: { content?: string; media_urls?: unknown[] }) =>
+  // visibility BẮT BUỘC theo probe live (thiếu -> 400 'Thiếu trường visibility') — luôn gửi kèm, lấy nguyên giá trị hiện tại của bài
+  update: (id: number | string, body: { content?: string; media_urls?: unknown[]; visibility: string }) =>
     put<Post>(`/posts/${id}`, body),
   remove: (id: number | string) => del<{ post_id: number }>(`/posts/${id}`),
   mine: (after?: string | null, limit = 10) => get<CursorPage<Post>>('/posts/me', { after, limit }),
@@ -259,8 +260,9 @@ export const convApi = {
   leave: (conversation_id: number | string) => post<null>(`/conversations/${conversation_id}/leave`, {}),
   members: (conversation_id: number | string, after?: string | number | null, limit = 50) =>
     get<ConvMembersPage>(`/conversations/${conversation_id}/members`, { after, limit }),
+  // Verified live: backend tu choi camelCase userIds (HTTP 400) — phai gui snake_case user_ids
   addMembers: (conversation_id: number | string, userIds: number[]) =>
-    post<null>(`/conversations/${conversation_id}/members`, { userIds }),
+    post<null>(`/conversations/${conversation_id}/members`, { user_ids: userIds }),
   removeMember: (conversation_id: number | string, user_id: number) =>
     del<null>(`/conversations/${conversation_id}/members/${user_id}`),
   setMemberRole: (conversation_id: number | string, user_id: number, role: 'ADMIN' | 'MEMBER') =>

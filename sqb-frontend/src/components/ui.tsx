@@ -97,6 +97,32 @@ export function resolveMediaUrl(url?: string | null): string | null {
   return url
 }
 
+// Media trong response backend khong dong nhat: post moi la object MediaItem,
+// chat + post cu la string URL tron (verified live qua GET messages/post).
+// Cac helper nay chuan hoa de render duoc ca hai dang.
+export type AnyMedia = string | { url?: string; type?: string; thumbnail_url?: string; duration?: number; name?: string } | null | undefined
+
+export function mediaUrl(m: AnyMedia): string {
+  if (!m) return ''
+  return typeof m === 'string' ? m : m.url ?? ''
+}
+
+export function mediaType(m: AnyMedia): 'IMAGE' | 'VIDEO' | 'DOCUMENT' {
+  if (m && typeof m !== 'string' && m.type) return m.type as 'IMAGE' | 'VIDEO' | 'DOCUMENT'
+  const u = mediaUrl(m).toLowerCase().split('?')[0]
+  if (/\.(mp4|webm|mov)$/.test(u)) return 'VIDEO'
+  if (/\.(pdf|docx?|pptx?|xlsx?)$/.test(u)) return 'DOCUMENT'
+  return 'IMAGE'
+}
+
+export function mediaThumb(m: AnyMedia): string | undefined {
+  return m && typeof m !== 'string' ? m.thumbnail_url : undefined
+}
+
+export function mediaDuration(m: AnyMedia): number | undefined {
+  return m && typeof m !== 'string' ? m.duration : undefined
+}
+
 export function Avatar({ src, name, size = 40 }: { src?: string | null; name: string; size?: number }) {
   // Bỏ phần email, lấy ký tự đầu họ + tên (VD: "Đỗ Hồng Nhân" -> "ĐN")
   const clean = name.replace(/@.*$/, '')

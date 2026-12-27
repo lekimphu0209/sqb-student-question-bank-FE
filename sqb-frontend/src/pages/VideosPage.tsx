@@ -4,7 +4,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { subjectApi, videoApi } from '@/api/endpoints'
 import type { VideoPostItem } from '@/api/types'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
-import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo , resolveMediaUrl } from '@/components/ui'
+import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, mediaDuration, mediaThumb, mediaType, mediaUrl, timeAgo , resolveMediaUrl } from '@/components/ui'
 // Không import icon: số liệu hiển thị bằng chữ, icon chỉ dùng trong phần tử tương tác
 
 function formatDuration(sec?: number): string | null {
@@ -15,7 +15,7 @@ function formatDuration(sec?: number): string | null {
 }
 
 function VideoCard({ v }: { v: VideoPostItem }) {
-  const video = v.media_urls.find((m) => m.type === 'VIDEO') ?? v.media_urls[0]
+  const video = v.media_urls.find((m) => mediaType(m) === 'VIDEO') ?? v.media_urls[0]
   return (
     <div className="card space-y-2">
       <div className="flex items-center gap-2">
@@ -33,8 +33,8 @@ function VideoCard({ v }: { v: VideoPostItem }) {
 
       {video && (
         <video
-          src={resolveMediaUrl(video.url) ?? ''}
-          poster={video.thumbnail_url}
+          src={resolveMediaUrl(mediaUrl(video)) ?? ''}
+          poster={mediaThumb(video)}
           controls
           preload="metadata"
           className="w-full max-h-[420px] rounded-lg bg-black"

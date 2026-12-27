@@ -5,11 +5,12 @@ import type { Post } from '@/api/types'
 import { postApi, reactApi } from '@/api/endpoints'
 import { useAuthStore } from '@/store/auth'
 import { countWords, LIMITS, validatePostContent } from '@/lib/validation'
-import { Avatar, Badge, Modal, resolveMediaUrl, timeAgo } from './ui'
+import { uploadImages, validatePostMedia } from '@/lib/upload'
+import { Avatar, Badge, mediaType, mediaUrl, Modal, resolveMediaUrl, timeAgo } from './ui'
 import ReportModal from './ReportModal'
 import Lightbox from './Lightbox'
 import PostComments from './PostComments'
-import { FileText, Flag, Link2, MessageCircle, MoreHorizontal, Pencil, StickyNote, ThumbsUp, Trash2 } from 'lucide-react'
+import { FileText, Flag, ImagePlus, Link2, MessageCircle, MoreHorizontal, Pencil, StickyNote, ThumbsUp, Trash2, X } from 'lucide-react'
 import { toast } from '@/lib/toast'
 
 const COLLAPSE_CHARS = 300
@@ -33,6 +34,10 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
   const [menuOpen, setMenuOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [editText, setEditText] = useState(post.content)
+  // Media trong phiên chỉnh sửa: media cũ còn giữ + file mới chọn (upload lúc lưu)
+  const [editMedia, setEditMedia] = useState(post.media_urls ?? [])
+  const [editFiles, setEditFiles] = useState<File[]>([])
+  const editFileRef = useRef<HTMLInputElement>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
@@ -76,7 +81,22 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
   })
 
   const update = useMutation({
-    mutationFn: () => postApi.update(post.post_id, { content: editText.trim() }),
+    mutationFn: async () => {
+      // Backend spec: mediaUrls thay thế toàn bộ danh sách cũ — gửi media cũ còn giữ + media mới upload (object MediaItem như khi tạo bài)
+      const uploaded = editFiles.length ? await uploadImages(editFiles, 'POST') : []
+      const newItems = uploaded.map((url, i) => ({
+        url,
+        type: (editFiles[i].type.startsWith('video/') ? 'VIDEO' : 'IMAGE') as 'VIDEO' | 'IMAGE',
+        name: editFiles[i].name,
+        size: editFiles[i].size,
+      }))
+      return postApi.update(post.post_id, {
+        content: editText.trim(),
+        media_urls: [...editMedia, ...newItems],
+        // Backend bắt buộc visibility mọi PUT — giữ nguyên của bài, fallback PUBLIC nếu response thiếu
+        visibility: post.visibility ?? 'PUBLIC',
+      })
+    },
     onSuccess: () => {
       setEditing(false)
       setEditErr(null)
@@ -106,20 +126,30 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
 
   function saveEdit() {
     // Bài chỉ có media (video/tài liệu) hợp lệ với content rỗng — không bắt nhập chữ khi sửa
-    const hasMedia = (post.media_urls?.length ?? 0) > 0
+    const hasMedia = editMedia.length + editFiles.length > 0
     if (!editText.trim() && hasMedia) return update.mutate()
     const err = validatePostContent(editText)
     if (err) return setEditErr(err)
     update.mutate()
   }
 
+  function onPickEditMedia(list: FileList | null) {
+    if (!list) return
+    const room = Math.max(0, LIMITS.maxImages - editMedia.length)
+    const next = [...editFiles, ...Array.from(list)].slice(0, room)
+    const err = validatePostMedia(next, room)
+    if (err) return setEditErr(err)
+    setEditErr(null)
+    setEditFiles(next)
+  }
+
   const long = post.content.length > COLLAPSE_CHARS
   const text = long && !expanded ? post.content.slice(0, COLLAPSE_CHARS) + '…' : post.content
-  const imageUrls = post.media_urls?.filter((m) => m.type === 'IMAGE').map((m) => resolveMediaUrl(m.url) ?? m.url) ?? []
+  const imageUrls = post.media_urls?.filter((m) => mediaType(m) === 'IMAGE').map((m) => resolveMediaUrl(mediaUrl(m)) ?? mediaUrl(m)) ?? []
   // Video bài giảng/video đính kèm — trước đây bị lọc bỏ nên post LEARNING_VIDEO trông như trống nội dung
-  const videoUrls = post.media_urls?.filter((m) => m.type === 'VIDEO').map((m) => resolveMediaUrl(m.url) ?? m.url) ?? []
+  const videoUrls = post.media_urls?.filter((m) => mediaType(m) === 'VIDEO').map((m) => resolveMediaUrl(mediaUrl(m)) ?? mediaUrl(m)) ?? []
   // Tài liệu đính kèm (PDF...) — hiển thị chip tải xuống thay vì lọc bỏ
-  const docUrls = post.media_urls?.filter((m) => m.type === 'DOCUMENT').map((m) => resolveMediaUrl(m.url) ?? m.url) ?? []
+  const docUrls = post.media_urls?.filter((m) => mediaType(m) === 'DOCUMENT').map((m) => resolveMediaUrl(mediaUrl(m)) ?? mediaUrl(m)) ?? []
 
   return (
     <article className="card space-y-3">
@@ -134,7 +164,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
           </div>
           <div className="text-xs text-textMuted flex items-center gap-1">
             {timeAgo(post.created_at)}
-            {post.is_edited && ' · Đã chỉnh sửa'}
+            {(post.is_edited ?? (post.updated_at != null && post.updated_at !== post.created_at)) && ' · Đã chỉnh sửa'}
             {post.subject_name && ` · ${post.subject_name}`}
           </div>
         </div>
@@ -169,6 +199,9 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
                     onClick={() => {
                       setMenuOpen(false)
                       setEditText(post.content)
+                      setEditMedia((post.media_urls ?? []).map((m) => typeof (m as unknown) === 'string' ? { key: m as unknown as string, url: m as unknown as string, type: mediaType(m as unknown as string) } : m))
+                      setEditFiles([])
+                      setEditErr(null)
                       setEditing(true)
                     }}
                   >
@@ -220,6 +253,71 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
             value={editText}
             onChange={(e) => setEditText(e.target.value)}
           />
+
+          {/* Media hiện có (xoá được) + media mới chọn */}
+          {(editMedia.length > 0 || editFiles.length > 0) && (
+            <div className="grid grid-cols-4 gap-1">
+              {editMedia.map((m, i) => (
+                <div key={`old-${i}`} className="relative group">
+                  {m.type === 'VIDEO' ? (
+                    <video src={resolveMediaUrl(m.url) ?? m.url} className="aspect-square w-full rounded-md object-cover bg-black" />
+                  ) : m.type === 'DOCUMENT' ? (
+                    <div className="aspect-square w-full rounded-md bg-bg border border-border flex flex-col items-center justify-center gap-1 p-1">
+                      <FileText size={18} className="text-textMuted" />
+                      <span className="text-[10px] text-textMuted truncate w-full text-center">{m.name ?? 'Tài liệu'}</span>
+                    </div>
+                  ) : (
+                    <img src={resolveMediaUrl(m.url) ?? m.url} alt="" className="aspect-square w-full rounded-md object-cover bg-bg" />
+                  )}
+                  <button
+                    className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100"
+                    onClick={() => setEditMedia((ms) => ms.filter((_, idx) => idx !== i))}
+                    aria-label="Gỡ media khỏi bài viết"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              ))}
+              {editFiles.map((f, i) => (
+                <div key={`new-${i}`} className="relative group">
+                  {f.type.startsWith('video/') ? (
+                    <video src={URL.createObjectURL(f)} className="aspect-square w-full rounded-md object-cover bg-black" />
+                  ) : (
+                    <img src={URL.createObjectURL(f)} alt={f.name} className="aspect-square w-full rounded-md object-cover bg-bg" />
+                  )}
+                  <button
+                    className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100"
+                    onClick={() => setEditFiles((fs) => fs.filter((_, idx) => idx !== i))}
+                    aria-label="Bỏ ảnh mới chọn"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-center gap-2">
+            <button
+              className="btn-ghost !h-8 px-2.5 text-xs flex items-center gap-1.5"
+              onClick={() => editFileRef.current?.click()}
+              disabled={editMedia.length + editFiles.length >= LIMITS.maxImages}
+            >
+              <ImagePlus size={15} className="text-success" />Thêm ảnh/video ({editMedia.length + editFiles.length}/{LIMITS.maxImages})
+            </button>
+            <input
+              ref={editFileRef}
+              type="file"
+              accept="image/*,video/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                onPickEditMedia(e.target.files)
+                e.target.value = ''
+              }}
+            />
+          </div>
+
           <div className="flex items-center justify-between">
             <span className={`text-xs ${countWords(editText) > LIMITS.postWords ? 'text-danger' : 'text-textMuted'}`}>
               {countWords(editText)}/{LIMITS.postWords} từ
