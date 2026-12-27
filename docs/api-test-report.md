@@ -79,4 +79,12 @@ Kiểm khi chưa đăng nhập:
 | Kênh chat (SockJS, xhr-polling) qua proxy | Đạt: mở phiên, gửi khung và giữ kết nối 25 giây |
 | Trang đăng nhập | Đạt: báo lỗi khi để trống, không có lỗi console |
 
-**Chưa kiểm trên bản deploy:** các trang sau khi đăng nhập và việc gửi tin nhắn.
+Kiểm sau khi đăng nhập (tài khoản sinh viên):
+
+| Hạng mục | Kết quả |
+|---|---|
+| 17 đường dẫn của sinh viên, dữ liệu thật | Đạt: không lỗi API; 12 đường dẫn được đo thêm đều không tràn ngang |
+| Làm mới phiên bằng cookie qua proxy | Đạt (200 / 1000) |
+| Chat nhóm: kết nối trong khoảng 2 giây, giữ kết nối, tải lịch sử | Đạt |
+
+**Chưa kiểm trên bản deploy:** gửi tin nhắn thật, các API ghi khác, các trang giảng viên.
