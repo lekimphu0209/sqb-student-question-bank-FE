@@ -196,3 +196,30 @@ Các nút chat, biểu mẫu mới của sinh viên và phần giảng viên m�
 - Nhập hàng loạt nhận ô dán từ Excel hoặc tệp CSV UTF-8, không đọc trực tiếp `.xlsx`.
 
 **Cần kiểm trên backend thật khi có tài khoản ADMIN:** xác thực OTP không kèm cookie, cấu trúc tệp Excel điểm danh, và giới hạn thời gian của proxy Vercel khi nhập danh sách lớn.
+
+## Kiểm thử mọi nút và luồng chính (28/12/2026, lần 4)
+
+**Cách làm:** backend giả lập sinh dữ liệu từ Swagger cho cả 191 API và soát từng yêu cầu gửi lên; trình duyệt tự động mở từng trang rồi bấm từng nút, kể cả nút trong hộp thoại và menu.
+
+| Phần | Kết quả |
+|---|---|
+| Bấm nút, vai sinh viên, giảng viên, quản trị | 2.298 lượt qua 2 bộ dữ liệu. Không còn lỗi JavaScript, trang sập, hay tràn khung ở 390 và 768 px |
+| Luồng tạo dữ liệu | 20/20: đăng bài có ảnh và video, đề xuất câu hỏi, giảng viên duyệt/từ chối/chốt, sinh viên xem lý do, tạo đề thi, xuất PDF và Excel |
+| Nút chỉ mở khi điền đủ | 6/6: trả lời câu hỏi, chấm sao, tổ chức minigame, lời khen, gán sinh viên, thêm chủ đề |
+| Thông báo "Đã có bản mới" | Đạt: báo khi đổi file JS hoặc CSS, không báo nhầm khi máy chủ lỗi |
+| Trang chính thức, tài khoản sinh viên | 17 trang mở được; tìm kiếm trả kết quả ở cả 4 loại |
+
+**Lỗi tìm ra và đã sửa:**
+
+| Lỗi | Cách sửa |
+|---|---|
+| Phiên đang duyệt bị ghi "Đã duyệt"; nút Luyện tập dẫn tới lỗi 500 | Hiện theo trạng thái thật, chỉ cho luyện tập khi đã duyệt |
+| Nút Sửa/Rút hiện cả khi backend không cho | Chỉ hiện khi phiên còn chờ duyệt |
+| Sinh viên không thấy câu nào bị từ chối và vì sao | Hiện trạng thái và lý do ở từng câu |
+| Sửa phiên làm mất ảnh của phương án | Gửi lại ảnh khi lưu |
+| Bảng biểu cảm ở trang chủ bị cột bên che | Tự mở về phía còn chỗ, đạt 20/20 ở 5 cỡ màn hình |
+| Trang cá nhân gọi API đã bị bỏ (404) và phiên của người khác (403) | Bỏ hai lời gọi này |
+
+**Chưa xử lý được ở frontend:** kho lưu trữ (R2) chặn domain `sqb-frontend-ten.vercel.app` (403), nên không tải lên được file trên khoảng 4,5 MB. Backend cần thêm domain này vào CORS của R2.
+
+**Chưa kiểm:** thao tác ghi của giảng viên và quản trị trên máy chủ thật; kết quả tìm kiếm mới kiểm bằng cách mở liên kết trên trang chính thức.
