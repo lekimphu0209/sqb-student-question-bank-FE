@@ -27,7 +27,7 @@ function CommentRow({
           <span className="font-semibold">{c.author?.full_name ?? 'Người dùng'}</span>
           <span className="text-textMuted ml-2">{timeAgo(c.created_at)}</span>
         </div>
-        <div className="text-sm">
+        <div className="text-sm break-words">
           {c.hidden || !c.content ? <i className="text-textMuted">Bình luận đã bị ẩn</i> : c.content}
         </div>
         {c.media_url && <img src={c.media_url} alt="" className="mt-1 max-h-40 rounded" />}

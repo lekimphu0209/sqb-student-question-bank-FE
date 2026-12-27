@@ -209,7 +209,7 @@ export default function PostCard({ post }: { post: Post }) {
       {editing ? (
         <div className="space-y-2">
           <textarea
-            className="input min-h-[90px] resize-y"
+            className="input min-h-[90px]"
             value={editText}
             onChange={(e) => setEditText(e.target.value)}
           />

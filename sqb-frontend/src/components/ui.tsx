@@ -102,6 +102,7 @@ export function Avatar({ src, name, size = 40 }: { src?: string | null; name: st
       width={size}
       height={size}
       loading="lazy"
+      style={{ width: size, height: size }}
       className="rounded-full object-cover shrink-0"
     />
   ) : (

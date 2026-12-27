@@ -55,8 +55,8 @@ function CommentItem({
   return (
     <div className="flex gap-2 group">
       <Avatar src={c.author.avatar_url} name={c.author.full_name} size={32} />
-      <div className="flex-1">
-        <div className="bg-secondaryBtn rounded-2xl px-3 py-2 inline-block">
+      <div className="flex-1 min-w-0">
+        <div className="bg-secondaryBtn rounded-2xl px-3 py-2 inline-block max-w-full">
           <div className="text-[13px] font-semibold">{c.author.full_name}</div>
           {editing ? (
             <div className="flex items-center gap-2 mt-1">
@@ -74,7 +74,7 @@ function CommentItem({
               <button className="btn-ghost !py-1 !px-2 text-xs" onClick={() => setEditing(false)}>Huỷ</button>
             </div>
           ) : (
-            <div className="text-sm whitespace-pre-wrap">{c.content}</div>
+            <div className="text-sm whitespace-pre-wrap break-words">{c.content}</div>
           )}
           {c.media_url && <img src={c.media_url} alt="" className="mt-1 max-h-48 rounded" />}
         </div>
