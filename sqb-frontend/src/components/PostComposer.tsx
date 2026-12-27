@@ -78,7 +78,7 @@ export default function PostComposer() {
       <div className="flex items-center gap-2">
         <Avatar src={me?.avatar_url} name={myName} size={40} />
         <button
-          className="input-pill !h-10 text-left text-textMuted flex-1 hover:bg-border/50"
+          className="input-pill !h-10 min-w-0 truncate text-left text-textMuted flex-1 hover:bg-border/50"
           onClick={() => setOpen(true)}
         >
           {shortName} ơi, bạn đang nghĩ gì thế?
@@ -86,16 +86,16 @@ export default function PostComposer() {
       </div>
       <div className="border-t border-border pt-1.5 flex">
         <button
-          className="flex-1 flex items-center justify-center gap-1.5 h-9 rounded-md text-[15px] font-semibold text-textMuted hover:bg-hoverBg transition-colors duration-150"
+          className="flex-1 min-w-0 flex items-center justify-center gap-1.5 h-9 rounded-md text-[15px] font-semibold text-textMuted hover:bg-hoverBg transition-colors duration-150"
           onClick={() => setOpen(true)}
         >
-          <ImagePlus size={18} className="text-success" />Ảnh/video
+          <ImagePlus size={18} className="text-success shrink-0" />Ảnh/video
         </button>
         <button
-          className="flex-1 flex items-center justify-center gap-1.5 h-9 rounded-md text-[15px] font-semibold text-textMuted hover:bg-hoverBg transition-colors duration-150"
+          className="flex-1 min-w-0 flex items-center justify-center gap-1.5 h-9 rounded-md text-[15px] font-semibold text-textMuted hover:bg-hoverBg transition-colors duration-150"
           onClick={() => navigate('/questions/propose')}
         >
-          <PenLine size={18} className="text-primary" />Đề xuất câu hỏi
+          <PenLine size={18} className="text-primary shrink-0" /><span className="truncate">Đề xuất câu hỏi</span>
         </button>
       </div>
 
@@ -155,7 +155,7 @@ export default function PostComposer() {
             disabled={files.length >= LIMITS.maxImages}
             aria-label="Thêm ảnh"
           >
-            <ImagePlus size={18} className="text-success" />
+            <ImagePlus size={18} className="text-success shrink-0" />
           </button>
           <EmoteButton onPick={(emoji) => { setContent((t) => insertAtCursor(textRef.current, t, emoji)); textRef.current?.focus() }} />
           <input

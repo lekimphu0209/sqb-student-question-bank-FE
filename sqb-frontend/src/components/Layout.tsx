@@ -242,7 +242,7 @@ export default function Layout() {
               {menuDd && (
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setMenuDd(false)} />
-                  <div className="dropdown absolute right-0 top-full mt-2 z-40 w-[320px] p-3">
+                  <div className="dropdown fixed right-3 top-14 mt-1 sm:absolute sm:right-0 sm:top-full sm:mt-2 z-40 w-[min(320px,calc(100vw-24px))] p-3">
                     <div className="font-bold text-2xl px-1 pb-2">Menu</div>
                     <div className="grid grid-cols-2 gap-1">
                       {[...NAV_TOOLS, ...(isLecturer ? NAV_LECTURER : [])].map((n) => (
@@ -297,7 +297,7 @@ export default function Layout() {
               {avatarDd && (
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setAvatarDd(false)} />
-                  <div className="dropdown absolute right-0 top-full mt-2 z-40 w-72 p-2">
+                  <div className="dropdown fixed right-3 top-14 mt-1 sm:absolute sm:right-0 sm:top-full sm:mt-2 z-40 w-[min(288px,calc(100vw-24px))] p-2">
                     <NavLink
                       to="/me"
                       onClick={() => setAvatarDd(false)}

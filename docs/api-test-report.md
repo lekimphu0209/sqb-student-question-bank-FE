@@ -106,3 +106,17 @@ Kiểm sau khi đăng nhập (tài khoản sinh viên):
 Lỗi frontend đã sửa theo Swagger mới: đọc sai trường gợi ý AI, thiếu `prompt` khi nhờ AI, gán sinh viên gửi sai tên trường (`student_codes`), Game 6 đọc sai mã phiên.
 
 Bộ test script: `node scripts/test-api.cjs`, kết quả ở [test-results.md](test-results.md).
+
+## Kiểm thử lại toàn hệ thống (28/12/2026)
+
+| Hạng mục | Cách kiểm | Kết quả |
+|---|---|---|
+| API sinh viên | 59 ca trên trang chính thức, phiên sinh viên thật: 32 API đọc, 20 ca dữ liệu sai, 7 ca sai quyền | 59/59 đạt, trung vị 225 ms |
+| API khi chưa đăng nhập | `node scripts/test-api.cjs` | 14/14 đạt |
+| Trang sinh viên | 22 đường dẫn, dữ liệu thật | Không tràn ngang, không lỗi console |
+| Thao tác giao diện | Lọc, tìm kiếm, chuyển tab, mở menu, kiểm form trống | Đạt |
+| Chat tiếng Việt | Gửi/nhận đủ chữ có dấu, chữ tách dấu, trên backend giả lập | Đạt |
+
+Lỗi đã sửa: chữ tổ hợp (dấu tách rời) được chuẩn hoá về dựng sẵn; "Đáp án:D" không còn bị đổi thành emoji; mã lỗi thô như `SESSION_NOT_FOUND` hiện thành câu tiếng Việt; menu tài khoản không còn tràn màn hình hẹp.
+
+**Chưa kiểm trên backend thật:** các thao tác ghi thành công (gửi tin, đăng bài, đề xuất, kết bạn, mua đồ), toàn bộ phần giảng viên và quản trị.

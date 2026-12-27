@@ -28,25 +28,26 @@ export const EMOTES: { code: string; emoji: string }[] = [
   { code: ':zzz:', emoji: '😴' },
 ]
 
+// Chỉ thay khi mặt cười đứng riêng (trước và sau là khoảng trắng hoặc đầu/cuối), để không ăn vào chữ:
+// "Đáp án:D", "ghi chú:oà", "(xem mục 2:)" phải giữ nguyên
+const alone = (face: string) => new RegExp(`(^|\\s)${face}(?=\\s|$)`, 'g')
 const SHORTCUTS: [RegExp, string][] = [
-  [/:\)/g, '😊'],
-  [/:-\)/g, '😊'],
-  [/:\(/g, '😢'],
-  [/:-\(/g, '😢'],
-  [/:D/g, '😄'],
-  [/;-?\)/g, '😉'],
-  [/<3/g, '❤️'],
-  [/:o\b/gi, '😮'],
+  [alone(':-?\\)'), '😊'],
+  [alone(':-?\\('), '😢'],
+  [alone(':D'), '😄'],
+  [alone(';-?\\)'), '😉'],
+  [alone('<3'), '❤️'],
+  [alone(':[oO]'), '😮'],
 ]
 
 // Áp dụng khi gửi nội dung: thay :code: + ASCII shortcuts -> emoji
 export function applyEmotes(text: string): string {
-  let out = text
+  let out = text.normalize('NFC')
   for (const { code, emoji } of EMOTES) {
     out = out.split(code).join(emoji)
   }
   for (const [re, emoji] of SHORTCUTS) {
-    out = out.replace(re, emoji)
+    out = out.replace(re, (_, before: string) => before + emoji)
   }
   return out
 }
