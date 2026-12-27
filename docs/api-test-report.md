@@ -140,7 +140,9 @@ Các nút chat, biểu mẫu mới của sinh viên và phần giảng viên m�
 
 ## Phần quản trị (28/12/2026)
 
-Đối chiếu với Swagger mới, chạy thử trên **backend giả lập**. **Chưa chạy trên backend thật**: chưa có phiên ADMIN, và các thao tác này ghi vào dữ liệu thật.
+Đối chiếu với Swagger mới, chạy thử trên **backend giả lập**. **Trên backend thật hiện chưa dùng được** (xem ngay dưới).
+
+> **Đang bị chặn (28/12/2026):** `hieudv.id.vn` trả 403 "Administrative API is only available on admin.hieudv.id.vn" cho cả `/admin/*` lẫn `/auth/admin/*`. Tên miền `admin.hieudv.id.vn` nằm sau Cloudflare Access, phải đăng nhập bằng tài khoản được chủ backend cho phép. Vì vậy trang quản trị trên bản Vercel mở được nhưng mọi chức năng báo lỗi, kể cả với tài khoản ADMIN. Đây là lớp bảo vệ có chủ đích, cần chủ backend quyết định cách mở: đặt frontend sau cùng tên miền quản trị, hoặc cấp quyền truy cập riêng cho proxy.
 
 | Trang | Chức năng | API |
 |---|---|---|

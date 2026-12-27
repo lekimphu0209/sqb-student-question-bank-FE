@@ -19,5 +19,6 @@ export const MESSAGES = {
   gifNotAllowed: 'Không hỗ trợ ảnh GIF.',
   imageOnly: 'Chỉ hỗ trợ đính kèm ảnh.',
   saved: 'Đã lưu.',
+  adminHostOnly: 'Máy chủ chỉ cho phép dùng chức năng quản trị qua admin.hieudv.id.vn, nên không thực hiện được từ trang này.',
   outcomeUnknown: 'Không nhận được phản hồi. Thao tác có thể đã được thực hiện, hãy kiểm tra lại trước khi làm lại.',
 }

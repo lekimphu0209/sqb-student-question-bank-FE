@@ -49,6 +49,14 @@ export class ApiError extends Error {
   }
 }
 
+// Cổng của backend chặn /admin/* và /auth/admin/* ngoài tên miền quản trị (sau Cloudflare Access): trả 403 dạng
+// chữ thuần, không có phong bì. Nêu đúng nguyên nhân thay vì "Lỗi kết nối".
+function badFormat(status: number | undefined, url = ''): ApiError {
+  return status === 403 && /^\/(auth\/)?admin\//.test(url)
+    ? new ApiError('ADMIN_HOST_ONLY', MESSAGES.adminHostOnly, status)
+    : new ApiError('CLIENT_BAD_FORMAT', MESSAGES.connectionError, status)
+}
+
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE || '/api/v1',
   timeout: 30000,
@@ -156,7 +164,7 @@ export async function postWithoutCookies<T>(url: string, body: unknown): Promise
     await doRefresh()
     r = await send()
   }
-  if (typeof r.env?.code !== 'string') throw new ApiError('CLIENT_BAD_FORMAT', MESSAGES.connectionError, r.status)
+  if (typeof r.env?.code !== 'string') throw badFormat(r.status, url)
   if (r.env.code !== '1000') throw new ApiError(r.env.code, r.env.message, r.status, r.env.data)
   return r.env.data
 }
@@ -218,7 +226,7 @@ api.interceptors.response.use(
     if (body && typeof body.code === 'string') {
       throw new ApiError(body.code, body.message, err.response.status, body.data)
     }
-    throw new ApiError('CLIENT_BAD_FORMAT', MESSAGES.connectionError, err.response.status)
+    throw badFormat(err.response.status, cfg?.url)
   },
 )
 
