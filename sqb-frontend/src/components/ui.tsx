@@ -323,6 +323,7 @@ export function Badge({ children, tone = 'primary' }: { children: ReactNode; ton
 // Trạng thái phiên/câu hỏi dịch sang tiếng Việt — không bao giờ hiển thị enum ALL_CAPS thô ra UI
 const SESSION_STATUS_LABELS: Record<string, string> = {
   PENDING: 'Chờ duyệt',
+  REVIEWING: 'Đang duyệt', // enum thật của backend theo spec
   IN_REVIEW: 'Đang duyệt',
   APPROVED: 'Đã duyệt',
   REJECTED: 'Từ chối',
@@ -337,7 +338,7 @@ export function statusLabel(status?: string | null): string {
 
 export function StatusBadge({ status }: { status?: string | null }) {
   if (!status) return null
-  const tone = status === 'APPROVED' || status === 'RESOLVED' ? 'success' : status === 'REJECTED' ? 'danger' : status === 'PENDING' || status === 'IN_REVIEW' ? 'muted' : 'primary'
+  const tone = status === 'APPROVED' || status === 'RESOLVED' ? 'success' : status === 'REJECTED' ? 'danger' : status === 'PENDING' || status === 'IN_REVIEW' || status === 'REVIEWING' ? 'muted' : 'primary'
   return <Badge tone={tone}>{SESSION_STATUS_LABELS[status] ?? status}</Badge>
 }
 

@@ -9,7 +9,7 @@ import { ChevronRight, Plus } from 'lucide-react'
 // Nhóm trạng thái phục vụ filter — RESOLVED/APPROVED đều nghĩa là đã duyệt xong
 function statusGroup(status?: string): 'PENDING' | 'IN_REVIEW' | 'APPROVED' | 'REJECTED' {
   if (status === 'RESOLVED' || status === 'APPROVED') return 'APPROVED'
-  if (status === 'IN_REVIEW') return 'IN_REVIEW'
+  if (status === 'IN_REVIEW' || status === 'REVIEWING') return 'IN_REVIEW'
   if (status === 'REJECTED') return 'REJECTED'
   return 'PENDING'
 }
