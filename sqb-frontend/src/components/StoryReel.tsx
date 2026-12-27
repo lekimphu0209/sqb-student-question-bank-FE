@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Play, Plus, X } from 'lucide-react'
 import { videoApi } from '@/api/endpoints'
 import type { VideoPostItem } from '@/api/types'
-import { Avatar } from './ui'
+import { Avatar, resolveMediaUrl } from './ui'
 import { useNavigate } from 'react-router-dom'
 
 // Thanh cuộn ngang kiểu Stories đầu feed — nguồn: video bài giảng của giảng viên
@@ -28,7 +28,7 @@ export default function StoryReel() {
             >
               {media?.thumbnail_url ? (
                 <img
-                  src={media.thumbnail_url}
+                  src={resolveMediaUrl(media.thumbnail_url) ?? ''}
                   alt=""
                   className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                 />
@@ -169,7 +169,7 @@ function StoryViewer({
         {media && (
           <video
             key={v.post_id}
-            src={media.url}
+            src={resolveMediaUrl(media.url) ?? ''}
             poster={media.thumbnail_url}
             controls
             autoPlay

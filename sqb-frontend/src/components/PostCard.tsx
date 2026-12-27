@@ -5,7 +5,7 @@ import type { Post } from '@/api/types'
 import { postApi, reactApi } from '@/api/endpoints'
 import { useAuthStore } from '@/store/auth'
 import { countWords, LIMITS, validatePostContent } from '@/lib/validation'
-import { Avatar, Badge, Modal, timeAgo } from './ui'
+import { Avatar, Badge, Modal, resolveMediaUrl, timeAgo } from './ui'
 import ReportModal from './ReportModal'
 import Lightbox from './Lightbox'
 import PostComments from './PostComments'
@@ -112,7 +112,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
 
   const long = post.content.length > COLLAPSE_CHARS
   const text = long && !expanded ? post.content.slice(0, COLLAPSE_CHARS) + '…' : post.content
-  const imageUrls = post.media_urls?.filter((m) => m.type === 'IMAGE').map((m) => m.url) ?? []
+  const imageUrls = post.media_urls?.filter((m) => m.type === 'IMAGE').map((m) => resolveMediaUrl(m.url) ?? m.url) ?? []
 
   return (
     <article className="card space-y-3">

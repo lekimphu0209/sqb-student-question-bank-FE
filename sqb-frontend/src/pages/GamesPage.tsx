@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { badgeApi, gameApi, sessionApi, subjectApi } from '@/api/endpoints'
-import { Avatar, Badge, CardSkeleton, EmptyState, ErrorBox, Tabs, timeAgo } from '@/components/ui'
+import { Avatar, Badge, CardSkeleton, EmptyState, ErrorBox, Tabs, timeAgo , resolveMediaUrl } from '@/components/ui'
 import { CheckCircle2, Gamepad2, Medal, PartyPopper } from 'lucide-react'
 import type { Submission } from '@/api/types'
 import { toast } from '@/lib/toast'
@@ -317,7 +317,7 @@ function BadgesTab() {
         const got = b.earned ?? earned.has(b.badge_id)
         return (
           <div key={b.badge_id} className={`card text-center space-y-1 ${got ? '' : 'opacity-60'}`}>
-            {b.icon_url ? <img src={b.icon_url} alt="" className="w-14 h-14 mx-auto" /> : <Medal size={56} className="mx-auto text-primary" />}
+            {b.icon_url ? <img src={resolveMediaUrl(b.icon_url) ?? ''} alt="" className="w-14 h-14 mx-auto" /> : <Medal size={56} className="mx-auto text-primary" />}
             <div className="font-semibold text-sm">{b.name}</div>
             <Badge tone={got ? (TIER_TONE[b.badge_tier] ?? 'muted') : 'muted'}>
               {got ? b.badge_tier : 'Chưa đạt'}

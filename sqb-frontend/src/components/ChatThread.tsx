@@ -13,7 +13,7 @@ import { useChatDock, type ChatDockState } from '@/store/chatDock'
 import { applyEmotes, insertAtCursor } from '@/lib/emote'
 import { uploadImages, validateImages } from '@/lib/upload'
 import { toast } from '@/lib/toast'
-import { Avatar, Badge, CardSkeleton, ErrorBox, Modal, Spinner, timeAgo } from '@/components/ui'
+import { Avatar, Badge, CardSkeleton, ErrorBox, Modal, Spinner, timeAgo , resolveMediaUrl } from '@/components/ui'
 import EmoteButton from '@/components/EmoteButton'
 
 // Modal quản lý thành viên nhóm: xem DS, thêm bạn bè, xoá, đổi vai trò
@@ -544,7 +544,7 @@ export default function ChatThread({
                 )}
                 <div className="whitespace-pre-wrap break-words">{m.content}</div>
                 {m.media_urls?.map((media, i) => (
-                  <img key={i} src={media.url} alt="" className="mt-1 max-h-48 rounded" />
+                  <img key={i} src={resolveMediaUrl(media.url) ?? ''} alt="" className="mt-1 max-h-48 rounded" />
                 ))}
                 {!nextSame && (
                   <div className={`text-[10px] mt-0.5 ${mine ? 'text-white/70' : 'text-textMuted'}`}>

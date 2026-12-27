@@ -7,7 +7,7 @@ import { useAuthStore } from '@/store/auth'
 import PostCard from '@/components/PostCard'
 import PostComposer from '@/components/PostComposer'
 import ReportModal from '@/components/ReportModal'
-import { Avatar, Badge, EmptyState, ErrorBox, Modal, Spinner, timeAgo } from '@/components/ui'
+import { Avatar, Badge, EmptyState, ErrorBox, Modal, Spinner, timeAgo , resolveMediaUrl } from '@/components/ui'
 import { uploadImages } from '@/lib/upload'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { toast } from '@/lib/toast'
@@ -442,7 +442,7 @@ export default function ProfilePage() {
                   {badges.data.slice(0, 9).map((b) => (
                     <div key={b.badge_id} title={`${b.name} — ${b.description}`} className="text-center">
                       {b.icon_url ? (
-                        <img src={b.icon_url} alt="" className="w-12 h-12 mx-auto object-contain" />
+                        <img src={resolveMediaUrl(b.icon_url) ?? ''} alt="" className="w-12 h-12 mx-auto object-contain" />
                       ) : (
                         <Award size={42} className="mx-auto text-warning" />
                       )}
@@ -497,7 +497,7 @@ export default function ProfilePage() {
                     className="flex items-center gap-2 bg-bg rounded-md px-2 py-1.5"
                   >
                     {b.icon_url ? (
-                      <img src={b.icon_url} alt="" className="w-7 h-7 object-contain" />
+                      <img src={resolveMediaUrl(b.icon_url) ?? ''} alt="" className="w-7 h-7 object-contain" />
                     ) : (
                       <Award size={22} className="text-warning" />
                     )}
@@ -527,7 +527,7 @@ export default function ProfilePage() {
             {friends.data?.items.map((f) => (
               <Link key={f.user_id} to={`/users/${f.user_id}`} className="rounded-lg border border-border overflow-hidden hover:shadow-md transition">
                 {f.avatar_url ? (
-                  <img src={f.avatar_url} alt="" className="w-full aspect-square object-cover" />
+                  <img src={resolveMediaUrl(f.avatar_url) ?? ''} alt="" className="w-full aspect-square object-cover" />
                 ) : (
                   <div className="w-full aspect-square bg-primary/10 text-primary flex items-center justify-center text-4xl font-bold">
                     {f.full_name?.[0]?.toUpperCase()}

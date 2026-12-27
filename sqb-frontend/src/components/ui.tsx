@@ -109,18 +109,12 @@ export function Avatar({ src, name, size = 40 }: { src?: string | null; name: st
   let hash = 0
   for (const ch of clean) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0
   const tone = AVATAR_TONES[hash % AVATAR_TONES.length]
+  // Fallback về avatar chữ cái khi ảnh load lỗi — VD avatar hệ thống /assets/system-avatar.png
+  // thực tế backend trả HTML chứ không phải ảnh (file không tồn tại), hoặc link upload chết.
+  const [broken, setBroken] = useState(false)
+  useEffect(() => setBroken(false), [src])
   const resolved = resolveMediaUrl(src)
-  return resolved ? (
-    <img
-      src={resolved}
-      alt={name}
-      width={size}
-      height={size}
-      loading="lazy"
-      style={{ width: size, height: size }}
-      className="rounded-full object-cover shrink-0"
-    />
-  ) : (
+  const fallback = (
     <div
       style={{ width: size, height: size, fontSize: size / 2.5 }}
       className={`rounded-full ${tone} text-white font-semibold flex items-center justify-center shrink-0 select-none`}
@@ -128,6 +122,19 @@ export function Avatar({ src, name, size = 40 }: { src?: string | null; name: st
     >
       {initials || '?'}
     </div>
+  )
+  if (!resolved || broken) return fallback
+  return (
+    <img
+      src={resolved}
+      alt={name}
+      width={size}
+      height={size}
+      loading="lazy"
+      onError={() => setBroken(true)}
+      style={{ width: size, height: size }}
+      className="rounded-full object-cover shrink-0"
+    />
   )
 }
 

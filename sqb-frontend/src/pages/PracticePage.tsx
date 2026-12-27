@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { practiceApi } from '@/api/endpoints'
 import type { AnswerResult, PracticeQuestion } from '@/api/types'
 import CommentThread from '@/components/CommentThread'
-import { Badge, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo } from '@/components/ui'
+import { Badge, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo , resolveMediaUrl } from '@/components/ui'
 import { BarChart3, Check, CheckCircle2, FlagTriangleRight, MessageCircle, Star, ThumbsUp, XCircle } from 'lucide-react'
 
 const DIFF_LABEL: Record<string, string> = { EASY: 'Dễ', MEDIUM: 'Trung bình', HARD: 'Khó', UNCLASSIFIED: 'Chưa phân loại' }
@@ -110,7 +110,7 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
               />
               <span>
                 <b>{o.key}.</b> {o.text}
-                {o.media_url && <img src={o.media_url} alt="" className="mt-1 max-h-32 rounded" />}
+                {o.media_url && <img src={resolveMediaUrl(o.media_url) ?? ''} alt="" className="mt-1 max-h-32 rounded" />}
               </span>
             </label>
           )

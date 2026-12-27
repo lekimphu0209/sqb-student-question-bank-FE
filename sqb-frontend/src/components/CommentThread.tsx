@@ -6,7 +6,7 @@ import type { Comment } from '@/api/types'
 import { useAuthStore } from '@/store/auth'
 import { applyEmotes } from '@/lib/emote'
 import { uploadImages, validateImages } from '@/lib/upload'
-import { Avatar, ErrorBox, Spinner, timeAgo } from '@/components/ui'
+import { Avatar, ErrorBox, resolveMediaUrl, Spinner, timeAgo } from '@/components/ui'
 
 function CommentRow({
   c,
@@ -30,7 +30,7 @@ function CommentRow({
         <div className="text-sm break-words">
           {c.hidden || !c.content ? <i className="text-textMuted">Bình luận đã bị ẩn</i> : c.content}
         </div>
-        {c.media_url && <img src={c.media_url} alt="" className="mt-1 max-h-40 rounded" />}
+        {c.media_url && <img src={resolveMediaUrl(c.media_url) ?? ''} alt="" className="mt-1 max-h-40 rounded" />}
       </div>
       {mine && (
         <button

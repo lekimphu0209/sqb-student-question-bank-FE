@@ -4,7 +4,7 @@ import { commentApi } from '@/api/endpoints'
 import type { Comment } from '@/api/types'
 import EmoteButton from '@/components/EmoteButton'
 import ReportModal from '@/components/ReportModal'
-import { Avatar, EmptyState, ErrorBox, Spinner, timeAgo } from '@/components/ui'
+import { Avatar, EmptyState, ErrorBox, resolveMediaUrl, Spinner, timeAgo } from '@/components/ui'
 import { validateComment } from '@/lib/validation'
 import { applyEmotes, insertAtCursor } from '@/lib/emote'
 import { uploadImages, validateImages } from '@/lib/upload'
@@ -126,7 +126,7 @@ function CommentItem({
           ) : (
             <div className="text-sm whitespace-pre-wrap break-words">{c.content}</div>
           )}
-          {c.media_url && <img src={c.media_url} alt="" className="mt-1 max-h-48 rounded" />}
+          {c.media_url && <img src={resolveMediaUrl(c.media_url) ?? ''} alt="" className="mt-1 max-h-48 rounded" />}
         </div>
         <div className="text-xs text-textMuted pl-3 mt-0.5 flex items-center gap-2 font-medium">
           <button className="hover:underline" onClick={() => setReplyOpen((o) => !o)}>

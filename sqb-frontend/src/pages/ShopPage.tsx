@@ -4,7 +4,7 @@ import { cosmeticApi } from '@/api/endpoints'
 import type { CosmeticRarity, InventoryItem, ShopItem } from '@/api/types'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { toast } from '@/lib/toast'
-import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, Tabs } from '@/components/ui'
+import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, Tabs , resolveMediaUrl } from '@/components/ui'
 import { BadgePercent, Check, Coins, Gem, ShoppingBag, Sparkles } from 'lucide-react'
 
 const RARITY: Record<CosmeticRarity, { label: string; cls: string }> = {
@@ -29,7 +29,7 @@ const TYPE_TABS = [
 
 function ItemArt({ url, name, size = 64 }: { url: string; name: string; size?: number }) {
   return url ? (
-    <img src={url} alt={name} style={{ width: size, height: size }} className="object-contain" />
+    <img src={resolveMediaUrl(url) ?? ''} alt={name} style={{ width: size, height: size }} className="object-contain" />
   ) : (
     <Gem size={size * 0.6} className="text-textMuted" />
   )

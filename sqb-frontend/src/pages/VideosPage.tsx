@@ -4,7 +4,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { subjectApi, videoApi } from '@/api/endpoints'
 import type { VideoPostItem } from '@/api/types'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
-import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo } from '@/components/ui'
+import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo , resolveMediaUrl } from '@/components/ui'
 import { Clock, MessageCircle, ThumbsUp, Video } from 'lucide-react'
 
 function formatDuration(sec?: number): string | null {
@@ -33,7 +33,7 @@ function VideoCard({ v }: { v: VideoPostItem }) {
 
       {video && (
         <video
-          src={video.url}
+          src={resolveMediaUrl(video.url) ?? ''}
           poster={video.thumbnail_url}
           controls
           preload="metadata"

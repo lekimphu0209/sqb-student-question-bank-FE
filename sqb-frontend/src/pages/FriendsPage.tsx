@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, Rss, Send, UserCheck, UserPlus, Users, type LucideIcon } from 'lucide-react'
 import { blockApi, followApi, friendApi } from '@/api/endpoints'
 import type { Author, FriendItem } from '@/api/types'
-import { CardSkeleton, EmptyState, ErrorBox, Modal, timeAgo } from '@/components/ui'
+import { CardSkeleton, EmptyState, ErrorBox, Modal, timeAgo , resolveMediaUrl } from '@/components/ui'
 import { toast } from '@/lib/toast'
 
 type Tab = 'friends' | 'received' | 'sent' | 'following'
@@ -30,7 +30,7 @@ function PersonCard({
     <div className="card !p-0 overflow-hidden">
       <Link to={`/users/${user.user_id}`} className="block">
         {user.avatar_url ? (
-          <img src={user.avatar_url} alt={user.full_name} className="w-full aspect-square object-cover bg-bg" />
+          <img src={resolveMediaUrl(user.avatar_url) ?? ''} alt={user.full_name} className="w-full aspect-square object-cover bg-bg" />
         ) : (
           <div className="w-full aspect-square bg-primary/10 text-primary flex items-center justify-center text-5xl font-bold">
             {user.full_name?.[0]?.toUpperCase() ?? '?'}
