@@ -177,7 +177,7 @@ function EditProfileModal({ profile, open, onClose }: { profile: Profile; open: 
           style={coverPreview ? { backgroundImage: `url(${coverPreview})` } : {}}
         >
           <button
-            className="absolute bottom-2 right-2 btn-ghost text-xs !py-1 !px-2 bg-card/80"
+            className="absolute bottom-2 right-2 btn-ghost text-xs !py-1 !px-2 bg-surface/80"
             onClick={() => coverRef.current?.click()}
           >
             <ImagePlus size={13} className="inline mr-1 -mt-0.5" />Ảnh bìa
@@ -278,16 +278,17 @@ function ProfileSessions({ userId, isMe }: { userId: number; isMe: boolean }) {
       {items.map((s) => {
         const resolved = s.status === 'RESOLVED'
         const to = resolved ? `/sessions/${s.session_id}/practice` : isMe ? `/questions/my-submissions/${s.session_id}` : undefined
+        const title = (s as { title?: string | null }).title || `Phiên #${s.session_id}`
         const inner = (
           <>
             <div className="flex items-center gap-2">
-              <span className="font-semibold text-sm">Phiên #{s.session_id}</span>
+              <span className="font-semibold text-sm truncate">{title}</span>
               {s.status && (
-                <span className={`text-xs ${resolved ? 'text-success' : 'text-textMuted'}`}>
+                <span className={`text-xs shrink-0 ${resolved ? 'text-success' : 'text-textMuted'}`}>
                   {resolved ? 'Đã duyệt' : s.status === 'PENDING' ? 'Chờ duyệt' : 'Đang duyệt'}
                 </span>
               )}
-              <span className="text-xs text-textMuted ml-auto">
+              <span className="text-xs text-textMuted ml-auto shrink-0">
                 {(s.questions_count ?? s.question_counts ?? 0)} câu · {timeAgo(s.created_at)}
               </span>
             </div>
@@ -362,15 +363,16 @@ export default function ProfilePage() {
   ]
 
   return (
-    <div className="mx-auto max-w-[1080px] px-4 pb-6 space-y-4">
+    <div className="pb-24 lg:pb-6 space-y-4">
       {/* Header kiểu FB: cover 16:6 + avatar 168 + tab bar */}
-      <div className="card !p-0 overflow-hidden">
+      <div className="bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.1)]">
+       <div className="mx-auto max-w-[1095px]">
         <div
-          className="aspect-[16/6] bg-gradient-to-b from-primary/40 to-primary/15 bg-cover bg-center"
+          className="aspect-[16/6] max-h-[400px] w-full lg:rounded-b-lg bg-secondaryBtn bg-cover bg-center"
           style={p.cover_url ? { backgroundImage: `url(${p.cover_url})` } : {}}
         />
         <div className="px-4 sm:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-4 -mt-12 sm:-mt-[84px] pb-4 border-b border-border">
+          <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-4 -mt-12 sm:-mt-9 pb-4 border-b border-border">
             <div className="rounded-full ring-4 ring-surface w-fit">
               <Avatar src={p.avatar_url} name={p.full_name} size={168} />
             </div>
@@ -397,7 +399,7 @@ export default function ProfilePage() {
                 )}
               </p>
               <p className="text-sm text-textMuted">
-                {p.role} · {p.student_lecturer_code}
+                {{ STUDENT: 'Sinh viên', LECTURER: 'Giảng viên', ADMIN: 'Quản trị viên' }[p.role as string] ?? p.role} · {p.student_lecturer_code}
                 {p.school_faculty ? ` · ${p.school_faculty}` : ''}
               </p>
             </div>
@@ -426,7 +428,10 @@ export default function ProfilePage() {
             ))}
           </nav>
         </div>
+       </div>
       </div>
+
+      <div className="mx-auto max-w-[1095px] px-4 space-y-4">
 
       {tab === 'posts' && (
         <div className="grid lg:grid-cols-[360px_1fr] gap-4 items-start">
@@ -546,6 +551,8 @@ export default function ProfilePage() {
           </div>
         </div>
       )}
+
+      </div>
 
       {isMe && <EditProfileModal profile={p} open={editOpen} onClose={() => setEditOpen(false)} />}
       {isMe && followTab && <FollowListModal tab={followTab} onClose={() => setFollowTab(null)} />}

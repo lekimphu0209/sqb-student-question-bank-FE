@@ -4,7 +4,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { subjectApi, videoApi } from '@/api/endpoints'
 import type { VideoPostItem } from '@/api/types'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
-import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, mediaDuration, mediaThumb, mediaType, mediaUrl, timeAgo , resolveMediaUrl } from '@/components/ui'
+import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, mediaDuration, mediaThumb, mediaType, mediaUrl, timeAgo , resolveMediaUrl, PageHeader } from '@/components/ui'
 // Không import icon: số liệu hiển thị bằng chữ, icon chỉ dùng trong phần tử tương tác
 
 function formatDuration(sec?: number): string | null {
@@ -71,10 +71,10 @@ export default function VideosPage() {
 
   return (
     <>
-      <div className="card flex items-center justify-between gap-3">
-        <h1 className="font-semibold">Video bài giảng</h1>
+      <PageHeader title="Video bài giảng">
         <select
-          className="input !w-auto"
+          className="input !w-auto max-w-[260px]"
+          aria-label="Môn học"
           value={subjectId ?? ''}
           onChange={(e) => setSubjectId(e.target.value ? Number(e.target.value) : undefined)}
         >
@@ -85,7 +85,7 @@ export default function VideosPage() {
             </option>
           ))}
         </select>
-      </div>
+      </PageHeader>
 
       {q.isPending && (
         <>

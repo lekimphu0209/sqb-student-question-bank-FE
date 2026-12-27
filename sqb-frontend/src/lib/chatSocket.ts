@@ -1,5 +1,6 @@
 import { Client, type IMessage } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
+import { doRefresh } from '@/api/client'
 import { useAuthStore } from '@/store/auth'
 
 // Theo spec docs/websocket-stomp.txt + api-summary:
@@ -10,7 +11,8 @@ import { useAuthStore } from '@/store/auth'
 
 export interface ChatSocketHandlers {
   onMessage?: (payload: unknown, raw: IMessage) => void
-  onTyping?: (payload: unknown, raw: IMessage) => void
+  // Topic hội thoại: typing VÀ tin nhắn nhóm
+  onTopic?: (payload: unknown, raw: IMessage) => void
   onConnect?: () => void
   onDisconnect?: () => void
   onError?: (err: unknown) => void
@@ -45,27 +47,67 @@ function unwrap(body: string): unknown {
   }
 }
 
+// Token hết hạn (hoặc còn < 60s)? Không đọc được exp thì coi như còn hạn.
+function isExpiring(token: string): boolean {
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    const { exp } = JSON.parse(atob(part)) as { exp?: number }
+    return typeof exp === 'number' && exp * 1000 < Date.now() + 60_000
+  } catch {
+    return false
+  }
+}
+
+const HANDSHAKE_TIMEOUT = 8_000
+const FORCED_REFRESH_GAP = 60_000
+
 export function createChatClient(handlers: ChatSocketHandlers, conversationId?: number | string): Client {
-  const token = useAuthStore.getState().accessToken ?? ''
+  // Probe live 2026-12-28: token hỏng/hết hạn thì backend IM LẶNG — không CONNECTED, không ERROR,
+  // không đóng socket. Vì vậy phải (1) lấy token mới trước MỖI lần nối, (2) tự đặt timeout bắt tay,
+  // (3) bắt tay hụt thì lần sau ép refresh token dù exp trông vẫn còn hạn.
+  let handshakeFailed = false
+  let lastForcedRefresh = 0
   const client = new Client({
     // Backend chỉ hỗ trợ SockJS — không dùng brokerURL thuần được (handshake 400)
     // FORCE_POLLING: ép xhr-polling duy nhất — websocket/streaming không qua được serverless proxy
     webSocketFactory: () =>
       new SockJS(socketHttpUrl(), null, FORCE_POLLING ? { transports: ['xhr-polling'] } : undefined) as unknown as WebSocket,
-    connectHeaders: { Authorization: `Bearer ${token}` },
-    reconnectDelay: 5000,
+    connectionTimeout: HANDSHAKE_TIMEOUT,
+    beforeConnect: async (c) => {
+      let token = useAuthStore.getState().accessToken ?? ''
+      const force = handshakeFailed && Date.now() - lastForcedRefresh > FORCED_REFRESH_GAP
+      if (force || isExpiring(token)) {
+        if (force) lastForcedRefresh = Date.now()
+        try {
+          token = await doRefresh()
+        } catch (e) {
+          // Không ném tiếp: stompjs sẽ dừng hẳn việc nối lại nếu beforeConnect reject
+          handlers.onError?.(e)
+        }
+      }
+      // Đã bị đăng xuất -> ngừng nối
+      if (!useAuthStore.getState().accessToken) {
+        void c.deactivate()
+        return
+      }
+      handshakeFailed = true // onConnect sẽ xoá cờ
+      c.connectHeaders = { Authorization: `Bearer ${token}` }
+    },
+    reconnectDelay: 3000,
     heartbeatIncoming: 10000,
     heartbeatOutgoing: 10000,
   })
 
   client.onConnect = () => {
+    handshakeFailed = false
     client.subscribe('/user/queue/messages', (msg) => handlers.onMessage?.(unwrap(msg.body), msg))
     if (conversationId) {
-      client.subscribe(`/topic/conversations.${conversationId}`, (msg) => handlers.onTyping?.(unwrap(msg.body), msg))
+      client.subscribe(`/topic/conversations.${conversationId}`, (msg) => handlers.onTopic?.(unwrap(msg.body), msg))
     }
     handlers.onConnect?.()
   }
-  client.onDisconnect = () => handlers.onDisconnect?.()
+  // onDisconnect chỉ chạy khi ngắt chủ động; rớt mạng chỉ báo qua onWebSocketClose
+  client.onWebSocketClose = () => handlers.onDisconnect?.()
   client.onStompError = (f) => handlers.onError?.(f)
   client.onWebSocketError = (e) => handlers.onError?.(e)
 

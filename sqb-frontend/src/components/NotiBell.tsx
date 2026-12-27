@@ -119,9 +119,9 @@ export default function NotiBell() {
       </button>
 
       {open && (
-        <div className="dropdown absolute right-0 top-full mt-2 z-40 w-[360px] max-h-[80vh] overflow-y-auto fb-scroll p-2">
+        <div className="dropdown fixed right-3 top-14 mt-1 sm:absolute sm:right-0 sm:top-full sm:mt-2 z-40 w-[min(360px,calc(100vw-24px))] max-h-[80vh] overflow-y-auto fb-scroll p-2">
           <div className="flex items-center justify-between px-2 py-1">
-            <h3 className="text-xl font-bold">Thông báo</h3>
+            <h3 className="text-2xl font-bold">Thông báo</h3>
             <button
               className="text-xs text-primary font-medium hover:bg-primary/10 rounded-md px-2 py-1 disabled:opacity-50"
               onClick={() => readAll.mutate()}

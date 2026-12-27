@@ -1,0 +1,67 @@
+# Báo cáo kiểm thử API và giao diện
+
+Ngày kiểm: 28/12/2026. Backend: `https://hieudv.id.vn/api/v1`. Tài khoản: sinh viên.
+
+## Phạm vi
+
+| Nhóm | Cách kiểm | Kết quả |
+|---|---|---|
+| API đọc (GET) dùng được với tài khoản sinh viên | Gọi trực tiếp backend thật | Đạt, trừ 2 lỗi bên dưới |
+| API đọc của giảng viên (15) và quản trị (7) | Gọi trực tiếp bằng tài khoản sinh viên | Chỉ xác nhận bị từ chối đúng (403), **chưa kiểm nội dung** |
+| API ghi (POST/PUT/PATCH/DELETE) | So đường dẫn và tên trường trong code với `docs/openapi.json` và `docs/api-endpoints-live.txt` | **Không gọi trên backend thật**, vì sẽ đăng bài, kết bạn, mua đồ... với dữ liệu thật |
+| Gửi/nhận chat (STOMP) | Chạy trên backend giả lập; trên backend thật chỉ kiểm kết nối, danh sách, lịch sử, thành viên | Đạt phần đã kiểm; **chưa gửi tin thật** |
+
+`openapi.json` cũ hơn backend đang chạy, nên phần so sánh API ghi chỉ là đối chiếu, không thay được chạy thật.
+
+## API đọc: đạt (HTTP 200, mã 1000)
+
+Thời gian phản hồi khoảng 280–940 ms.
+
+- Bảng tin: `activity-feeds`, `activity-feeds/new-count`, `video-posts`, `posts/me`, `posts/{id}`, `comments`, `comments/{id}/context`
+- Người dùng: `users/me`, `users/me/deletion`, `users/{id}`, bài viết, phiên, `relationship-stats` của người dùng, `blocks`, `devices`, `settings/push`
+- Bạn bè: `friendships`, lời mời đã nhận/đã gửi, `follows/followers`, `follows/following`
+- Chat: `conversations`, thành viên và tin nhắn của nhóm, `group/candidates`, `group/invitations`
+- Học tập: `subjects`, chủ đề theo môn, lớp đang học, `my-submissions`, `practice-catalog`, câu hỏi của phiên, đánh giá và thống kê câu hỏi
+- Minigame: điểm danh, bảng xếp hạng (học kỳ, theo môn, tìm kiếm), dự đoán của tôi, `error-reports/mine`, `game-1/classes`
+- Khác: huy hiệu, cửa hàng, túi đồ, tìm kiếm, tìm kiếm đã lưu, thông báo
+
+## API đọc: bị từ chối đúng như thiết kế
+
+| API | Trả về | Lý do |
+|---|---|---|
+| `GET /conversations/hidden` | 403 / 2411 | Cần nhập PIN |
+| `GET /leaderboard/search?q=a` | 400 / 1004 | Từ khoá phải từ 2 ký tự |
+| `active-session` của minigame | 200 / 9994 | Không có phiên đang mở |
+| `games/error-reports` (danh sách, đếm, chi tiết) | 403 / 1009 | Chỉ dành cho giảng viên |
+| `GET /users/me` không kèm token | 401 / 9998 | Chưa đăng nhập |
+
+## Lỗi cần xử lý
+
+| # | Lỗi | Bên sửa | Trạng thái |
+|---|---|---|---|
+| 1 | `GET /conversations/presence` trả 500 / 9999 với mọi tham số đã thử | Backend | Còn |
+| 2 | STOMP: token sai hoặc hết hạn thì backend im lặng, không báo lỗi, không đóng kết nối. Đây là nguyên nhân khung chat không gửi được tin | Backend; frontend đã tự khắc phục (hết giờ chờ, làm mới token, nối lại) | Frontend đã sửa |
+| 3 | `GET /users/{id}/questions` không tồn tại (404 / 1012) | Backend bổ sung, hoặc bỏ khỏi frontend | Frontend ẩn mục này |
+| 4 | `POST /questions/{id}/ratings/{uid}/review-error` không có trên backend. Có vẻ đã thay bằng `/games/error-reports/{id}/review` nhưng chưa có tài liệu body | Cần backend xác nhận | Còn |
+| 5 | `ai-apply` cần `edit_log_id` và `approve`, frontend gửi cả nội dung gợi ý | Frontend | Đã sửa theo tài liệu, chưa thử bằng tài khoản giảng viên |
+| 6 | Các API giảng viên duyệt/từ chối/hoàn tất phiên, sửa câu hỏi, tạo đề không có trong `openapi.json` | Cần backend bổ sung tài liệu | Còn |
+| 7 | `nginx.conf` trỏ tới backend cũ `snsqb.duckdns.org`; bản Docker sẽ dùng dữ liệu khác bản web | Nhóm quyết định | Chưa đổi |
+
+## API mới được đưa vào giao diện
+
+- `GET /sessions/practice-catalog`: trang Luyện tập
+- `DELETE /friendships/requests/sent/{id}`: thu hồi lời mời kết bạn
+- `GET`, `DELETE /users/me/deletion`: xem và huỷ lịch xoá tài khoản
+- `POST /conversations/hidden/lock`: khoá kho trò chuyện ẩn trên máy chủ
+
+Ba API ghi trong số này chưa được gọi thử trên backend thật.
+
+## Chat trên backend giả lập
+
+Đạt: gửi khi mất kết nối rồi tự gửi lại, token bị thu hồi, tin trùng nội dung, không lẫn giữa các hội thoại, đang soạn tin, nhận tin, báo "Chưa gửi được" và gửi lại, tải tin cũ, trả lời, thành viên nhóm, cửa sổ chat nổi.
+
+Chưa kiểm: gửi ảnh, thu hồi/xoá tin, đổi tên và rời nhóm.
+
+## Giao diện
+
+16 đường dẫn của sinh viên được mở ở 1440 px, 23 đường dẫn ở 390 px, với dữ liệu thật: không tràn ngang, không hiện lỗi API. Các trang giảng viên chưa xem được vì tài khoản kiểm thử là sinh viên. Lệnh `npm run build` (gồm kiểm tra kiểu) đạt.

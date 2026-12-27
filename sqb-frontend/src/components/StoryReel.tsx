@@ -23,7 +23,7 @@ export default function StoryReel() {
           return (
             <button
               key={v.post_id}
-              className="group relative w-[112px] h-[200px] shrink-0 rounded-xl overflow-hidden bg-gradient-to-b from-primary/60 to-primary/90"
+              className="group relative w-[112px] h-[200px] shrink-0 rounded-xl overflow-hidden bg-[#3A3B3C]"
               onClick={() => setActive(i)}
             >
               {media?.thumbnail_url ? (

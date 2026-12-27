@@ -1,174 +1,109 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Client } from '@stomp/stompjs'
 import {
-  CornerUpLeft, Expand, EyeOff, ImagePlus, LogOut, Minus, MoreHorizontal, Pencil, Trash2, Undo2, Users, X,
+  AlertCircle, ArrowDown, ArrowLeft, CornerUpLeft, EyeOff, FileText, ImagePlus, LogOut, Maximize2, Minus,
+  MoreHorizontal, Pencil, PictureInPicture2, SendHorizontal, Trash2, Undo2, Users, X,
 } from 'lucide-react'
-import { convApi, friendApi } from '@/api/endpoints'
-import type { ChatMessage } from '@/api/types'
+import { convApi } from '@/api/endpoints'
+import type { ChatMessage, MediaItem, MessageList } from '@/api/types'
 import { createChatClient, chatSend, chatRead, chatTyping } from '@/lib/chatSocket'
+import { normalizeWsMessage, wsConversationId } from '@/lib/chatMessage'
+import { useConversations } from '@/lib/conversations'
 import { useAuthStore } from '@/store/auth'
-import { useChatDock, type ChatDockState } from '@/store/chatDock'
+import { useChatDock } from '@/store/chatDock'
+import { useChatOutbox, type OutboxItem } from '@/store/chatOutbox'
 import { applyEmotes, insertAtCursor } from '@/lib/emote'
 import { uploadImages, validateImages } from '@/lib/upload'
 import { toast } from '@/lib/toast'
-import { Avatar, Badge, CardSkeleton, ErrorBox, mediaType, mediaUrl, Modal, Spinner, timeAgo , resolveMediaUrl } from '@/components/ui'
+import { Avatar, ErrorBox, mediaType, mediaUrl, Modal, resolveMediaUrl, Spinner } from '@/components/ui'
+import ChatMembersModal from '@/components/ChatMembersModal'
 import EmoteButton from '@/components/EmoteButton'
+import Lightbox from '@/components/Lightbox'
 
-// Modal quản lý thành viên nhóm: xem DS, thêm bạn bè, xoá, đổi vai trò
-function MembersModal({ cid, open, onClose }: { cid: number; open: boolean; onClose: () => void }) {
-  const me = useAuthStore((s) => s.user)
-  const qc = useQueryClient()
-  const [picked, setPicked] = useState<number[]>([])
+const PAGE_SIZE = 50
+const ACK_TIMEOUT = 10_000
+const GROUP_GAP = 10 * 60_000 // tin cách nhau quá 10 phút thì tách nhóm
 
-  const members = useQuery({
-    queryKey: ['conv-members', cid],
-    queryFn: () => convApi.members(cid),
-    enabled: open,
-  })
-  const friends = useQuery({
-    queryKey: ['friends-for-group'],
-    queryFn: () => friendApi.list(null, 50),
-    enabled: open,
-  })
+type Row = ChatMessage & { local?: OutboxItem }
 
-  const refresh = () => qc.invalidateQueries({ queryKey: ['conv-members', cid] })
-  const add = useMutation({
-    mutationFn: () => convApi.addMembers(cid, picked),
-    onSuccess: () => {
-      setPicked([])
-      refresh()
-      toast('Đã thêm thành viên', 'success')
-    },
-    onError: (e: Error) => toast(e.message, 'error'),
-  })
-  const remove = useMutation({
-    mutationFn: (uid: number) => convApi.removeMember(cid, uid),
-    onSuccess: refresh,
-    onError: (e: Error) => toast(e.message, 'error'),
-  })
-  const setRole = useMutation({
-    mutationFn: ({ uid, role }: { uid: number; role: 'ADMIN' | 'MEMBER' }) => convApi.setMemberRole(cid, uid, role),
-    onSuccess: refresh,
-    onError: (e: Error) => toast(e.message, 'error'),
-  })
+const time = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
 
-  const memberIds = new Set((members.data?.items ?? []).map((m) => m.user_id))
-  const candidates = (friends.data?.items ?? []).filter((f) => !memberIds.has(f.user_id))
+function dayLabel(iso: string) {
+  const d = new Date(iso)
+  const today = new Date()
+  const yesterday = new Date()
+  yesterday.setDate(today.getDate() - 1)
+  if (d.toDateString() === today.toDateString()) return 'Hôm nay'
+  if (d.toDateString() === yesterday.toDateString()) return 'Hôm qua'
+  return d.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })
+}
 
+// Gộp tin mới vào danh sách đang có theo message_id (bản mới ghi đè bản cũ)
+function mergeMessages(old: ChatMessage[], incoming: ChatMessage[]) {
+  const byId = new Map(old.map((m) => [m.message_id, m]))
+  for (const m of incoming) byId.set(m.message_id, m)
+  return [...byId.values()]
+}
+
+function IconBtn({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
-    <Modal open={open} onClose={onClose} title="Thành viên nhóm">
-      {members.isPending && <CardSkeleton />}
-      {members.isError && <ErrorBox error={members.error} onRetry={() => members.refetch()} />}
-      <div className="max-h-56 overflow-y-auto space-y-1">
-        {members.data?.items.map((m) => (
-          <div key={m.user_id} className="flex items-center gap-2.5 rounded-md px-2 py-1.5">
-            <Avatar src={m.avatar_url} name={m.full_name} size={30} />
-            <span className="text-sm flex-1 truncate">{m.full_name}</span>
-            {m.role === 'ADMIN' && <Badge tone="primary">Trưởng nhóm</Badge>}
-            {m.user_id !== me?.user_id && (
-              <div className="flex gap-1">
-                <button
-                  className="btn-ghost !p-1 text-xs"
-                  title={m.role === 'ADMIN' ? 'Hạ vai trò' : 'Đặt trưởng nhóm'}
-                  onClick={() => setRole.mutate({ uid: m.user_id, role: m.role === 'ADMIN' ? 'MEMBER' : 'ADMIN' })}
-                >
-                  {m.role === 'ADMIN' ? 'Hạ' : 'Admin'}
-                </button>
-                <button
-                  className="btn-ghost !p-1 text-xs text-danger"
-                  title="Xoá khỏi nhóm"
-                  onClick={() => remove.mutate(m.user_id)}
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-
-      <div>
-        <label className="label">Thêm bạn bè vào nhóm ({picked.length})</label>
-        <div className="max-h-40 overflow-y-auto space-y-0.5">
-          {candidates.map((f) => (
-            <label key={f.user_id} className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-hoverBg cursor-pointer">
-              <input
-                type="checkbox"
-                checked={picked.includes(f.user_id)}
-                onChange={() => setPicked((p) => (p.includes(f.user_id) ? p.filter((x) => x !== f.user_id) : [...p, f.user_id]))}
-              />
-              <Avatar src={f.avatar_url} name={f.full_name} size={26} />
-              <span className="text-sm truncate">{f.full_name}</span>
-            </label>
-          ))}
-          {friends.isSuccess && candidates.length === 0 && (
-            <p className="text-xs text-textMuted px-2 py-2">Tất cả bạn bè đã ở trong nhóm.</p>
-          )}
-        </div>
-      </div>
-      <div className="flex justify-end gap-2">
-        <button className="btn-ghost" onClick={onClose}>Đóng</button>
-        <button className="btn-primary" disabled={picked.length === 0 || add.isPending} onClick={() => add.mutate()}>
-          {add.isPending ? 'Đang thêm...' : 'Thêm vào nhóm'}
-        </button>
-      </div>
-    </Modal>
+    <button
+      type="button"
+      className="w-9 h-9 rounded-full text-primary hover:bg-hoverBg flex items-center justify-center shrink-0 transition-colors duration-150"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+    >
+      {children}
+    </button>
   )
 }
 
-function normalizeWsMessage(payload: unknown): ChatMessage | null {
-  const p = payload as Record<string, any>
-  if (!p) return null
-  // WsMessageBroadcastDto có thể snake_case hoặc camelCase.
-  // Verified live qua probe WS thật 2026-12: sender lồng trong object
-  // sender:{user_id, full_name, avatar_url, frame_url} — KHÔNG phải flat sender_id/sender_name.
-  const sender = (p.sender && typeof p.sender === 'object' ? p.sender : {}) as Record<string, any>
-  const id = Number(p.message_id ?? p.messageId)
-  if (!id || Number.isNaN(id)) return null
-  return {
-    message_id: id,
-    sender_id: Number(p.sender_id ?? p.senderId ?? sender.user_id ?? sender.userId ?? 0),
-    sender_name: String(p.sender_name ?? p.senderName ?? sender.full_name ?? sender.fullName ?? ''),
-    avatar_url: String(p.avatar_url ?? p.avatarUrl ?? sender.avatar_url ?? sender.avatarUrl ?? ''),
-    frame_url: String(p.frame_url ?? p.frameUrl ?? sender.frame_url ?? sender.frameUrl ?? ''),
-    content: String(p.content ?? ''),
-    message_type: (p.message_type ?? p.messageType ?? 'TEXT') as ChatMessage['message_type'],
-    media_urls: (p.media_urls ?? p.mediaUrls ?? []) as ChatMessage['media_urls'],
-    reply_to_message: (() => {
-      const r = p.reply_to_message ?? p.replyToMessage
-      return r && typeof r === 'object'
-        ? {
-            message_id: Number(r.message_id ?? r.messageId ?? 0),
-            sender_id: Number(r.sender_id ?? r.senderId ?? 0),
-            sender_name: String(r.sender_name ?? r.senderName ?? ''),
-            content_preview: String(r.content_preview ?? r.contentPreview ?? ''),
-          }
-        : null
-    })(),
-    created_at: String(p.created_at ?? p.createdAt ?? new Date().toISOString()),
-    edited: Boolean(p.edited),
-    revoked: Boolean(p.revoked),
+function MessageMedia({ media, onOpen }: { media: MediaItem | string; onOpen: (url: string) => void }) {
+  const url = resolveMediaUrl(mediaUrl(media)) ?? ''
+  const type = mediaType(media)
+  if (type === 'VIDEO') {
+    return <video src={url} controls preload="metadata" className="max-h-72 max-w-full rounded-2xl bg-black" />
   }
+  if (type === 'DOCUMENT') {
+    return (
+      <a href={url} target="_blank" rel="noreferrer" className="bubble-in px-3 py-2 text-sm flex items-center gap-2 hover:underline">
+        <FileText size={16} /> Tệp đính kèm
+      </a>
+    )
+  }
+  return (
+    <button type="button" onClick={() => onOpen(url)} aria-label="Xem ảnh">
+      <img src={url} alt="Ảnh trong tin nhắn" className="max-h-72 max-w-full rounded-2xl border border-border object-cover" />
+    </button>
+  )
 }
 
-// Khung chat dùng chung: trang /messages 3 cột, cửa sổ nổi, trang /messages/:id
+// Khung chat dùng chung cho trang /messages/:id ("page") và cửa sổ nổi ("dock").
+// Nơi gọi phải đặt key={conversationId} để nháp/trả lời/ảnh không lẫn sang hội thoại khác.
 export default function ChatThread({
   conversationId,
-  compact = false,
+  variant = 'page',
   onClose,
+  onMinimize,
   onExpand,
 }: {
   conversationId: number
-  compact?: boolean
+  variant?: 'page' | 'dock'
   onClose?: () => void
+  onMinimize?: () => void
   onExpand?: () => void
 }) {
+  const dock = variant === 'dock'
   const navigate = useNavigate()
   const me = useAuthStore((s) => s.user)
+  const myId = me?.user_id ?? 0
   const qc = useQueryClient()
-  const openDock = useChatDock((s: ChatDockState) => s.open)
+  const openDock = useChatDock((s) => s.open)
+  const outbox = useChatOutbox((s) => s.items)
+
   const [convMenu, setConvMenu] = useState(false)
   const [renameOpen, setRenameOpen] = useState(false)
   const [membersOpen, setMembersOpen] = useState(false)
@@ -176,172 +111,376 @@ export default function ChatThread({
   const [text, setText] = useState('')
   const [connected, setConnected] = useState(false)
   const [peerTyping, setPeerTyping] = useState(false)
-  const [wsError, setWsError] = useState(false)
   const [menuFor, setMenuFor] = useState<number | null>(null)
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
   const [imgFile, setImgFile] = useState<File | null>(null)
-  const [sending, setSending] = useState(false)
-  const clientRef = useRef<Client | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const imgInputRef = useRef<HTMLInputElement>(null)
-  const bottomRef = useRef<HTMLDivElement>(null)
-  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [lightbox, setLightbox] = useState<string | null>(null)
+  const [atBottom, setAtBottom] = useState(true)
+  const [loadingOlder, setLoadingOlder] = useState(false)
 
+  const clientRef = useRef<Client | null>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const imgInputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const atBottomRef = useRef(true)
+  const lastTop = useRef(0)
+  const keepOffset = useRef<number | null>(null)
+  const peerTypingTimer = useRef<ReturnType<typeof setTimeout>>()
+  const myTypingTimer = useRef<ReturnType<typeof setTimeout>>()
+  const lastTypingSent = useRef(0)
+  const lastRead = useRef(0)
+
+  const queryKey = useMemo(() => ['messages', conversationId], [conversationId])
   const history = useQuery({
-    queryKey: ['messages', conversationId],
-    queryFn: () => convApi.messages(conversationId!, null, 50),
-    enabled: !!conversationId,
+    queryKey,
+    queryFn: () => convApi.messages(conversationId, null, PAGE_SIZE),
   })
 
-  // STOMP: nhận tin nhắn realtime + typing
+  const patchMessages = useCallback(
+    (fn: (list: ChatMessage[]) => ChatMessage[]) =>
+      qc.setQueryData<MessageList>(queryKey, (old) => (old ? { ...old, messages: fn(old.messages ?? []) } : old)),
+    [qc, queryKey],
+  )
+
+  // Kéo trang mới nhất rồi gộp vào cache (không làm mất các tin cũ đã cuộn tải)
+  const syncLatest = useCallback(async () => {
+    const latest = await convApi.messages(conversationId, null, PAGE_SIZE)
+    const list = latest.messages ?? []
+    patchMessages((old) => mergeMessages(old, list))
+    useChatOutbox.getState().reconcile(conversationId, myId, list)
+  }, [conversationId, myId, patchMessages])
+
+  // Đẩy các tin đang chờ của hội thoại này lên server
+  const flush = useCallback(() => {
+    const c = clientRef.current
+    if (!c?.connected) return
+    const box = useChatOutbox.getState()
+    for (const it of box.items) {
+      if (it.conversationId !== conversationId || it.userId !== myId || it.status !== 'queued') continue
+      try {
+        chatSend(c, {
+          conversation_id: conversationId,
+          content: it.content,
+          message_type: it.mediaUrls.length ? 'IMAGE' : 'TEXT',
+          ...(it.mediaUrls.length ? { media_urls: it.mediaUrls, mediaUrls: it.mediaUrls } : {}),
+          ...(it.replyTo ? { reply_to_message_id: it.replyTo.message_id } : {}),
+        })
+        box.patch(it.localId, { status: 'sending', sentAt: Date.now() })
+      } catch {
+        return // socket vừa rớt — giữ nguyên trong hàng đợi, lần nối sau gửi tiếp
+      }
+    }
+  }, [conversationId, myId])
+
   useEffect(() => {
-    if (!conversationId) return
+    let alive = true
+    let everConnected = false
+
+    const receive = (payload: unknown) => {
+      const m = normalizeWsMessage(payload)
+      if (!m) return
+      qc.invalidateQueries({ queryKey: ['conversations'] })
+      const cid = wsConversationId(payload)
+      if (cid === conversationId) {
+        patchMessages((old) => {
+          const had = old.find((x) => x.message_id === m.message_id)
+          if (had) return m.revoked ? old.map((x) => (x === had ? { ...x, revoked: true } : x)) : old
+          return [...old, m]
+        })
+        setPeerTyping(false)
+      } else if (cid === null) {
+        // /user/queue nhận tin của MỌI hội thoại; không rõ thuộc đâu thì hỏi lại server thay vì đoán
+        syncLatest().catch(() => {})
+      }
+    }
+
     const client = createChatClient(
       {
         onConnect: () => {
+          if (!alive) return
           setConnected(true)
-          setWsError(false)
+          flush()
+          // Bù các tin lỡ mất trong lúc rớt mạng
+          if (everConnected) syncLatest().catch(() => {})
+          everConnected = true
         },
-        onDisconnect: () => setConnected(false),
-        onError: () => setWsError(true),
-        onMessage: (payload) => {
-          const m = normalizeWsMessage(payload)
-          if (m) {
-            qc.setQueryData(['messages', conversationId], (old: any) => {
-              if (!old) return old
-              if (old.messages?.some((x: ChatMessage) => x.message_id === m.message_id)) return old
-              return { ...old, messages: [...(old.messages ?? []), m] }
-            })
-          }
-          qc.invalidateQueries({ queryKey: ['conversations'] })
-        },
-        onTyping: (payload) => {
-          const p = payload as Record<string, any>
-          if (p && (p.is_typing ?? p.isTyping)) {
-            setPeerTyping(true)
-            if (typingTimer.current) clearTimeout(typingTimer.current)
-            typingTimer.current = setTimeout(() => setPeerTyping(false), 3000)
-          }
+        onDisconnect: () => alive && setConnected(false),
+        onMessage: (p) => alive && receive(p),
+        onTopic: (payload) => {
+          if (!alive) return
+          const p = (payload ?? {}) as Record<string, any>
+          const typing = p.is_typing ?? p.isTyping
+          if (typing === undefined) return receive(payload) // tin nhắn nhóm
+          const uid = Number(p.user_id ?? p.userId ?? p.sender?.user_id ?? 0)
+          if (uid === myId) return
+          clearTimeout(peerTypingTimer.current)
+          setPeerTyping(!!typing)
+          if (typing) peerTypingTimer.current = setTimeout(() => setPeerTyping(false), 4000)
         },
       },
       conversationId,
     )
     clientRef.current = client
     return () => {
-      client.deactivate()
+      alive = false
+      clearTimeout(peerTypingTimer.current)
+      clearTimeout(myTypingTimer.current)
+      void client.deactivate()
       clientRef.current = null
     }
-  }, [conversationId, qc])
+  }, [conversationId, myId, qc, flush, patchMessages, syncLatest])
 
-  const messages = useMemo(() => {
-    const list = history.data?.messages ?? []
-    return [...list].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
-  }, [history.data])
+  const messages = useMemo(
+    () => [...(history.data?.messages ?? [])].sort((a, b) => a.message_id - b.message_id),
+    [history.data],
+  )
+  const lastId = messages[messages.length - 1]?.message_id ?? 0
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-    // Đánh dấu đã đọc tới tin cuối
-    const last = messages[messages.length - 1]
-    if (last && clientRef.current?.connected) {
-      try {
-        chatRead(clientRef.current, Number(conversationId), last.message_id)
-      } catch {
-        // bỏ qua
-      }
+    useChatOutbox.getState().reconcile(conversationId, myId, messages)
+  }, [messages, conversationId, myId])
+
+  const pending = useMemo(
+    () => outbox.filter((x) => x.conversationId === conversationId && x.userId === myId),
+    [outbox, conversationId, myId],
+  )
+
+  // Quá hạn mà server chưa phát lại tin: kiểm tra lịch sử, vẫn không có thì báo lỗi để người dùng gửi lại
+  const hasSending = pending.some((x) => x.status === 'sending')
+  useEffect(() => {
+    if (!hasSending) return
+    let busy = false
+    const t = setInterval(async () => {
+      const late = () =>
+        useChatOutbox.getState().items.filter(
+          (x) => x.conversationId === conversationId && x.status === 'sending' && Date.now() - x.sentAt > ACK_TIMEOUT,
+        )
+      const ids = late().map((x) => x.localId)
+      if (busy || ids.length === 0) return
+      busy = true
+      await syncLatest().catch(() => {})
+      for (const x of late()) if (ids.includes(x.localId)) useChatOutbox.getState().patch(x.localId, { status: 'failed' })
+      busy = false
+    }, 1000)
+    return () => clearInterval(t)
+  }, [hasSending, conversationId, syncLatest])
+
+  const rows: Row[] = useMemo(
+    () => [
+      ...messages,
+      ...pending.map((it, i) => ({
+        message_id: -(i + 1),
+        sender_id: myId,
+        sender_name: '',
+        avatar_url: '',
+        frame_url: '',
+        content: it.content,
+        message_type: it.mediaUrls.length ? ('IMAGE' as const) : ('TEXT' as const),
+        media_urls: it.mediaUrls as unknown as MediaItem[],
+        reply_to_message: it.replyTo,
+        created_at: it.createdAt,
+        edited: false,
+        revoked: false,
+        local: it,
+      })),
+    ],
+    [messages, pending, myId],
+  )
+
+  // ---- Cuộn: chỉ bám đáy khi người dùng đang ở đáy; tải tin cũ thì giữ nguyên vị trí đọc ----
+  const scrollToBottom = useCallback((smooth = false) => {
+    const el = listRef.current
+    el?.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
+  }, [])
+  useLayoutEffect(() => {
+    const el = listRef.current
+    if (!el) return
+    if (keepOffset.current !== null) {
+      el.scrollTop = el.scrollHeight - keepOffset.current
+      keepOffset.current = null
+    } else if (atBottomRef.current) scrollToBottom()
+  }, [rows, peerTyping, history.isPending, scrollToBottom])
+
+  function onScroll() {
+    const el = listRef.current
+    if (!el) return
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+    // Chỉ rời đáy khi người dùng thật sự cuộn LÊN — ảnh tải xong làm nội dung cao thêm không tính
+    const v = near || (atBottomRef.current && el.scrollTop >= lastTop.current)
+    lastTop.current = el.scrollTop
+    atBottomRef.current = v
+    setAtBottom(v)
+  }
+
+  const stickToBottom = () => {
+    if (atBottomRef.current) scrollToBottom()
+  }
+
+  async function loadOlder() {
+    const oldest = messages[0]?.message_id
+    if (!oldest || loadingOlder) return
+    setLoadingOlder(true)
+    try {
+      const page = await convApi.messages(conversationId, history.data?.pagination?.after ?? oldest, PAGE_SIZE)
+      const el = listRef.current
+      keepOffset.current = el ? el.scrollHeight - el.scrollTop : null
+      qc.setQueryData<MessageList>(queryKey, (old) =>
+        old ? { ...old, pagination: page.pagination, messages: mergeMessages(page.messages ?? [], old.messages ?? []) } : old,
+      )
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Không tải được tin cũ', 'error')
+    } finally {
+      setLoadingOlder(false)
     }
-  }, [messages, conversationId])
+  }
 
-  // Meta hội thoại (type DIRECT/GROUP) lấy từ cache danh sách
-  const convMeta = qc
-    .getQueryData<{ pages: { items: { conversation_id: number; type: string; display_name: string; display_avatar_url?: string }[] }[] }>(['conversations'])
-    ?.pages.flatMap((p) => p.items)
-    .find((c) => c.conversation_id === conversationId)
-  const isGroup = convMeta?.type === 'GROUP'
+  // Đánh dấu đã đọc tới tin cuối (cả khi socket nối xong sau lịch sử)
+  useEffect(() => {
+    const c = clientRef.current
+    if (!connected || !c?.connected || !lastId || lastRead.current === lastId) return
+    try {
+      chatRead(c, conversationId, lastId)
+      lastRead.current = lastId
+      qc.invalidateQueries({ queryKey: ['conversations'] })
+    } catch {
+      // rớt socket — lần nối sau gửi lại
+    }
+  }, [connected, lastId, conversationId, qc])
 
-  // Rời/ẩn xong thì đóng dock hoặc quay về danh sách
+  // Ô nhập tự giãn tối đa ~5 dòng
+  useLayoutEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`
+  }, [text])
+
+  const imgPreview = useMemo(() => (imgFile ? URL.createObjectURL(imgFile) : null), [imgFile])
+  useEffect(() => () => void (imgPreview && URL.revokeObjectURL(imgPreview)), [imgPreview])
+
+  const conversations = useConversations()
+  const conv = conversations.data?.pages.flatMap((p) => p.items).find((c) => c.conversation_id === conversationId)
+  const isGroup = (conv?.type ?? history.data?.conversation_type) === 'GROUP'
+  const peer = messages.find((m) => m.sender_id && m.sender_id !== myId)
+  const title = conv?.display_name || (!isGroup && peer?.sender_name) || 'Trò chuyện'
+  const avatar = conv?.display_avatar_url || (!isGroup ? peer?.avatar_url : undefined)
+
   const afterLeave = () => {
+    qc.invalidateQueries({ queryKey: ['conversations'] })
     if (onClose) onClose()
     else navigate('/messages')
   }
-
-  // Ẩn hội thoại vào kho bí mật / rời nhóm
+  const onError = (e: Error) => toast(e.message, 'error')
   const hideConv = useMutation({
-    mutationFn: (cid: number) => convApi.hide(cid),
+    mutationFn: () => convApi.hide(conversationId),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['conversations'] })
       toast('Đã ẩn cuộc trò chuyện', 'success')
       afterLeave()
     },
-    onError: (e: Error) => toast(e.message, 'error'),
+    onError,
   })
   const leaveConv = useMutation({
-    mutationFn: (cid: number) => convApi.leave(cid),
+    mutationFn: () => convApi.leave(conversationId),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['conversations'] })
       toast('Đã rời nhóm', 'success')
       afterLeave()
     },
-    onError: (e: Error) => toast(e.message, 'error'),
+    onError,
   })
   const renameConv = useMutation({
-    mutationFn: (body: { name: string }) => convApi.updateConv(conversationId!, body),
+    mutationFn: (name: string) => convApi.updateConv(conversationId, { name }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['conversations'] })
       setRenameOpen(false)
       toast('Đã đổi tên nhóm', 'success')
     },
-    onError: (e: Error) => toast(e.message, 'error'),
+    onError,
   })
-
-  // Thu hồi (EVERYONE) hoặc xoá phía mình (ME) qua DELETE /messages/{id}?scope=
+  // Thu hồi (EVERYONE) hoặc xoá phía mình (ME)
   const delMsg = useMutation({
     mutationFn: ({ id, scope }: { id: number; scope: 'ME' | 'EVERYONE' }) => convApi.deleteMessage(id, scope),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['messages', conversationId] }),
-    onError: (e: Error) => toast(e.message, 'error'),
+    onSuccess: (_, { id, scope }) => {
+      patchMessages((old) =>
+        scope === 'ME'
+          ? old.filter((m) => m.message_id !== id)
+          : old.map((m) => (m.message_id === id ? { ...m, revoked: true } : m)),
+      )
+      qc.invalidateQueries({ queryKey: ['conversations'] })
+    },
+    onError,
   })
 
-  function onTyping(v: string) {
-    setText(v)
+  function sendTyping(on: boolean) {
     const c = clientRef.current
-    if (c?.connected && conversationId) {
-      try {
-        chatTyping(c, Number(conversationId), true)
-      } catch {
-        // bỏ qua
-      }
+    if (!c?.connected) return
+    try {
+      chatTyping(c, conversationId, on)
+    } catch {
+      // chỉ là tín hiệu phụ — bỏ qua
     }
+  }
+  function stopTyping() {
+    clearTimeout(myTypingTimer.current)
+    if (lastTypingSent.current) sendTyping(false)
+    lastTypingSent.current = 0
+  }
+  function onType(v: string) {
+    setText(v)
+    if (!v) return stopTyping()
+    if (Date.now() - lastTypingSent.current > 2000) {
+      sendTyping(true)
+      lastTypingSent.current = Date.now()
+    }
+    clearTimeout(myTypingTimer.current)
+    myTypingTimer.current = setTimeout(stopTyping, 3000)
   }
 
   async function send() {
-    const content = text.trim()
-    if ((!content && !imgFile) || !conversationId || sending) return
-    const c = clientRef.current
-    if (!c?.connected) {
-      setWsError(true)
-      return
-    }
-    setSending(true)
-    try {
-      // Có ảnh: upload trước qua media pipeline (purpose CHAT) rồi gửi message_type IMAGE kèm media_urls
-      let mediaUrls: string[] = []
-      if (imgFile) {
+    const content = applyEmotes(text.trim()).trim()
+    if ((!content && !imgFile) || uploading) return
+    let mediaUrls: string[] = []
+    if (imgFile) {
+      setUploading(true)
+      try {
         mediaUrls = await uploadImages([imgFile], 'CHAT')
+      } catch (e) {
+        toast(e instanceof Error ? e.message : 'Không gửi được ảnh', 'error')
+        return
+      } finally {
+        setUploading(false)
       }
-      chatSend(c, {
-        conversation_id: Number(conversationId),
-        content: applyEmotes(content),
-        message_type: imgFile ? 'IMAGE' : 'TEXT',
-        ...(mediaUrls.length ? { media_urls: mediaUrls, mediaUrls } : {}),
-        ...(replyTo ? { reply_to_message_id: replyTo.message_id } : {}),
-      })
-      setText('')
-      setImgFile(null)
-      setReplyTo(null)
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Không gửi được ảnh', 'error')
-    } finally {
-      setSending(false)
     }
+    useChatOutbox.getState().add({
+      localId: crypto.randomUUID(),
+      userId: myId,
+      conversationId,
+      content,
+      mediaUrls,
+      replyTo: replyTo && {
+        message_id: replyTo.message_id,
+        sender_id: replyTo.sender_id ?? 0,
+        sender_name: replyTo.sender_name,
+        content_preview: replyTo.content || 'Ảnh',
+      },
+      createdAt: new Date().toISOString(),
+      afterId: lastId,
+      status: 'queued',
+      sentAt: 0,
+    })
+    setText('')
+    setImgFile(null)
+    setReplyTo(null)
+    stopTyping()
+    atBottomRef.current = true
+    setAtBottom(true)
+    flush()
+    inputRef.current?.focus()
+  }
+
+  function retry(it: OutboxItem) {
+    useChatOutbox.getState().patch(it.localId, { status: 'queued' })
+    flush()
   }
 
   function pickImage(f: File | undefined) {
@@ -351,319 +490,336 @@ export default function ChatThread({
     else setImgFile(f)
   }
 
-  if (history.isPending) return <Spinner />
-  const lastOwnId = [...messages].reverse().find((m) => m.sender_id === me?.user_id)?.message_id
+  const menuItem = (icon: ReactNode, label: string, run: () => void, danger = false) => (
+    <button
+      type="button"
+      className={`dropdown-item w-full !text-sm ${danger ? 'text-danger' : ''}`}
+      onClick={() => {
+        setConvMenu(false)
+        setMenuFor(null)
+        run()
+      }}
+    >
+      {icon}
+      {label}
+    </button>
+  )
+
+  const subtitle = peerTyping
+    ? 'Đang soạn tin...'
+    : !connected
+      ? 'Đang kết nối...'
+      : isGroup
+        ? `Nhóm${conv ? ` · ${conv.member_count} thành viên` : ''}`
+        : 'Trò chuyện trực tiếp'
+  const canSend = !uploading && (!!text.trim() || !!imgFile)
+  const lastOwnIdx = rows.reduce((acc, m, i) => (m.sender_id === myId && !m.revoked ? i : acc), -1)
 
   return (
-    <div className={`flex flex-col h-full min-h-0 ${compact ? '' : 'card !p-0'}`}>
-      {/* Header Messenger: avatar + chấm online + tên, nút ⋯ (và thu nhỏ/mở/đóng khi dock) */}
-      <div className="px-3 py-2 border-b border-border flex items-center gap-2 shrink-0">
-        {!compact && (
-          <button
-            className="w-9 h-9 rounded-full hover:bg-hoverBg flex items-center justify-center text-textMuted lg:hidden"
-            onClick={() => navigate('/messages')}
-            aria-label="Quay lại tin nhắn"
-          >
-            <X size={17} />
-          </button>
-        )}
-        <div className="relative shrink-0">
-          <Avatar src={convMeta?.display_avatar_url} name={convMeta?.display_name ?? '?'} size={36} />
-          {connected && (
-            <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-success border-2 border-surface" />
-          )}
-        </div>
-        <div className="flex-1 min-w-0 leading-tight">
-          <div className="font-semibold truncate text-[15px]">{convMeta?.display_name ?? 'Trò chuyện'}</div>
-          <div className={`text-[11px] ${connected ? 'text-success' : 'text-textMuted'}`}>
-            {connected ? 'Đang hoạt động' : wsError ? 'Lỗi kết nối realtime' : 'Đang kết nối...'}
+    <div className="flex flex-col h-full min-h-0 bg-surface">
+      <header className={`border-b border-border flex items-center gap-2 shrink-0 ${dock ? 'px-2 py-1.5' : 'px-3 sm:px-4 py-2.5'}`}>
+        {!dock && (
+          <div className="lg:hidden -ml-1">
+            <IconBtn label="Quay lại danh sách" onClick={() => navigate('/messages')}>
+              <ArrowLeft size={20} />
+            </IconBtn>
           </div>
+        )}
+        <Avatar src={avatar} name={title} size={dock ? 34 : 40} />
+        <div className="flex-1 min-w-0 leading-tight">
+          <div className="font-semibold truncate">{title}</div>
+          <div className={`text-xs truncate ${peerTyping ? 'text-primary' : 'text-textMuted'}`} aria-live="polite">{subtitle}</div>
         </div>
-        {!compact && (
-          <button
-            className="w-8 h-8 rounded-full text-textMuted hover:bg-hoverBg flex items-center justify-center"
-            title="Mở cửa sổ chat nổi"
-            onClick={() => {
-              openDock(conversationId)
-              navigate('/messages')
-            }}
-          >
-            <Expand size={16} />
-          </button>
+        {!dock && (
+          <div className="hidden lg:block">
+            <IconBtn
+              label="Mở cửa sổ chat nổi"
+              onClick={() => {
+                openDock(conversationId)
+                navigate('/')
+              }}
+            >
+              <PictureInPicture2 size={18} />
+            </IconBtn>
+          </div>
         )}
         <div className="relative">
-          <button
-            className="w-8 h-8 rounded-full flex items-center justify-center text-textMuted hover:bg-hoverBg"
-            onClick={() => setConvMenu((v) => !v)}
-            aria-label="Tuỳ chọn hội thoại"
-          >
-            <MoreHorizontal size={17} />
-          </button>
+          <IconBtn label="Tuỳ chọn hội thoại" onClick={() => setConvMenu((v) => !v)}>
+            <MoreHorizontal size={18} />
+          </IconBtn>
           {convMenu && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setConvMenu(false)} />
-              <div className="dropdown absolute right-0 top-full z-20 !p-1 w-52">
-                {isGroup && (
-                  <button
-                    className="dropdown-item w-full text-sm"
-                    onClick={() => {
-                      setConvMenu(false)
-                      setMembersOpen(true)
-                    }}
-                  >
-                    <Users size={14} />Thành viên nhóm
-                  </button>
-                )}
-                {isGroup && (
-                  <button
-                    className="dropdown-item w-full text-sm"
-                    onClick={() => {
-                      setConvMenu(false)
-                      setNewName(convMeta?.display_name ?? '')
-                      setRenameOpen(true)
-                    }}
-                  >
-                    <Pencil size={14} />Đổi tên nhóm
-                  </button>
-                )}
-                <button
-                  className="dropdown-item w-full text-sm"
-                  onClick={() => {
-                    setConvMenu(false)
-                    hideConv.mutate(conversationId!)
-                  }}
-                >
-                  <EyeOff size={14} />Ẩn vào kho bí mật
-                </button>
-                {isGroup && (
-                  <button
-                    className="dropdown-item w-full text-sm text-danger"
-                    onClick={() => {
-                      setConvMenu(false)
-                      leaveConv.mutate(conversationId!)
-                    }}
-                  >
-                    <LogOut size={14} />Rời nhóm
-                  </button>
-                )}
+              <div className="dropdown absolute right-0 top-full mt-1 z-20 !p-1 w-52">
+                {isGroup && menuItem(<Users size={15} />, 'Thành viên nhóm', () => setMembersOpen(true))}
+                {isGroup &&
+                  menuItem(<Pencil size={15} />, 'Đổi tên nhóm', () => {
+                    setNewName(conv?.display_name ?? '')
+                    setRenameOpen(true)
+                  })}
+                {menuItem(<EyeOff size={15} />, 'Ẩn vào kho bí mật', () => hideConv.mutate())}
+                {isGroup && menuItem(<LogOut size={15} />, 'Rời nhóm', () => leaveConv.mutate(), true)}
               </div>
             </>
           )}
         </div>
-        {onExpand && (
-          <button
-            className="w-8 h-8 rounded-full text-textMuted hover:bg-hoverBg flex items-center justify-center"
-            title="Mở toàn trang"
-            onClick={onExpand}
-          >
-            <Expand size={16} />
-          </button>
-        )}
-        {onClose && (
-          <button
-            className="w-8 h-8 rounded-full text-textMuted hover:bg-hoverBg flex items-center justify-center"
-            aria-label="Đóng chat"
-            onClick={onClose}
-          >
-            <Minus size={16} />
-          </button>
-        )}
-      </div>
+        {onExpand && <IconBtn label="Mở toàn trang" onClick={onExpand}><Maximize2 size={16} /></IconBtn>}
+        {onMinimize && <IconBtn label="Thu nhỏ" onClick={onMinimize}><Minus size={18} /></IconBtn>}
+        {onClose && <IconBtn label="Đóng chat" onClick={onClose}><X size={18} /></IconBtn>}
+      </header>
 
-      <div className={`flex-1 overflow-y-auto fb-scroll ${compact ? 'p-2' : 'p-4'} space-y-0`}>
-        {history.isError && <ErrorBox error={history.error} onRetry={() => history.refetch()} />}
-        {messages.map((m, i) => {
-          const mine = m.sender_id === me?.user_id
-          // Gom nhóm tin liên tiếp cùng người gửi: chỉ tin cuối nhóm hiện avatar + bo góc nhỏ
-          const prev = messages[i - 1]
-          const next = messages[i + 1]
-          const prevSame = !!prev && prev.sender_id === m.sender_id && !prev.revoked && !m.revoked
-          const nextSame = !!next && next.sender_id === m.sender_id && !m.revoked && !next.revoked
-          if (m.revoked) {
+      <div className="relative flex-1 min-h-0">
+        <div ref={listRef} onScroll={onScroll} onLoadCapture={stickToBottom} onLoadedMetadataCapture={stickToBottom} className={`h-full overflow-y-auto overflow-x-hidden fb-scroll py-3 ${dock ? 'px-2' : 'px-3 sm:px-5'}`}>
+          {history.isPending && <Spinner label="Đang tải tin nhắn..." />}
+          {history.isError && <ErrorBox error={history.error} onRetry={() => history.refetch()} />}
+          {history.data?.pagination?.has_next && (
+            <div className="flex justify-center pb-2">
+              <button className="btn-ghost !text-xs !py-1.5 !rounded-full" disabled={loadingOlder} onClick={loadOlder}>
+                {loadingOlder ? 'Đang tải...' : 'Xem tin nhắn cũ hơn'}
+              </button>
+            </div>
+          )}
+          {history.isSuccess && rows.length === 0 && (
+            <div className="h-full flex flex-col items-center justify-center gap-2 text-center px-6">
+              <Avatar src={avatar} name={title} size={dock ? 56 : 72} />
+              <div className="font-semibold">{title}</div>
+              <p className="text-sm text-textMuted">Chưa có tin nhắn. Gửi lời chào để bắt đầu.</p>
+            </div>
+          )}
+
+          {rows.map((m, i) => {
+            const mine = m.sender_id === myId
+            const prev = rows[i - 1]
+            const next = rows[i + 1]
+            const near = (a?: Row, b?: Row) =>
+              !!a && !!b && a.sender_id === b.sender_id && !a.revoked && !b.revoked &&
+              Math.abs(+new Date(b.created_at) - +new Date(a.created_at)) < GROUP_GAP &&
+              new Date(a.created_at).toDateString() === new Date(b.created_at).toDateString()
+            const prevSame = near(prev, m)
+            const nextSame = near(m, next)
+            const newDay = !prev || new Date(prev.created_at).toDateString() !== new Date(m.created_at).toDateString()
+            const corner = mine
+              ? `${prevSame ? 'rounded-tr-md' : ''} ${nextSame ? 'rounded-br-md' : ''}`
+              : `${prevSame ? 'rounded-tl-md' : ''} ${nextSame ? 'rounded-bl-md' : ''}`
+            const menuUp = i > 2 && i >= rows.length - 3
+            const reply = m.reply_to_message
+
+            const day = newDay && (
+              <div className="text-center text-xs font-medium text-textMuted py-3 first-letter:uppercase">{dayLabel(m.created_at)}</div>
+            )
+            // Thông báo hệ thống (thêm/rời nhóm...): dòng giữa khung, không phải tin của ai
+            if (m.message_type === 'SYSTEM') {
+              return (
+                <div key={m.message_id}>
+                  {day}
+                  <div className="text-center text-xs text-textMuted px-6 py-2">{m.content}</div>
+                </div>
+              )
+            }
+
             return (
-              <div key={m.message_id} className={`text-xs italic text-textMuted ${mine ? 'text-right' : ''} ${prevSame ? 'mt-0.5' : 'mt-2.5'}`}>
-                Tin nhắn đã bị thu hồi
+              <div key={m.local?.localId ?? m.message_id}>
+                {day}
+                <div className={`flex gap-2 group items-end ${mine ? 'justify-end' : ''} ${prevSame ? 'mt-0.5' : 'mt-3'}`}>
+                  {!mine && (nextSame ? <span className="w-7 shrink-0" /> : <Avatar src={m.avatar_url} name={m.sender_name} size={28} />)}
+                  <div className={`flex flex-col min-w-0 max-w-[75%] ${dock ? '' : 'lg:max-w-[60%]'} ${mine ? 'items-end' : 'items-start'}`}>
+                    {isGroup && !mine && !prevSame && (
+                      <span className="text-xs text-textMuted px-3 mb-0.5">{m.sender_name}</span>
+                    )}
+                    {m.revoked ? (
+                      <div className="rounded-[18px] border border-border px-3 py-1.5 text-sm italic text-textMuted">Tin nhắn đã được thu hồi</div>
+                    ) : (
+                      <>
+                        {reply && (
+                          <div className="max-w-full rounded-2xl bg-hoverBg text-textMuted text-xs px-3 pt-1.5 pb-3 -mb-2">
+                            <div className="font-semibold truncate">{reply.sender_id === myId ? 'Bạn' : reply.sender_name}</div>
+                            <div className="truncate">{reply.content_preview}</div>
+                          </div>
+                        )}
+                        {m.content && (
+                          <div
+                            className={`${mine ? 'bubble-out' : 'bubble-in'} ${corner} relative max-w-full px-3 py-2 leading-snug whitespace-pre-wrap [overflow-wrap:anywhere] ${
+                              m.local ? 'opacity-70' : ''
+                            }`}
+                            title={time(m.created_at)}
+                          >
+                            {m.content}
+                          </div>
+                        )}
+                        {(m.media_urls ?? []).map((media, k) => (
+                          <div key={k} className={`relative ${m.content || k ? 'mt-1' : ''} ${m.local ? 'opacity-70' : ''}`}>
+                            <MessageMedia media={media} onOpen={setLightbox} />
+                          </div>
+                        ))}
+                      </>
+                    )}
+                    {m.local?.status === 'failed' ? (
+                      <div className="flex items-center gap-2 text-xs text-danger mt-1">
+                        <AlertCircle size={13} /> Chưa gửi được
+                        <button className="font-semibold underline" onClick={() => retry(m.local!)}>Gửi lại</button>
+                        <button className="underline" onClick={() => useChatOutbox.getState().remove(m.local!.localId)}>Xoá</button>
+                      </div>
+                    ) : (
+                      (!nextSame || i === lastOwnIdx) && (
+                        <div className="text-[11px] text-textMuted mt-0.5 px-1">
+                          {m.local
+                            ? m.local.status === 'queued' ? 'Đang chờ kết nối...' : 'Đang gửi...'
+                            : `${time(m.created_at)}${m.edited ? ' · Đã sửa' : ''}${i === lastOwnIdx ? ' · Đã gửi' : ''}`}
+                        </div>
+                      )
+                    )}
+                  </div>
+                  {!m.local && !m.revoked && (
+                    <div className={`relative self-center shrink-0 ${mine ? '-order-1' : ''}`}>
+                      <button
+                        className={`w-7 h-7 rounded-full text-textMuted hover:bg-hoverBg flex items-center justify-center transition-opacity focus-visible:opacity-100 group-hover:opacity-100 ${
+                          menuFor === m.message_id ? '' : 'lg:opacity-0'
+                        }`}
+                        onClick={() => setMenuFor(menuFor === m.message_id ? null : m.message_id)}
+                        aria-label="Tuỳ chọn tin nhắn"
+                      >
+                        <MoreHorizontal size={16} />
+                      </button>
+                      {menuFor === m.message_id && (
+                        <>
+                          <div className="fixed inset-0 z-10" onClick={() => setMenuFor(null)} />
+                          <div className={`dropdown absolute z-20 !p-1 w-40 ${mine ? 'right-0' : dock ? '-right-2' : 'right-0 sm:right-auto sm:left-0'} ${menuUp ? 'bottom-full' : 'top-full'}`}>
+                            {menuItem(<CornerUpLeft size={15} />, 'Trả lời', () => {
+                              setReplyTo(m)
+                              inputRef.current?.focus()
+                            })}
+                            {mine && menuItem(<Undo2 size={15} />, 'Thu hồi', () => delMsg.mutate({ id: m.message_id, scope: 'EVERYONE' }))}
+                            {menuItem(<Trash2 size={15} />, 'Xoá với tôi', () => delMsg.mutate({ id: m.message_id, scope: 'ME' }), true)}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             )
-          }
-          const menu = (
-            <div className="relative self-center">
-              <button
-                className="btn-ghost !p-1 text-textMuted opacity-0 transition group-hover:opacity-100"
-                onClick={() => setMenuFor(menuFor === m.message_id ? null : m.message_id)}
-                aria-label="Tuỳ chọn tin nhắn"
-              >
-                <MoreHorizontal size={16} />
-              </button>
-              {menuFor === m.message_id && (
-                <div className={`dropdown absolute ${mine ? 'right-0' : 'left-0'} top-full z-20 !p-1 w-44`}>
-                  <button
-                    className="dropdown-item w-full text-sm"
-                    onClick={() => {
-                      setMenuFor(null)
-                      setReplyTo(m)
-                      inputRef.current?.focus()
-                    }}
-                  >
-                    <CornerUpLeft size={14} />Trả lời
-                  </button>
-                  {mine && (
-                    <button
-                      className="dropdown-item w-full text-sm"
-                      onClick={() => {
-                        setMenuFor(null)
-                        delMsg.mutate({ id: m.message_id, scope: 'EVERYONE' })
-                      }}
-                    >
-                      <Undo2 size={14} />Thu hồi
-                    </button>
-                  )}
-                  <button
-                    className="dropdown-item w-full text-sm text-danger"
-                    onClick={() => {
-                      setMenuFor(null)
-                      delMsg.mutate({ id: m.message_id, scope: 'ME' })
-                    }}
-                  >
-                    <Trash2 size={14} />Xoá với tôi
-                  </button>
-                </div>
-              )}
-            </div>
-          )
-          // Bo góc Messenger: phía người gửi nhỏ khi liên tiếp
-          const radius = mine
-            ? `${prevSame ? 'rounded-tr-[6px]' : ''} ${nextSame ? 'rounded-br-[6px]' : ''}`
-            : `${prevSame ? 'rounded-tl-[6px]' : ''} ${nextSame ? 'rounded-bl-[6px]' : ''}`
-          return (
-            <div key={m.message_id} className={`flex gap-1.5 group items-end ${mine ? 'justify-end' : ''} ${prevSame ? 'mt-[2px]' : 'mt-3'}`}>
-              {!mine && (nextSame ? <span className="w-[28px] shrink-0" /> : <Avatar src={m.avatar_url} name={m.sender_name} size={28} />)}
-              {mine && menu}
-              <div className={`max-w-[70%] ${mine ? 'bubble-out' : 'bubble-in'} ${radius} px-3 py-1.5 text-[15px]`}>
-                {m.reply_to_message && (
-                  <div className={`text-xs mb-1 opacity-70 border-l-2 pl-2 ${mine ? 'border-white/50' : 'border-border'}`}>
-                    {m.reply_to_message.sender_name}: {m.reply_to_message.content_preview}
-                  </div>
-                )}
-                <div className="whitespace-pre-wrap break-words">{m.content}</div>
-                {m.media_urls?.map((media, i) =>
-                  mediaType(media) === 'VIDEO' ? (
-                    <video key={i} src={resolveMediaUrl(mediaUrl(media)) ?? ''} controls preload="metadata" className="mt-1 max-h-48 rounded bg-black" />
-                  ) : (
-                    <img key={i} src={resolveMediaUrl(mediaUrl(media)) ?? ''} alt="" className="mt-1 max-h-48 rounded" />
-                  ),
-                )}
-                {!nextSame && (
-                  <div className={`text-[10px] mt-0.5 ${mine ? 'text-white/70' : 'text-textMuted'}`}>
-                    {timeAgo(m.created_at)}{m.edited ? ' · đã sửa' : ''}
-                  </div>
-                )}
+          })}
+
+          {peerTyping && (
+            <div className="flex gap-2 items-end mt-3">
+              {!isGroup && <Avatar src={avatar} name={title} size={28} />}
+              <div className="bubble-in px-3.5 py-3 flex items-center gap-1" aria-label="Đang soạn tin">
+                <span className="typing-dot" />
+                <span className="typing-dot" />
+                <span className="typing-dot" />
               </div>
-              {!mine && menu}
             </div>
-          )
-        })}
-        {peerTyping && (
-          <div className="flex gap-1.5 items-end mt-1">
-            <Avatar src={convMeta?.display_avatar_url} name={convMeta?.display_name ?? '?'} size={28} />
-            <div className="bubble-in px-3.5 py-2.5 flex items-center gap-1">
-              <span className="typing-dot" />
-              <span className="typing-dot" />
-              <span className="typing-dot" />
-            </div>
-          </div>
+          )}
+        </div>
+        {!atBottom && (
+          <button
+            className="absolute bottom-3 left-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-surface border border-border text-primary shadow-md flex items-center justify-center hover:bg-hoverBg"
+            aria-label="Xuống tin mới nhất"
+            onClick={() => scrollToBottom(true)}
+          >
+            <ArrowDown size={18} />
+          </button>
         )}
-        {/* "Đã gửi" nhỏ dưới tin cuối của mình như Messenger */}
-        {lastOwnId !== undefined && !peerTyping && (
-          <div className="text-right text-[10px] text-textMuted mt-0.5">
-            {connected ? 'Đã gửi' : 'Đang kết nối...'}
-          </div>
-        )}
-        <div ref={bottomRef} />
       </div>
 
-      {replyTo && (
-        <div className="px-3 py-2 border-t border-border flex items-center gap-2 text-xs text-textMuted">
-          <CornerUpLeft size={13} className="shrink-0" />
-          <span className="flex-1 min-w-0 truncate">
-            Trả lời <b>{replyTo.sender_name}</b>: {replyTo.content}
-          </span>
-          <button className="btn-ghost !p-1" onClick={() => setReplyTo(null)} aria-label="Huỷ trả lời">
-            <X size={14} />
-          </button>
-        </div>
-      )}
-      {/* Preview ảnh đính kèm trước khi gửi */}
-      {imgFile && (
-        <div className="px-3 pt-2 shrink-0">
-          <div className="relative inline-block">
-            <img src={URL.createObjectURL(imgFile)} alt="" className="h-16 rounded" />
+      <footer className={`border-t border-border shrink-0 ${dock ? 'p-2' : 'px-3 py-2.5 sm:px-4'}`}>
+        {replyTo && (
+          <div className="flex items-center gap-2 pb-2 text-sm">
+            <CornerUpLeft size={16} className="shrink-0 text-primary" />
+            <div className="flex-1 min-w-0 leading-tight">
+              <div className="font-semibold text-xs truncate">
+                Đang trả lời {replyTo.sender_id === myId ? 'chính bạn' : replyTo.sender_name}
+              </div>
+              <div className="truncate text-xs text-textMuted">{replyTo.content || 'Ảnh'}</div>
+            </div>
+            <IconBtn label="Huỷ trả lời" onClick={() => setReplyTo(null)}><X size={16} /></IconBtn>
+          </div>
+        )}
+        {imgPreview && (
+          <div className="relative inline-block mb-2">
+            <img src={imgPreview} alt="Ảnh sắp gửi" className={`h-20 rounded-lg border border-border ${uploading ? 'opacity-50' : ''}`} />
             <button
-              className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-surface border border-border text-textMuted flex items-center justify-center"
+              className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-surface border border-border text-text flex items-center justify-center"
               onClick={() => setImgFile(null)}
+              disabled={uploading}
               aria-label="Bỏ ảnh"
             >
-              <X size={12} />
+              <X size={13} />
             </button>
           </div>
+        )}
+        <div className="flex items-end gap-1">
+          <input
+            ref={imgInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              pickImage(e.target.files?.[0])
+              e.target.value = ''
+            }}
+          />
+          <IconBtn label="Gửi ảnh" onClick={() => imgInputRef.current?.click()}><ImagePlus size={20} /></IconBtn>
+          <div className="flex-1 min-w-0 flex items-end rounded-[20px] bg-secondaryBtn focus-within:ring-1 focus-within:ring-primary">
+            <textarea
+              ref={inputRef}
+              rows={1}
+              className="flex-1 min-w-0 bg-transparent pl-3.5 py-2 text-[15px] leading-5 outline-none focus-visible:!ring-0 focus-visible:!ring-offset-0 placeholder:text-textMuted fb-scroll"
+              placeholder="Nhập tin nhắn..."
+              aria-label="Nhập tin nhắn"
+              value={text}
+              onChange={(e) => onType(e.target.value)}
+              onPaste={(e) => {
+                const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'))
+                if (f) {
+                  e.preventDefault()
+                  pickImage(f)
+                }
+              }}
+              onKeyDown={(e) => {
+                // isComposing: Enter đang chốt bộ gõ tiếng Việt, không phải gửi
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault()
+                  void send()
+                }
+              }}
+            />
+            <EmoteButton
+              align="right"
+              className="w-9 h-9 rounded-full text-primary flex items-center justify-center"
+              onPick={(emoji) => {
+                setText((t) => insertAtCursor(inputRef.current, t, emoji))
+                inputRef.current?.focus()
+              }}
+            />
+          </div>
+          <button
+            className="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center shrink-0 hover:bg-primaryHover transition-colors duration-150 disabled:bg-transparent disabled:text-textMuted"
+            onClick={() => void send()}
+            disabled={!canSend}
+            aria-label="Gửi"
+            title="Gửi (Enter)"
+          >
+            <SendHorizontal size={18} />
+          </button>
         </div>
-      )}
-      <div className={`${compact ? 'p-2' : 'p-3'} border-t border-border flex gap-2 items-center shrink-0`}>
-        <input
-          ref={imgInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            pickImage(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />
-        <button
-          className="w-9 h-9 rounded-full text-primary hover:bg-hoverBg flex items-center justify-center shrink-0 transition-colors duration-150"
-          onClick={() => imgInputRef.current?.click()}
-          aria-label="Gửi ảnh"
-        >
-          <ImagePlus size={19} />
-        </button>
-        <input
-          ref={inputRef}
-          className="input-pill"
-          placeholder={connected ? 'Aa' : 'Đang kết nối realtime...'}
-          value={text}
-          onChange={(e) => onTyping(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && send()}
-        />
-        <EmoteButton onPick={(emoji) => { setText((t) => insertAtCursor(inputRef.current, t, emoji)); inputRef.current?.focus() }} />
-        <button
-          className="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center shrink-0 hover:bg-primaryHover transition-colors duration-150 disabled:opacity-50"
-          onClick={send}
-          disabled={sending || (!text.trim() && !imgFile) || !connected}
-          aria-label="Gửi"
-        >
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z" /></svg>
-        </button>
-      </div>
+      </footer>
 
-      {conversationId && <MembersModal cid={conversationId} open={membersOpen} onClose={() => setMembersOpen(false)} />}
-
+      <ChatMembersModal cid={conversationId} open={membersOpen} onClose={() => setMembersOpen(false)} />
       <Modal open={renameOpen} onClose={() => setRenameOpen(false)} title="Đổi tên nhóm">
         <input
-          className="input" autoFocus maxLength={80}
+          className="input" autoFocus maxLength={80} aria-label="Tên nhóm mới"
           value={newName} onChange={(e) => setNewName(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && newName.trim() && renameConv.mutate({ name: newName.trim() })}
+          onKeyDown={(e) => e.key === 'Enter' && newName.trim() && renameConv.mutate(newName.trim())}
         />
         <div className="flex gap-2 justify-end">
           <button className="btn-ghost" onClick={() => setRenameOpen(false)}>Huỷ</button>
-          <button
-            className="btn-primary"
-            disabled={!newName.trim() || renameConv.isPending}
-            onClick={() => renameConv.mutate({ name: newName.trim() })}
-          >
+          <button className="btn-primary" disabled={!newName.trim() || renameConv.isPending} onClick={() => renameConv.mutate(newName.trim())}>
             {renameConv.isPending ? 'Đang lưu...' : 'Lưu'}
           </button>
         </div>
       </Modal>
+      {lightbox && <Lightbox images={[lightbox]} index={0} onClose={() => setLightbox(null)} onNavigate={() => {}} />}
     </div>
   )
 }

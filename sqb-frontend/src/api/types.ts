@@ -285,11 +285,14 @@ export interface ConversationList {
   total_conversations: number
 }
 
+// Vai trò nhóm theo openapi: Tù trưởng / Già làng / Dân làng (ADMIN|MEMBER là giá trị cũ)
+export type ConvRole = 'CHIEF' | 'VILLAGE_ELDER' | 'VILLAGER' | 'ADMIN' | 'MEMBER'
+
 export interface ConvMember {
   user_id: number
   full_name: string
   avatar_url: string
-  role: 'ADMIN' | 'MEMBER'
+  role: ConvRole
   joined_at?: string
 }
 
@@ -307,12 +310,12 @@ export interface ReplyPreview {
 
 export interface ChatMessage {
   message_id: number
-  sender_id: number
+  sender_id: number | null // null với tin SYSTEM (verified live)
   sender_name: string
   avatar_url: string
   frame_url: string
   content: string
-  message_type: 'TEXT' | 'IMAGE' | 'VIDEO' | 'GIF'
+  message_type: 'TEXT' | 'IMAGE' | 'VIDEO' | 'GIF' | 'SYSTEM'
   media_urls: MediaItem[]
   reply_to_message: ReplyPreview | null
   created_at: string
@@ -833,4 +836,18 @@ export interface Game6Session {
   status: string
   questions?: { question_id: number; content: string }[]
   expires_at?: string | null
+}
+
+export interface PracticeCatalogItem {
+  session_id: number
+  session_code: string
+  title: string | null
+  content: string | null
+  subject_name: string
+  subject_code: string
+  question_counts: number
+  created_at: string
+  react_count: number
+  my_reaction: string | null
+  comment_count: number
 }

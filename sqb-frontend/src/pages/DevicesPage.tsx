@@ -2,9 +2,16 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { deviceApi } from '@/api/endpoints'
 import type { Device } from '@/api/types'
-import { CardSkeleton, EmptyState, ErrorBox, Modal, timeAgo } from '@/components/ui'
+import { CardSkeleton, EmptyState, ErrorBox, Modal, timeAgo, PageHeader } from '@/components/ui'
 import { toast } from '@/lib/toast'
 import { Trash2 } from 'lucide-react'
+
+// Tên thiết bị web là chuỗi user agent thô — rút gọn thành "Trình duyệt trên Windows"
+function deviceLabel(name?: string | null): string {
+  if (!name || !name.startsWith('Mozilla/')) return name ?? ''
+  const os = /Android/.test(name) ? 'Android' : /iPhone|iPad/.test(name) ? 'iOS' : /Windows/.test(name) ? 'Windows' : /Mac OS/.test(name) ? 'macOS' : /Linux/.test(name) ? 'Linux' : ''
+  return os ? `Trình duyệt trên ${os}` : 'Trình duyệt web'
+}
 
 export default function DevicesPage() {
   const qc = useQueryClient()
@@ -26,10 +33,7 @@ export default function DevicesPage() {
 
   return (
     <>
-      <h1 className="text-xl font-bold">Thiết bị đã đăng nhập</h1>
-      <p className="text-sm text-textMuted">
-        Quản lý các phiên đăng nhập. Nếu thấy thiết bị lạ, hãy đăng xuất nó và đổi mật khẩu.
-      </p>
+      <PageHeader title="Thiết bị đã đăng nhập" desc="Nếu thấy thiết bị lạ, hãy đăng xuất thiết bị đó rồi đổi mật khẩu." />
 
       {q.isPending && <CardSkeleton />}
       {q.isError && <ErrorBox error={q.error} onRetry={() => q.refetch()} />}
@@ -39,7 +43,7 @@ export default function DevicesPage() {
         <div key={d.user_device_id} className="card flex items-center gap-3">
           <div className="flex-1 min-w-0">
             <div className="font-semibold text-sm">
-              {d.device_name || d.platform}
+              {deviceLabel(d.device_name) || d.platform}
               {d.is_current_device && <span className="ml-2 text-xs text-success">(Thiết bị này)</span>}
             </div>
             <div className="text-xs text-textMuted">
@@ -68,7 +72,7 @@ export default function DevicesPage() {
 
       <Modal open={confirmRemove !== null} onClose={() => setConfirmRemove(null)} title="Xoá thiết bị?">
         <p className="text-sm text-textMuted">
-          Xoá "{confirmRemove?.device_name || confirmRemove?.platform}" khỏi danh sách thiết bị đã đăng nhập.
+          Xoá "{deviceLabel(confirmRemove?.device_name) || confirmRemove?.platform}" khỏi danh sách thiết bị đã đăng nhập.
         </p>
         <div className="mt-4 flex justify-end gap-2">
           <button className="btn-ghost" onClick={() => setConfirmRemove(null)}>

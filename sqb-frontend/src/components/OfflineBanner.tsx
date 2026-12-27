@@ -35,7 +35,7 @@ export default function OfflineBanner() {
   }
   if (down) {
     return (
-      <div role="alert" className="sticky top-14 z-30 bg-amber-500 text-white text-sm font-medium text-center py-2 px-4 flex items-center justify-center gap-2 animate-fade-in">
+      <div role="alert" className="sticky top-14 z-30 bg-warning text-white text-sm font-medium text-center py-2 px-4 flex items-center justify-center gap-2 animate-fade-in">
         <WifiOff size={16} /> Máy chủ đang phản hồi chậm hoặc gián đoạn — một số tính năng có thể tạm không tải được
       </div>
     )

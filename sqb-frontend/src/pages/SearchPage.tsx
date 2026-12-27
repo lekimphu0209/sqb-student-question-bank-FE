@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { searchApi } from '@/api/endpoints'
 import type { SearchResultItem, SearchType } from '@/api/types'
-import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, Tabs, timeAgo, StatusBadge, difficultyLabel } from '@/components/ui'
+import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, Tabs, timeAgo, StatusBadge, difficultyLabel, PageHeader } from '@/components/ui'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { MessageCircle, Star, ThumbsUp, X } from 'lucide-react'
 
@@ -122,7 +122,7 @@ export default function SearchPage() {
 
   return (
     <>
-      <h1 className="text-xl font-bold">Tìm kiếm</h1>
+      <PageHeader title="Tìm kiếm" />
       <form
         onSubmit={(e) => {
           e.preventDefault()

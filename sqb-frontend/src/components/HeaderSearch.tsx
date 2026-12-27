@@ -101,6 +101,7 @@ export default function HeaderSearch() {
         <input
           className="input-pill !pl-9"
           placeholder="Tìm kiếm trên SQB"
+          aria-label="Tìm kiếm"
           value={kw}
           onFocus={() => setOpen(true)}
           onChange={(e) => setKw(e.target.value)}

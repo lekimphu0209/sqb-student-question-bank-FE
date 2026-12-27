@@ -5,6 +5,7 @@ import { useAuthStore } from '@/store/auth'
 import { countWords, LIMITS, validatePostContent } from '@/lib/validation'
 import { uploadImages, validatePostMedia } from '@/lib/upload'
 import { applyEmotes, insertAtCursor } from '@/lib/emote'
+import { useMyName } from '@/lib/me'
 import EmoteButton from './EmoteButton'
 import { Avatar, Modal } from './ui'
 import { useNavigate } from 'react-router-dom'
@@ -12,6 +13,8 @@ import { ImagePlus, PenLine, X } from 'lucide-react'
 
 export default function PostComposer() {
   const me = useAuthStore((s) => s.user)
+  const myName = useMyName()
+  const shortName = myName.trim().split(/\s+/).pop()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [content, setContent] = useState('')
@@ -73,12 +76,12 @@ export default function PostComposer() {
     <div className="card space-y-3">
       {/* Pill collapsed kiểu Facebook: avatar + ô tròn -> mở modal đăng bài */}
       <div className="flex items-center gap-2">
-        <Avatar src={me?.avatar_url} name={me?.username ?? '?'} size={40} />
+        <Avatar src={me?.avatar_url} name={myName} size={40} />
         <button
           className="input-pill !h-10 text-left text-textMuted flex-1 hover:bg-border/50"
           onClick={() => setOpen(true)}
         >
-          {me?.username ? `${me.username} ơi, bạn đang nghĩ gì?` : 'Bạn đang nghĩ gì?'}
+          {shortName} ơi, bạn đang nghĩ gì thế?
         </button>
       </div>
       <div className="border-t border-border pt-1.5 flex">
@@ -99,16 +102,17 @@ export default function PostComposer() {
       <Modal open={open} onClose={() => setOpen(false)} title="Tạo bài viết">
       <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <Avatar src={me?.avatar_url} name={me?.username ?? '?'} size={40} />
+        <Avatar src={me?.avatar_url} name={myName} size={40} />
         <div className="leading-tight">
-          <div className="font-semibold">{me?.username}</div>
+          <div className="font-semibold">{myName}</div>
           <span className="inline-flex items-center gap-1 rounded-md bg-secondaryBtn px-1.5 py-0.5 text-[11px] font-medium">Công khai</span>
         </div>
       </div>
       <textarea
         ref={textRef}
-        className="w-full min-h-[140px] resize-y bg-transparent text-lg outline-none placeholder:text-textMuted/70"
-        placeholder={`${me?.username ?? 'Bạn'} ơi, bạn đang nghĩ gì?`}
+        className="w-full min-h-[140px] resize-y bg-transparent text-2xl outline-none placeholder:text-textMuted/70"
+        placeholder={`${shortName} ơi, bạn đang nghĩ gì thế?`}
+        aria-label="Nội dung bài viết"
         value={content}
         onChange={(e) => setContent(e.target.value)}
       />

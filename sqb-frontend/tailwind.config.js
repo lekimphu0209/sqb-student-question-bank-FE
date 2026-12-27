@@ -21,7 +21,7 @@ export default {
     extend: {
       colors: themeColors,
       fontFamily: {
-        sans: ['system-ui', 'Segoe UI', 'Helvetica Neue', 'Helvetica', 'Arial', 'sans-serif'],
+        sans: ['"Segoe UI Historic"', '"Segoe UI"', 'Helvetica', 'Arial', 'system-ui', 'Segoe UI', 'Helvetica Neue', 'Helvetica', 'Arial', 'sans-serif'],
       },
     },
   },

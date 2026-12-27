@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
-import { CheckCircle2, Database, Download, Eye, FileSpreadsheet, FileText, Plus } from 'lucide-react'
+import { CheckCircle2, Database, Eye, FileSpreadsheet, FileText, Plus } from 'lucide-react'
 import { examApi, subjectApi } from '@/api/endpoints'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { Badge, CardSkeleton, downloadFileUrl, EmptyState, ErrorBox, Modal, Spinner, timeAgo } from '@/components/ui'
@@ -54,7 +54,7 @@ function DifficultyBadges({ s }: { s?: { easy_count: number; medium_count: numbe
   if (!s) return null
   const parts: [string, number, string][] = [
     ['Dễ', s.easy_count, 'text-success'],
-    ['TB', s.medium_count, 'text-amber-500'],
+    ['TB', s.medium_count, 'text-warning'],
     ['Khó', s.hard_count, 'text-danger'],
   ]
   if ((s.unclassified_count ?? 0) > 0) parts.push(['Chưa PL', s.unclassified_count ?? 0, 'text-textMuted'])
@@ -115,7 +115,7 @@ export default function ExamsPage() {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-bold mr-auto">Đề thi của tôi</h1>
+        <h1 className="page-title mr-auto">Đề thi của tôi</h1>
         <select
           className="input !py-1.5 text-sm !w-auto max-w-[180px]"
           value={bankSubjectId ?? ''}

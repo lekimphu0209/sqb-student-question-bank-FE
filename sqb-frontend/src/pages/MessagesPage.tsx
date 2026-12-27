@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { EyeOff, Lock, Mail, MessageSquareText, Search, Users } from 'lucide-react'
 import { convApi, friendApi } from '@/api/endpoints'
 import type { Conversation } from '@/api/types'
+import { useConversations } from '@/lib/conversations'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { Avatar, CardSkeleton, EmptyState, ErrorBox, Modal, Spinner, timeAgo } from '@/components/ui'
 import ChatThread from '@/components/ChatThread'
@@ -114,7 +115,11 @@ function HiddenChats() {
             <h3 className="font-semibold text-sm flex items-center gap-2">
               <Lock size={14} /> Trò chuyện ẩn
             </h3>
-            <button className="text-xs text-textMuted hover:underline" onClick={() => setUnlocked(false)}>
+            <button className="text-xs text-textMuted hover:underline" onClick={() => {
+                setUnlocked(false)
+                qc.removeQueries({ queryKey: ['conv-hidden'] })
+                convApi.lock().catch((e: Error) => toast(`Chưa khoá được kho trên máy chủ: ${e.message}`, 'error'))
+              }}>
               Khoá lại
             </button>
           </div>
@@ -174,8 +179,7 @@ async function findExistingDirect(targetUserId: number): Promise<number | null> 
       directs.map(async (c) => {
         try {
           const mems = await convApi.members(c.conversation_id)
-          const arr = (mems as { items?: { user_id: number }[] }).items ?? (mems as unknown as { user_id: number }[])
-          return { id: c.conversation_id, has: (arr as { user_id: number }[]).some((m) => m.user_id === targetUserId) }
+          return { id: c.conversation_id, has: (mems.items ?? []).some((m) => m.user_id === targetUserId) }
         } catch {
           return { id: c.conversation_id, has: false }
         }
@@ -221,12 +225,7 @@ export default function MessagesPage() {
 
   // Chọn hội thoại theo URL — canonical, back/forward + share link hoạt động tự nhiên
   const selectedId = routeId && routeId !== 'new' ? Number(routeId) : null
-  const q = useInfiniteQuery({
-    queryKey: ['conversations'],
-    queryFn: ({ pageParam }) => convApi.list(pageParam, 20),
-    initialPageParam: null as string | number | null,
-    getNextPageParam: (last) => (last.pagination.has_next ? last.pagination.after : undefined),
-  })
+  const q = useConversations()
   const sentinel = useInfiniteScroll(q)
 
   // Ẩn conversation vào kho bí mật
@@ -241,7 +240,7 @@ export default function MessagesPage() {
 
   const items = q.data?.pages.flatMap((p) => p.items) ?? []
   const filtered = kw.trim()
-    ? items.filter((c) => c.display_name.toLowerCase().includes(kw.trim().toLowerCase()))
+    ? items.filter((c) => (c.display_name ?? '').toLowerCase().includes(kw.trim().toLowerCase()))
     : items
   const sel = items.find((c) => c.conversation_id === selectedId) ?? null
 
@@ -251,9 +250,9 @@ export default function MessagesPage() {
   }
 
   return (
-    <div className="lg:flex lg:h-[calc(100vh-56px)]">
+    <div className={`flex ${routeId ? 'h-[calc(100dvh-56px)]' : 'h-[calc(100dvh-108px)]'} lg:h-[calc(100dvh-56px)]`}>
       {/* Cột trái: danh sách hội thoại */}
-      <aside className={`lg:w-[360px] lg:shrink-0 lg:border-r lg:border-border bg-surface flex-col ${selectedId ? 'hidden lg:flex' : 'flex'}`}>
+      <aside className={`w-full min-h-0 lg:w-[340px] lg:shrink-0 lg:border-r lg:border-border bg-surface flex-col ${routeId ? 'hidden lg:flex' : 'flex'}`}>
         <div className="p-3 space-y-3">
           <div className="flex items-center justify-between">
             <h1 className="text-2xl font-bold">Đoạn chat</h1>
@@ -268,7 +267,8 @@ export default function MessagesPage() {
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-textMuted pointer-events-none" />
             <input
               className="input-pill !pl-9"
-              placeholder="Tìm kiếm trên Messenger"
+              placeholder="Tìm cuộc trò chuyện"
+              aria-label="Tìm cuộc trò chuyện"
               value={kw}
               onChange={(e) => setKw(e.target.value)}
             />
@@ -282,14 +282,17 @@ export default function MessagesPage() {
               Chưa có cuộc trò chuyện nào. Vào trang cá nhân của bạn bè để bắt đầu nhắn tin.
             </EmptyState>
           )}
+          {q.isSuccess && items.length > 0 && filtered.length === 0 && (
+            <p className="text-sm text-textMuted text-center py-8">Không tìm thấy cuộc trò chuyện nào.</p>
+          )}
           {filtered.map((c) => (
-            <button
+            <div
               key={c.conversation_id}
-              className={`w-full flex items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-150 hover:bg-hoverBg ${
-                sel?.conversation_id === c.conversation_id ? 'bg-primary/10' : ''
+              className={`group flex items-center rounded-lg pr-1 transition-colors duration-150 ${
+                selectedId === c.conversation_id ? 'bg-primary/10' : 'hover:bg-hoverBg'
               }`}
-              onClick={() => pick(c)}
             >
+              <button className="flex-1 min-w-0 flex items-center gap-3 px-2 py-2 text-left" onClick={() => pick(c)}>
               <Avatar src={c.display_avatar_url} name={c.display_name} size={48} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
@@ -300,22 +303,21 @@ export default function MessagesPage() {
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className={`text-sm truncate flex-1 ${c.unread_count > 0 ? 'text-text font-semibold' : 'text-textMuted'}`}>
-                    {c.last_message?.content ?? 'Chưa có tin nhắn'}
+                    {c.last_message ? c.last_message.content || (c.last_message.message_type === 'VIDEO' ? 'Đã gửi video' : 'Đã gửi ảnh') : 'Chưa có tin nhắn'}
                   </span>
                   {c.unread_count > 0 && <span className="w-2.5 h-2.5 rounded-full bg-primary shrink-0" />}
                 </div>
               </div>
+              </button>
               <button
-                className="p-2 rounded-full text-textMuted hover:bg-secondaryBtn shrink-0"
+                className="p-2 rounded-full text-textMuted hover:bg-secondaryBtn shrink-0 lg:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                 title="Ẩn vào kho bí mật"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  hide.mutate(c.conversation_id)
-                }}
+                aria-label={`Ẩn cuộc trò chuyện với ${c.display_name ?? ''}`}
+                onClick={() => hide.mutate(c.conversation_id)}
               >
                 <EyeOff size={15} />
               </button>
-            </button>
+            </div>
           ))}
           <div ref={sentinel} className="py-2 flex justify-center">
             {q.isFetchingNextPage && <Spinner label="" />}
@@ -324,9 +326,9 @@ export default function MessagesPage() {
       </aside>
 
       {/* Cột giữa: khung chat — desktop luôn hiển thị; mobile chỉ khi đã chọn hội thoại */}
-      <section className={`flex-1 flex-col min-w-0 bg-bg ${selectedId || routeId === 'new' ? 'flex' : 'hidden'} lg:flex`}>
-        {/* Nút back mobile — desktop đã có sidebar nên không cần */}
-        {(selectedId || routeId === 'new') && (
+      <section className={`flex-1 flex-col min-w-0 min-h-0 bg-surface ${selectedId || routeId === 'new' ? 'flex' : 'hidden'} lg:flex`}>
+        {/* ChatThread tự có nút quay lại; chỉ màn "đang mở" cần nút riêng */}
+        {routeId === 'new' && (
           <div className="lg:hidden px-3 pt-2">
             <button className="btn-ghost text-sm" onClick={() => navigate('/messages')}>← Đoạn chat</button>
           </div>
@@ -337,10 +339,11 @@ export default function MessagesPage() {
           </div>
         ) : selectedId ? (
           <div className="flex-1 min-h-0">
-            <ChatThread conversationId={selectedId} compact />
+            <ChatThread key={selectedId} conversationId={selectedId} />
           </div>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-textMuted gap-3">
+            <MessageSquareText size={40} strokeWidth={1.5} />
             <p className="text-sm">Chọn một cuộc trò chuyện để bắt đầu nhắn tin</p>
           </div>
         )}

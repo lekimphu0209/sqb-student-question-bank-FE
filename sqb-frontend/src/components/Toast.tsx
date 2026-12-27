@@ -3,9 +3,9 @@ import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react'
 import { onToast, type Toast, type ToastType } from '@/lib/toast'
 
 const STYLES: Record<ToastType, { cls: string; Icon: typeof Info }> = {
-  success: { cls: 'border-success/40 bg-card text-success', Icon: CheckCircle2 },
-  error: { cls: 'border-danger/40 bg-card text-danger', Icon: AlertCircle },
-  info: { cls: 'border-primary/40 bg-card text-primary', Icon: Info },
+  success: { cls: 'border-success/40 bg-surface text-success', Icon: CheckCircle2 },
+  error: { cls: 'border-danger/40 bg-surface text-danger', Icon: AlertCircle },
+  info: { cls: 'border-primary/40 bg-surface text-primary', Icon: Info },
 }
 
 const DURATION = 4000

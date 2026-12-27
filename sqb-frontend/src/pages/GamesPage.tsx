@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { badgeApi, gameApi, sessionApi, subjectApi } from '@/api/endpoints'
-import { Avatar, Badge, CardSkeleton, EmptyState, ErrorBox, Tabs, timeAgo , resolveMediaUrl, statusLabel } from '@/components/ui'
+import { Avatar, Badge, CardSkeleton, EmptyState, ErrorBox, Tabs, timeAgo , resolveMediaUrl, statusLabel, PageHeader } from '@/components/ui'
 import { CheckCircle2, Gamepad2, Medal, PartyPopper } from 'lucide-react'
 import type { Submission } from '@/api/types'
 import { toast } from '@/lib/toast'
 
 // Màu huy chương top 1-3 (vàng/bạc/đồng) — hex trung tính, không đụng token theme
-const MEDAL_CLASS = ['text-yellow-500', 'text-slate-400', 'text-amber-600']
+const MEDAL_CLASS = ['text-[#C9971C]', 'text-[#8492A3]', 'text-[#A8683A]']
 
 const TABS = [
   { key: 'play', label: 'Chơi minigame' },
@@ -215,7 +215,7 @@ function LeaderboardTab() {
 
   return (
     <>
-      <div className="card flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Tabs
           tabs={[
             { key: 'SEMESTER', label: 'Cả học kỳ' },
@@ -225,7 +225,7 @@ function LeaderboardTab() {
           onChange={(k) => setPeriod(k as 'SEMESTER' | 'SUBJECT')}
         />
         {period === 'SUBJECT' && (
-          <select className="input w-auto" value={subjectId} onChange={(e) => setSubjectId(Number(e.target.value) || '')}>
+          <select aria-label="Môn học" className="input !w-auto" value={subjectId} onChange={(e) => setSubjectId(Number(e.target.value) || '')}>
             <option value="">-- Chọn môn --</option>
             {subjects.data?.map((s) => (
               <option key={s.subject_id} value={s.subject_id}>
@@ -242,13 +242,13 @@ function LeaderboardTab() {
         <>
           {q.data.my_rank && (
             <div className="card flex items-center gap-3 border-primary bg-primary/5">
-              <span className="w-8 text-center font-bold text-primary">#{q.data.my_rank.rank}</span>
+              <span className="w-8 text-center font-bold text-primary">{q.data.my_rank.rank > 0 ? `#${q.data.my_rank.rank}` : '–'}</span>
               <Avatar src={q.data.my_rank.avatar_url} name={q.data.my_rank.full_name} size={36} />
               <div className="flex-1">
                 <div className="font-semibold text-sm">{q.data.my_rank.full_name} (bạn)</div>
-                <div className="text-xs text-textMuted">Top {q.data.my_rank.top_percent}% · {q.data.my_rank.total_participants} người</div>
+                <div className="text-xs text-textMuted">{q.data.my_rank.rank > 0 ? `Top ${q.data.my_rank.top_percent}% · ${q.data.my_rank.total_participants} người` : 'Chưa có hạng. Trả lời câu hỏi để tích điểm.'}</div>
               </div>
-              <span className="font-bold text-primary">{q.data.my_rank.total_points}đ</span>
+              <span className="font-semibold tabular-nums">{q.data.my_rank.total_points} điểm</span>
             </div>
           )}
           <div className="card !p-0 divide-y divide-border">
@@ -266,7 +266,7 @@ function LeaderboardTab() {
                   <div className="font-semibold text-sm truncate">{e.full_name}</div>
                   <div className="text-xs text-textMuted">{e.user_code}</div>
                 </div>
-                <span className="font-bold text-primary">{e.total_points}đ</span>
+                <span className="font-semibold tabular-nums">{e.total_points} điểm</span>
               </Link>
             ))}
           </div>
@@ -342,7 +342,7 @@ export default function GamesPage() {
 
   return (
     <>
-      <h1 className="text-xl font-bold">Minigame & Bảng xếp hạng</h1>
+      <PageHeader title="Xếp hạng & minigame" desc="Điểm danh, dự đoán và tích điểm theo học kỳ." />
 
       {checkInStatus.isSuccess && (
         <div className="card flex items-center justify-between">
