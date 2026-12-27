@@ -146,6 +146,8 @@ Các nút chat, biểu mẫu mới của sinh viên và phần giảng viên m�
 | Xem rồi vẫn còn chấm chưa đọc | Backend đổi `last_read_message_id` thành `message_id` nên bỏ qua tín hiệu cũ | Số chưa đọc trên máy chủ về 0 |
 | Không báo "đang soạn tin" | Backend đổi `is_typing` thành `typing` | Đã sửa theo tài liệu, chưa kiểm với hai tài khoản |
 
+**Trên trang chính thức sau khi deploy:** mở và chuyển hội thoại khoảng 50 ms, không rớt trong 12 giây theo dõi. Khi ép 4 phiên chạy cùng lúc vẫn còn 20/180 gói gửi lỗi (trước khi sửa: 107/180), nên cách sửa ở proxy chỉ giảm chứ chưa hết lỗi.
+
 **Đề nghị phía backend:** bật giữ phiên (sticky session) cho `/api/v1/ws` và thêm domain Vercel vào danh sách cho phép (hiện WebSocket trả 403). Khi đó app nối thẳng, không cần gửi lại.
 
 ## Phần quản trị (28/12/2026)
