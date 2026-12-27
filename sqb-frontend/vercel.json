@@ -2,6 +2,11 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "build": {
+    "env": {
+      "VITE_WS_POLLING": "1"
+    }
+  },
   "rewrites": [
     { "source": "/api/v1/:path*", "destination": "/api/proxy?__t=/api/v1/:path*" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }

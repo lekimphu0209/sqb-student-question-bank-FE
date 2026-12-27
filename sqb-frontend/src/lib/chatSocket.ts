@@ -16,14 +16,23 @@ export interface ChatSocketHandlers {
   onError?: (err: unknown) => void
 }
 
+// Vercel serverless không nâng cấp được WebSocket + backend chặn CORS mọi origin lạ (403, verified live:
+// chỉ localhost:5173 được whitelist) → kết nối trực tiếp từ production không thể.
+// Hướng đi đúng đã probe end-to-end: SockJS transport xhr-polling đi qua same-origin serverless proxy
+// (open frame / xhr_send / long-poll / heartbeat đều qua được). Bật bằng VITE_WS_POLLING=1
+// (set sẵn trong vercel.json build.env cho deploy Vercel; docker/nginx không set nên vẫn websocket thật).
+const FORCE_POLLING = import.meta.env.VITE_WS_POLLING === '1'
+
 function socketHttpUrl(): string {
   // SockJS nhận http(s) URL — client tự nối /info, /websocket... vào sau.
-  // VITE_WS_URL: deploy tĩnh (Vercel/CF Pages) set thẳng https://<backend>/api/v1/ws — serverless không proxy WS
-  const explicit: string | undefined = import.meta.env.VITE_WS_URL
-  if (explicit) return explicit
+  // Khi FORCE_POLLING: bắt buộc same-origin qua proxy — VITE_WS_URL trỏ thẳng backend sẽ dính CORS 403.
+  if (!FORCE_POLLING) {
+    const explicit: string | undefined = import.meta.env.VITE_WS_URL
+    if (explicit) return explicit
+  }
   const base: string = import.meta.env.VITE_API_BASE || '/api/v1'
-  if (base.startsWith('http')) return `${base}/ws`
-  return `${location.origin}${base}/ws`
+  if (base.startsWith('http') && !FORCE_POLLING) return `${base}/ws`
+  return `${location.origin}/api/v1/ws`
 }
 
 function unwrap(body: string): unknown {
@@ -40,7 +49,9 @@ export function createChatClient(handlers: ChatSocketHandlers, conversationId?: 
   const token = useAuthStore.getState().accessToken ?? ''
   const client = new Client({
     // Backend chỉ hỗ trợ SockJS — không dùng brokerURL thuần được (handshake 400)
-    webSocketFactory: () => new SockJS(socketHttpUrl()) as unknown as WebSocket,
+    // FORCE_POLLING: ép xhr-polling duy nhất — websocket/streaming không qua được serverless proxy
+    webSocketFactory: () =>
+      new SockJS(socketHttpUrl(), null, FORCE_POLLING ? { transports: ['xhr-polling'] } : undefined) as unknown as WebSocket,
     connectHeaders: { Authorization: `Bearer ${token}` },
     reconnectDelay: 5000,
     heartbeatIncoming: 10000,
