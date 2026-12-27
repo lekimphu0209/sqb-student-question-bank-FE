@@ -45,7 +45,7 @@ function CreateGroupModal({ open, onClose }: { open: boolean; onClose: () => voi
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
       </div>
       <div>
-        <label className="label">Thêm thành viên ({picked.length})</label>
+        <label className="label">Thêm thành viên ({picked.length}/tối thiểu 2)</label>
         <div className="max-h-56 overflow-y-auto space-y-0.5">
           {friends.isPending && <CardSkeleton />}
           {friends.isError && <ErrorBox error={friends.error} onRetry={() => friends.refetch()} />}
@@ -66,7 +66,7 @@ function CreateGroupModal({ open, onClose }: { open: boolean; onClose: () => voi
         <button className="btn-ghost" onClick={onClose}>Huỷ</button>
         <button
           className="btn-primary"
-          disabled={!name.trim() || picked.length === 0 || create.isPending}
+          disabled={!name.trim() || picked.length < 2 || create.isPending}
           onClick={() => create.mutate()}
         >
           {create.isPending ? 'Đang tạo...' : 'Tạo nhóm'}

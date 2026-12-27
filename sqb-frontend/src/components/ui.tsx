@@ -134,9 +134,12 @@ export function mediaDuration(m: AnyMedia): number | undefined {
   return m && typeof m !== 'string' ? m.duration : undefined
 }
 
-export function Avatar({ src, name, size = 40 }: { src?: string | null; name: string; size?: number }) {
+export function Avatar({ src, name, size = 40 }: { src?: string | null; name?: string | null; size?: number }) {
+  // Backend hay trả null (display_name nhóm mới tạo, sender hệ thống...) — phòng thủ null
+  // thay vì crash cả trang (bug tạo nhóm xong error boundary, reproduce E2E 2026-12-27)
+  const safeName = name ?? ''
   // Bỏ phần email, lấy ký tự đầu họ + tên (VD: "Đỗ Hồng Nhân" -> "ĐN")
-  const clean = name.replace(/@.*$/, '')
+  const clean = safeName.replace(/@.*$/, '')
   const parts = clean.split(' ').filter(Boolean)
   const initials = parts
     .slice(-2)
@@ -155,7 +158,7 @@ export function Avatar({ src, name, size = 40 }: { src?: string | null; name: st
     <div
       style={{ width: size, height: size, fontSize: size / 2.5 }}
       className={`rounded-full ${tone} text-white font-semibold flex items-center justify-center shrink-0 select-none`}
-      aria-label={name}
+      aria-label={safeName}
     >
       {initials || '?'}
     </div>
@@ -164,7 +167,7 @@ export function Avatar({ src, name, size = 40 }: { src?: string | null; name: st
   return (
     <img
       src={resolved}
-      alt={name}
+      alt={safeName}
       width={size}
       height={size}
       loading="lazy"
@@ -176,7 +179,8 @@ export function Avatar({ src, name, size = 40 }: { src?: string | null; name: st
 }
 
 // Badge icon với fallback khi ảnh không load được (relative path /badges/*.png)
-export function BadgeIcon({ src, name, size = 96 }: { src?: string | null; name: string; size?: number }) {
+export function BadgeIcon({ src, name, size = 96 }: { src?: string | null; name?: string | null; size?: number }) {
+  const safeName = name ?? ''
   const [error, setError] = useState(false)
   const [loaded, setLoaded] = useState(false)
 
@@ -191,7 +195,7 @@ export function BadgeIcon({ src, name, size = 96 }: { src?: string | null; name:
       <div
         style={{ width: size, height: size }}
         className="rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg"
-        aria-label={name}
+        aria-label={safeName}
       >
         <Award size={size * 0.5} className="text-white" />
       </div>
@@ -205,7 +209,7 @@ export function BadgeIcon({ src, name, size = 96 }: { src?: string | null; name:
       )}
       <img
         src={resolveMediaUrl(src) ?? ''}
-        alt={name}
+        alt={safeName}
         width={size}
         height={size}
         loading="lazy"
