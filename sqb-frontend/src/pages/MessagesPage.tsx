@@ -5,6 +5,7 @@ import { EyeOff, Lock, Mail, MessageSquareText, Search, Users } from 'lucide-rea
 import { convApi, friendApi } from '@/api/endpoints'
 import type { Conversation } from '@/api/types'
 import { useConversations } from '@/lib/conversations'
+import { openDirectChat } from '@/lib/directChat'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { Avatar, CardSkeleton, EmptyState, ErrorBox, Modal, Spinner, timeAgo } from '@/components/ui'
 import ChatThread from '@/components/ChatThread'
@@ -168,29 +169,6 @@ function HiddenChats() {
   )
 }
 
-// Backend bug (probe live 2026-12-27): POST /conversations/direct trả 500 thay vì trả
-// conversation cũ khi direct conv với user đó ĐÃ tồn tại. Fallback: quét danh sách conv
-// direct rồi kiểm members để tìm conv hiện có với target user.
-async function findExistingDirect(targetUserId: number): Promise<number | null> {
-  try {
-    const list = await convApi.list(null, 50)
-    const directs = (list.items ?? []).filter((c) => c.type === 'DIRECT')
-    const checks = await Promise.all(
-      directs.map(async (c) => {
-        try {
-          const mems = await convApi.members(c.conversation_id)
-          return { id: c.conversation_id, has: (mems.items ?? []).some((m) => m.user_id === targetUserId) }
-        } catch {
-          return { id: c.conversation_id, has: false }
-        }
-      }),
-    )
-    return checks.find((x) => x.has)?.id ?? null
-  } catch {
-    return null
-  }
-}
-
 export default function MessagesPage() {
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -205,17 +183,15 @@ export default function MessagesPage() {
   useEffect(() => {
     if (!targetUserId) return
     let alive = true
-    const uid = Number(targetUserId)
-    convApi
-      .createDirect(uid)
-      .then((conv) => {
-        if (alive) navigate(`/messages/${conv.conversation_id}`, { replace: true })
-      })
-      .catch(async (e: Error) => {
-        const found = await findExistingDirect(uid)
+    setNewErr(null)
+    openDirectChat(Number(targetUserId))
+      .then((conversationId) => {
         if (!alive) return
-        if (found) navigate(`/messages/${found}`, { replace: true })
-        else setNewErr(e.message)
+        qc.invalidateQueries({ queryKey: ['conversations'] })
+        navigate(`/messages/${conversationId}`, { replace: true })
+      })
+      .catch((e: Error) => {
+        if (alive) setNewErr(e.message)
       })
     return () => {
       alive = false
