@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { reviewApi, sessionApi, subjectApi } from '@/api/endpoints'
+import { classApi, reviewApi, sessionApi } from '@/api/endpoints'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { Avatar, Badge, CardSkeleton, EmptyState, ErrorBox, Spinner, StatusBadge, Tabs, timeAgo, PageHeader } from '@/components/ui'
 import { ChevronRight } from 'lucide-react'
+import { useAuthStore } from '@/store/auth'
 
 const SORTS = [
   { key: '', label: 'Mới nhất' },
@@ -55,13 +56,14 @@ export default function LecturerReviewPage() {
 }
 
 function PendingSessions() {
-  const [subjectId, setSubjectId] = useState<number | ''>('')
+  const role = useAuthStore((s) => s.user?.role)
+  const [classId, setClassId] = useState<number | ''>('')
   const [sortBy, setSortBy] = useState('')
-  const subjects = useQuery({ queryKey: ['subjects'], queryFn: subjectApi.all })
+  const classes = useQuery({ queryKey: ['my-classes'], queryFn: classApi.myClasses })
 
   const q = useInfiniteQuery({
-    queryKey: ['pending-sessions', subjectId, sortBy],
-    queryFn: ({ pageParam }) => reviewApi.pending(pageParam, 10, subjectId || undefined, sortBy || undefined),
+    queryKey: ['pending-sessions', classId, sortBy],
+    queryFn: ({ pageParam }) => reviewApi.pending(pageParam, 10, classId || undefined, sortBy || undefined),
     initialPageParam: null as string | number | null,
     getNextPageParam: (last) => (last.pagination.has_next ? last.pagination.after : undefined),
   })
@@ -72,11 +74,11 @@ function PendingSessions() {
   return (
     <>
       <div className="card flex flex-wrap gap-3">
-        <select className="input w-auto" value={subjectId} onChange={(e) => setSubjectId(Number(e.target.value) || '')}>
-          <option value="">Tất cả môn</option>
-          {subjects.data?.map((s) => (
-            <option key={s.subject_id} value={s.subject_id}>
-              {s.code} - {s.name}
+        <select className="input w-auto" aria-label="Lớp" value={classId} onChange={(e) => setClassId(Number(e.target.value) || '')}>
+          <option value="">Tất cả lớp của tôi</option>
+          {classes.data?.map((c) => (
+            <option key={c.course_class_id} value={c.course_class_id}>
+              {c.subject_code} - lớp {c.class_code}
             </option>
           ))}
         </select>
@@ -89,7 +91,18 @@ function PendingSessions() {
 
       {q.isPending && <CardSkeleton />}
       {q.isError && <ErrorBox error={q.error} onRetry={() => q.refetch()} />}
-      {q.isSuccess && items.length === 0 && <EmptyState>Không có phiên nào chờ duyệt.</EmptyState>}
+      {q.isSuccess && items.length === 0 && (
+        <EmptyState>
+          Không có phiên nào chờ duyệt.
+          {role !== 'ADMIN' && classes.isSuccess && (
+            <span className="block mt-1 text-sm">
+              {classes.data.length === 0
+                ? 'Bạn chưa được phân công lớp nào trong học kỳ này, nên chưa thấy câu hỏi sinh viên gửi. Hãy nhờ quản trị viên phân công lớp.'
+                : `Bạn chỉ thấy phiên gửi vào lớp mình phụ trách: ${classes.data.map((c) => c.class_code).join(', ')}.`}
+            </span>
+          )}
+        </EmptyState>
+      )}
 
       {items.map((s) => (
         <Link

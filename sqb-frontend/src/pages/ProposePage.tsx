@@ -31,7 +31,8 @@ export default function ProposePage() {
     const map = new Map<number, { course_class_id: number; subject_id: number; label: string }>()
     for (const c of enrolled.data ?? []) {
       const id = Number(c.course_class_id)
-      if (!id) continue
+      // Lớp của học kỳ cũ vẫn nằm trong danh sách nhưng backend không nhận đề xuất
+      if (!id || c.can_propose === false) continue
       map.set(id, {
         course_class_id: id,
         subject_id: Number(c.subject_id),
@@ -138,6 +139,7 @@ export default function ProposePage() {
             ))}
           </select>
         </div>
+        <p className="text-xs text-textMuted">Chỉ giảng viên phụ trách lớp bạn chọn mới thấy và duyệt được phiên này.</p>
         <div>
           <label className="label">Tiêu đề phiên</label>
           <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="VD: Ôn tập chương 3" />
