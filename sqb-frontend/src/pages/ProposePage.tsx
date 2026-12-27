@@ -188,7 +188,7 @@ export default function ProposePage() {
                 checked={q.llm_generated}
                 onChange={(e) => updateQ(i, { llm_generated: e.target.checked })}
               />
-              Câu hỏi do AI/LLM tạo
+              Câu hỏi do AI tạo
             </label>
             <label className="flex items-center gap-2">
               Độ tự tin

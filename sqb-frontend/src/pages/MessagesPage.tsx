@@ -279,7 +279,6 @@ export default function MessagesPage() {
           </div>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-textMuted gap-3">
-            <MessageSquareText size={48} className="text-textMuted/40" />
             <p className="text-sm">Chọn một cuộc trò chuyện để bắt đầu nhắn tin</p>
           </div>
         )}

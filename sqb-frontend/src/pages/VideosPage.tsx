@@ -5,7 +5,7 @@ import { subjectApi, videoApi } from '@/api/endpoints'
 import type { VideoPostItem } from '@/api/types'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo , resolveMediaUrl } from '@/components/ui'
-import { Clock, MessageCircle, ThumbsUp, Video } from 'lucide-react'
+// Không import icon: số liệu hiển thị bằng chữ, icon chỉ dùng trong phần tử tương tác
 
 function formatDuration(sec?: number): string | null {
   if (!sec) return null
@@ -42,12 +42,9 @@ function VideoCard({ v }: { v: VideoPostItem }) {
       )}
 
       <div className="flex items-center justify-between text-xs text-textMuted">
-        <span className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1"><ThumbsUp size={13} />{v.react_count}</span>
-          <span className="inline-flex items-center gap-1"><MessageCircle size={13} />{v.comment_count}</span>
-          {formatDuration(video?.duration) && (
-            <span className="inline-flex items-center gap-1"><Clock size={13} />{formatDuration(video.duration)}</span>
-          )}
+        <span>
+          {v.react_count ?? 0} lượt thích · {v.comment_count ?? 0} bình luận
+          {formatDuration(video?.duration) && ` · ${formatDuration(video.duration)}`}
         </span>
         <Link to={`/posts/${v.post_id}`} className="text-primary hover:underline">
           Xem chi tiết
@@ -97,7 +94,7 @@ export default function VideosPage() {
         </>
       )}
       {q.isError && <ErrorBox error={q.error} onRetry={() => q.refetch()} />}
-      {q.isSuccess && items.length === 0 && <EmptyState icon={<Video size={32} />}>Chưa có video bài giảng nào.</EmptyState>}
+      {q.isSuccess && items.length === 0 && <EmptyState>Chưa có video bài giảng nào.</EmptyState>}
 
       {items.map((v) => (
         <VideoCard key={v.post_id} v={v} />

@@ -9,7 +9,7 @@ import { Avatar, Badge, Modal, resolveMediaUrl, timeAgo } from './ui'
 import ReportModal from './ReportModal'
 import Lightbox from './Lightbox'
 import PostComments from './PostComments'
-import { FileText, Flag, Globe, Link2, MessageCircle, MoreHorizontal, Pencil, StickyNote, ThumbsUp, Trash2 } from 'lucide-react'
+import { FileText, Flag, Link2, MessageCircle, MoreHorizontal, Pencil, StickyNote, ThumbsUp, Trash2 } from 'lucide-react'
 import { toast } from '@/lib/toast'
 
 const COLLAPSE_CHARS = 300
@@ -136,8 +136,6 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
             {timeAgo(post.created_at)}
             {post.is_edited && ' · Đã chỉnh sửa'}
             {post.subject_name && ` · ${post.subject_name}`}
-            <span>·</span>
-            <Globe size={12} />
           </div>
         </div>
 
@@ -316,16 +314,8 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
         {/* Hàng đếm kiểu FB: icon like tròn xanh + số, bên phải số bình luận — chỉ hiện khi có */}
         {(count > 0 || post.comment_count > 0) && (
           <div className="flex items-center justify-between text-[13px] text-textMuted">
-            <span className="inline-flex items-center gap-1.5">
-              {count > 0 && (
-                <>
-                  <span className="w-[18px] h-[18px] rounded-full bg-primary flex items-center justify-center">
-                    <ThumbsUp size={11} className="text-white fill-current" />
-                  </span>
-                  {count}
-                </>
-              )}
-            </span>
+            {/* Số lượt thích hiển thị bằng chữ — không dùng icon vì không có tương tác xem danh sách người react */}
+            <span>{count > 0 && `${count} lượt thích`}</span>
             {post.comment_count > 0 && (
               <Link to={`/posts/${post.post_id}`} className="hover:underline">
                 {post.comment_count} bình luận

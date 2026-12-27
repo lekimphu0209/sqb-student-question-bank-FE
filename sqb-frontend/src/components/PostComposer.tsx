@@ -24,7 +24,14 @@ export default function PostComposer() {
   const create = useMutation({
     mutationFn: async () => {
       // Upload ảnh trước (presign -> PUT R2 -> verify), fallback /medias/upload
-      const media_urls = files.length ? await uploadImages(files, 'POST') : undefined
+      const urls = files.length ? await uploadImages(files, 'POST') : undefined
+      // Backend yêu cầu media_urls là object MediaItem (probe live: mảng string trần -> lỗi 1003 JSON không đúng định dạng)
+      const media_urls = urls?.map((url, i) => ({
+        url,
+        type: (files[i].type.startsWith('video/') ? 'VIDEO' : 'IMAGE') as 'VIDEO' | 'IMAGE',
+        name: files[i].name,
+        size: files[i].size,
+      }))
       return postApi.create({ content: applyEmotes(content.trim()), media_urls, visibility: 'PUBLIC', post_type: 'SOCIAL_POST' })
     },
     onSuccess: () => {

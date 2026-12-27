@@ -5,7 +5,7 @@ import type { CosmeticRarity, InventoryItem, ShopItem } from '@/api/types'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { toast } from '@/lib/toast'
 import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, Tabs , resolveMediaUrl } from '@/components/ui'
-import { BadgePercent, Check, Coins, Gem, ShoppingBag, Sparkles } from 'lucide-react'
+import { Gem } from 'lucide-react'
 
 const RARITY: Record<CosmeticRarity, { label: string; cls: string }> = {
   COMMON: { label: 'Thường', cls: 'text-textMuted border-border' },
@@ -47,15 +47,14 @@ function ShopCard({ item, points, buying, onBuy }: { item: ShopItem; points: num
       <div className="text-xs text-textMuted line-clamp-2 min-h-[2rem]">{item.description}</div>
       <div className={`text-xs ${r.cls.split(' ')[0]}`}>{r.label}</div>
       <div className="flex items-center justify-between pt-1">
-        <span className="text-sm font-bold text-amber-500 inline-flex items-center gap-1">
-          <Coins size={14} />
-          {item.price}
+        <span className="text-sm font-bold text-amber-500">
+          {item.price} xu
           {item.original_price && item.original_price > item.price && (
             <s className="text-xs text-textMuted font-normal">{item.original_price}</s>
           )}
         </span>
         {item.owned ? (
-          <span className="text-xs text-success inline-flex items-center gap-1"><Check size={13} /> Đã sở hữu</span>
+          <span className="text-xs font-medium text-success">Đã sở hữu</span>
         ) : (
           <button className="btn-primary !py-1 !px-3 text-xs" disabled={buying || !afford} onClick={onBuy}>
             {buying ? 'Đang mua...' : afford ? 'Mua' : 'Thiếu xu'}
@@ -157,12 +156,8 @@ export default function ShopPage() {
   return (
     <>
       <div className="card flex items-center justify-between gap-3">
-        <h1 className="text-xl font-bold flex items-center gap-2">
-          <ShoppingBag size={22} /> Cửa hàng vật phẩm
-        </h1>
-        <span className="inline-flex items-center gap-1.5 font-bold text-amber-500">
-          <Coins size={18} /> {points} xu
-        </span>
+        <h1 className="text-xl font-bold">Cửa hàng vật phẩm</h1>
+        <span className="font-bold text-amber-500">{points} xu</span>
       </div>
 
       <Tabs
@@ -188,7 +183,7 @@ export default function ShopPage() {
           {shop.isPending && <CardSkeleton />}
           {shop.isError && <ErrorBox error={shop.error} onRetry={() => shop.refetch()} />}
           {shop.isSuccess && items.length === 0 && (
-            <EmptyState icon={<Sparkles size={32} />}>Cửa hàng chưa có vật phẩm nào.</EmptyState>
+            <EmptyState>Cửa hàng chưa có vật phẩm nào.</EmptyState>
           )}
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             {items.map((it) => (
@@ -208,14 +203,13 @@ export default function ShopPage() {
           {bag.data && (
             <>
               <div className="card text-sm flex items-center gap-4">
-                <BadgePercent size={18} className="text-primary" />
                 <span>
                   Sở hữu <b>{bag.data.summary.total_unlocked}</b> vật phẩm · Bộ sưu tập{' '}
                   <b>{bag.data.summary.collection_completion_percent}%</b>
                 </span>
               </div>
               {bag.data.inventory.length === 0 ? (
-                <EmptyState icon={<Gem size={32} />}>Túi đồ trống. Mua vật phẩm trong cửa hàng nhé!</EmptyState>
+                <EmptyState>Túi đồ trống. Mua vật phẩm trong cửa hàng nhé!</EmptyState>
               ) : (
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                   {bag.data.inventory.map((it) => {

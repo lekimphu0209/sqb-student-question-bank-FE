@@ -7,6 +7,9 @@ export default defineConfig(({ mode }) => {
   const backend = env.VITE_BACKEND_URL || 'https://hieudv.id.vn'
   return {
   plugins: [react()],
+  // sockjs-client (realtime) tham chiếu `global` của Node — không có trong browser,
+  // làm dev server crash ngay khi load app (ReferenceError: global is not defined)
+  define: { global: 'globalThis' },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

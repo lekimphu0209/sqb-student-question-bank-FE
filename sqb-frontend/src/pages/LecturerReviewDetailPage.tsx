@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { practiceApi, reviewApi } from '@/api/endpoints'
 import type { PracticeOption, PracticeQuestion, ReviewQuestion } from '@/api/types'
 import { CardSkeleton, EmptyState, ErrorBox, Modal, StatusBadge } from '@/components/ui'
-import { AlertTriangle, ArrowLeft, Bug, Check, Pencil, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, Bug, Check, Pencil, Sparkles, X } from 'lucide-react'
 
 // Backend trả refined dạng object tự do (openapi: {}) — bóc phòng thủ, thiếu field thì bỏ qua thay vì crash
 interface RefinedQuestion {
@@ -326,7 +326,7 @@ function QuestionReviewCard({
                 key={o.key}
                 className={`text-sm rounded px-2 py-1 ${o.is_correct ? 'bg-success/10 text-success font-medium' : 'bg-bg'}`}
               >
-                <b>{o.key}.</b> {o.text} {o.is_correct && <Check size={13} className="inline -mt-0.5" />}
+                <b>{o.key}.</b> {o.text} {o.is_correct && <span className="ml-1 text-[11px] font-semibold uppercase">· Đáp án</span>}
               </div>
             ))}
           </div>
@@ -414,10 +414,7 @@ export default function LecturerReviewDetailPage() {
 
       {q.data.duplicate_warnings?.length > 0 && (
         <div className="card border-warning bg-warning/5 text-sm">
-          <b className="flex items-center gap-1">
-            <AlertTriangle size={15} className="text-warning" />
-            Cảnh báo trùng lặp ({q.data.duplicate_warnings.length}):
-          </b>
+          <b>Cảnh báo trùng lặp ({q.data.duplicate_warnings.length}):</b>
           <ul className="list-disc pl-5 mt-1">
             {q.data.duplicate_warnings.map((w, i) => (
               <li key={i}>

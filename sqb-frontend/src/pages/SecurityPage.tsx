@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { KeyRound, Lock, ShieldAlert, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { authApi, userApi } from '@/api/endpoints'
 import { useAuthStore } from '@/store/auth'
 import { Modal } from '@/components/ui'
@@ -32,9 +32,7 @@ function ChangePasswordCard() {
 
   return (
     <div className="card space-y-3">
-      <h2 className="font-semibold flex items-center gap-2">
-        <KeyRound size={18} className="text-primary" /> Đổi mật khẩu
-      </h2>
+      <h2 className="font-semibold">Đổi mật khẩu</h2>
       <div>
         <label className="label">Mật khẩu hiện tại</label>
         <input type="password" className="input" value={oldPw} onChange={(e) => setOldPw(e.target.value)} />
@@ -77,9 +75,7 @@ function HiddenPinCard() {
 
   return (
     <div className="card space-y-3">
-      <h2 className="font-semibold flex items-center gap-2">
-        <Lock size={18} className="text-primary" /> PIN kho trò chuyện ẩn
-      </h2>
+      <h2 className="font-semibold">PIN kho trò chuyện ẩn</h2>
       <p className="text-xs text-textMuted">
         Đặt PIN để mở kho trò chuyện ẩn trong trang Tin nhắn (giống Secret Vault).
       </p>
@@ -123,9 +119,7 @@ function DeleteAccountCard() {
 
   return (
     <div className="card space-y-3 border-danger/40">
-      <h2 className="font-semibold text-danger flex items-center gap-2">
-        <ShieldAlert size={18} /> Xoá tài khoản
-      </h2>
+      <h2 className="font-semibold text-danger">Xoá tài khoản</h2>
       <p className="text-sm text-textMuted">
         Xoá vĩnh viễn tài khoản và toàn bộ dữ liệu liên quan. Hành động này không thể hoàn tác.
       </p>

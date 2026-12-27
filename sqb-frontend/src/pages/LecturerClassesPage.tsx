@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookOpen, ChevronDown, ChevronRight, GraduationCap, UserPlus, Users } from 'lucide-react'
+import { ChevronDown, ChevronRight, UserPlus } from 'lucide-react'
 import { classApi } from '@/api/endpoints'
 import type { ClassStudent, CourseClass, LecturerInfo } from '@/api/types'
 import { Avatar, CardSkeleton, EmptyState, ErrorBox } from '@/components/ui'
@@ -94,14 +94,12 @@ export default function LecturerClassesPage() {
 
   return (
     <>
-      <h1 className="text-xl font-bold flex items-center gap-2">
-        <GraduationCap size={22} className="text-primary" /> Quản lý lớp học phần
-      </h1>
+      <h1 className="text-xl font-bold">Quản lý lớp học phần</h1>
 
       {classes.isPending && <CardSkeleton />}
       {classes.isError && <ErrorBox error={classes.error} onRetry={() => classes.refetch()} />}
       {classes.isSuccess && cls.length === 0 && (
-        <EmptyState icon={<BookOpen size={32} />}>Chưa có lớp học phần nào.</EmptyState>
+        <EmptyState>Chưa có lớp học phần nào.</EmptyState>
       )}
       <div className="space-y-3">
         {cls.map((c) => (
@@ -115,9 +113,7 @@ export default function LecturerClassesPage() {
               </div>
               <span className="text-xs text-textMuted shrink-0">{c.semester_name}</span>
             </div>
-            <p className="text-xs text-textMuted flex items-center gap-1">
-              <Users size={13} /> {c.total_students} sinh viên · GV: {c.lecturer_name}
-            </p>
+            <p className="text-xs text-textMuted">{c.total_students} sinh viên · GV: {c.lecturer_name}</p>
             <ClassStudents cls={c} />
           </div>
         ))}
@@ -125,9 +121,7 @@ export default function LecturerClassesPage() {
 
       {lecs.length > 0 && (
         <>
-          <h2 className="font-semibold flex items-center gap-2 pt-2">
-            <Users size={18} /> Đội ngũ giảng viên
-          </h2>
+          <h2 className="font-semibold pt-2">Đội ngũ giảng viên</h2>
           <div className="card !p-0 divide-y divide-border">
             {lecs.map((l) => (
               <div key={l.user_id ?? l.id} className="flex items-center gap-2.5 px-4 py-2.5">

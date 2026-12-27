@@ -107,7 +107,6 @@ function SessionFeedCard({ item }: { item: FeedItem }) {
           <div className="text-xs text-textMuted mt-0.5 flex items-center gap-1">
             {timeAgo(item.created_at)}
             <span>·</span>
-            <BookOpenCheck size={12} className="text-success" />
             <span className="text-success font-medium truncate">
               {c.subject_code ? `${c.subject_code} · ` : ''}{c.subject_name ?? (c.post_type === 'QUESTION_APPROVED_NOTIFICATION' ? 'Câu hỏi được duyệt' : 'Phiên câu hỏi')}
             </span>
@@ -121,14 +120,7 @@ function SessionFeedCard({ item }: { item: FeedItem }) {
       {/* Hàng số đếm giống PostCard */}
       {(count > 0 || cmtCount > 0) && (
         <div className="flex items-center text-sm text-textMuted">
-          {count > 0 && (
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-[18px] h-[18px] rounded-full bg-primary flex items-center justify-center">
-                <ThumbsUp size={11} className="text-white fill-current" />
-              </span>
-              {count}
-            </span>
-          )}
+          {count > 0 && <span>{count} lượt thích</span>}
           {cmtCount > 0 && <span className="ml-auto">{cmtCount} bình luận</span>}
         </div>
       )}
@@ -208,12 +200,7 @@ function ActivityFeedCard({ item }: { item: FeedItem }) {
       {c.title && <div className="font-semibold text-[15px]">{c.title}</div>}
       {c.description && <p className="text-sm text-textMuted">{c.description}</p>}
       {Number(c.react_count ?? 0) > 0 && (
-        <div className="border-t border-border pt-2 text-sm text-textMuted inline-flex items-center gap-1.5">
-          <span className="w-[18px] h-[18px] rounded-full bg-primary flex items-center justify-center">
-            <ThumbsUp size={11} className="text-white fill-current" />
-          </span>
-          {c.react_count}
-        </div>
+        <div className="border-t border-border pt-2 text-sm text-textMuted">{c.react_count} lượt thích</div>
       )}
     </div>
   )
