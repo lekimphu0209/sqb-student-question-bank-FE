@@ -8,6 +8,7 @@ import { countWords, LIMITS, validatePostContent } from '@/lib/validation'
 import { Avatar, Badge, Modal, timeAgo } from './ui'
 import ReportModal from './ReportModal'
 import Lightbox from './Lightbox'
+import PostComments from './PostComments'
 import { Flag, Globe, Link2, MessageCircle, MoreHorizontal, Pencil, StickyNote, ThumbsUp, Trash2 } from 'lucide-react'
 import { toast } from '@/lib/toast'
 
@@ -22,7 +23,7 @@ function postTypeLabel(t?: string): string | null {
   return null
 }
 
-export default function PostCard({ post }: { post: Post }) {
+export default function PostCard({ post, showComments = false }: { post: Post; showComments?: boolean }) {
   const me = useAuthStore((s) => s.user)
   const isOwner = me?.user_id === post.author?.user_id
   const isLecturer = me?.role === 'LECTURER' || me?.role === 'ADMIN'
@@ -317,6 +318,13 @@ export default function PostCard({ post }: { post: Post }) {
           </Link>
         </div>
       </footer>
+
+      {/* Bình luận inline kiểu FB — chỉ khi trong feed (showComments); trang chi tiết render section riêng */}
+      {showComments && (
+        <div className="border-t border-border pt-3">
+          <PostComments postId={post.post_id} preview />
+        </div>
+      )}
 
       {/* Xác nhận xoá */}
       <Modal open={deleteOpen} onClose={() => setDeleteOpen(false)} title="Xoá bài viết?">

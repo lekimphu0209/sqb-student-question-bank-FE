@@ -1,51 +1,53 @@
 import { useEffect, useRef, useState } from 'react'
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { ArrowUp, BookOpenCheck, MessageCircle, Newspaper, ThumbsUp } from 'lucide-react'
-import { feedApi } from '@/api/endpoints'
-import type { FeedItem, Post } from '@/api/types'
+import { feedApi, postApi, reactApi } from '@/api/endpoints'
+import type { FeedItem } from '@/api/types'
 import PostComposer from '@/components/PostComposer'
 import PostCard from '@/components/PostCard'
+import CommentThread from '@/components/CommentThread'
 import StoryReel from '@/components/StoryReel'
 import { Avatar, BadgeIcon, CardSkeleton, EmptyState, ErrorBox, timeAgo } from '@/components/ui'
 import { MESSAGES } from '@/i18n/messages'
 
-function feedItemToPost(item: FeedItem): Post | null {
-  if (item.target_type !== 'POST') return null
-  const c = item.content as Record<string, any>
-  // Feed content có thể là session summary (không có post content) hoặc post summary
-  // Chỉ tạo Post khi có content/text/media thực sự
-  const hasContent = c.text || c.content || c.description || (Array.isArray(c.media_urls) && c.media_urls.length > 0) || c.media_url
-  if (!hasContent) return null
-  
-  // Backend trả media_urls dạng MediaItem[] {key,url,type,...} → extract url cho PostCard
-  const rawMedia: unknown = c.media_urls
-  const media_urls = Array.isArray(rawMedia)
-    ? (rawMedia as { url?: string; type?: string }[])
-        .filter((m) => m && typeof m === 'object' && typeof m.url === 'string')
-        .map((m) => ({ key: '', url: m.url!, type: (m.type as 'IMAGE' | 'VIDEO' | 'DOCUMENT') ?? 'IMAGE' }))
-    : typeof rawMedia === 'string' && rawMedia.length > 0
-      ? [{ key: '', url: rawMedia, type: 'IMAGE' as const }]
-      : c.media_url
-        ? [{ key: '', url: c.media_url, type: 'VIDEO' as const }]
-        : []
-  return {
-    post_id: Number(c.post_id ?? item.target_id),
-    content: String(c.text ?? c.content ?? c.description ?? c.title ?? ''),
-    media_urls,
-    author: item.actor,
-    react_count: Number(c.like_count ?? c.react_count ?? 0),
-    comment_count: Number(c.comment_count ?? 0),
-    reacted_by_me: Boolean(c.reacted_by_me ?? c.my_reaction === 'LIKE'),
-    created_at: item.created_at,
-  }
+// Feed chỉ trả activity summary — hydrate full post qua /posts/{id} để render PostCard
+// tương tác đầy đủ (like/comment/menu) với reacted_by_me + react_count chính xác từ server.
+// React Query cache + dedupe theo post_id; like mutation trong PostCard invalidate đúng key này.
+function HydratedPostCard({ postId }: { postId: number }) {
+  const q = useQuery({ queryKey: ['post', postId], queryFn: () => postApi.byId(postId) })
+  if (q.isPending) return <CardSkeleton />
+  if (q.isError) return null // post đã xoá / không có quyền xem → bỏ qua khỏi feed
+  return <PostCard post={q.data} showComments />
 }
 
-// Card cho feed item loại "phiên câu hỏi được duyệt" → link tới trang luyện tập
+// Card cho feed item loại "phiên câu hỏi được duyệt" — like/bình luận tương tác thật (SESSION được backend hỗ trợ react + comment)
 function SessionFeedCard({ item }: { item: FeedItem }) {
   const c = item.content as Record<string, any>
   const sessionId = Number(c.session_id ?? item.target_id)
   const resolved = !c.status || c.status === 'RESOLVED' || c.post_type === 'QUESTION_APPROVED_NOTIFICATION'
+  // Lưu ý: feed không trả reacted_by_me cho session — trạng thái ban đầu giả định chưa like,
+  // nhưng onSuccess sync theo my_reaction thật từ server nên sau tương tác đầu luôn chính xác
+  const [liked, setLiked] = useState(false)
+  const [count, setCount] = useState(Number(c.react_count ?? 0))
+  const [commentsOpen, setCommentsOpen] = useState(false)
+
+  const like = useMutation({
+    mutationFn: () => reactApi.toggle('SESSION', sessionId, 'LIKE'),
+    onMutate: () => {
+      setLiked(!liked)
+      setCount((n) => n + (liked ? -1 : 1))
+    },
+    onError: () => {
+      setLiked(liked)
+      setCount(Number(c.react_count ?? 0))
+    },
+    onSuccess: (d) => {
+      setLiked(d.my_reaction === 'LIKE')
+      setCount(d.total_count)
+    },
+  })
+
   return (
     <div className="card space-y-2">
       <div className="flex items-center gap-2 text-xs text-textMuted">
@@ -55,45 +57,27 @@ function SessionFeedCard({ item }: { item: FeedItem }) {
       </div>
       {c.title && <div className="font-semibold text-sm">{c.title}</div>}
       {c.description && <p className="text-sm text-textMuted line-clamp-2">{c.description}</p>}
-      <div className="flex items-center gap-3 text-xs text-textMuted border-t border-border pt-2">
-        <span className="inline-flex items-center gap-1"><ThumbsUp size={12} /> {Number(c.react_count ?? 0)}</span>
-        <span className="inline-flex items-center gap-1"><MessageCircle size={12} /> {Number(c.comment_count ?? 0)}</span>
+      <div className="flex items-center gap-3 text-xs border-t border-border pt-2">
+        <button
+          className={`inline-flex items-center gap-1 font-semibold transition-colors hover:underline ${liked ? 'text-like' : 'text-textMuted'}`}
+          onClick={() => like.mutate()}
+          disabled={like.isPending}
+        >
+          <ThumbsUp size={12} className={liked ? 'fill-current' : ''} /> {count}
+        </button>
+        <button
+          className={`inline-flex items-center gap-1 font-semibold transition-colors hover:underline ${commentsOpen ? 'text-primary' : 'text-textMuted'}`}
+          onClick={() => setCommentsOpen((o) => !o)}
+        >
+          <MessageCircle size={12} /> {Number(c.comment_count ?? 0)}
+        </button>
         {resolved && (
           <Link to={`/sessions/${sessionId}/practice`} className="btn-primary !py-1 !px-3 text-xs ml-auto">
             Luyện tập
           </Link>
         )}
       </div>
-    </div>
-  )
-}
-
-// Card cho CREATED_POST items - feed chỉ có summary, không có full content/media
-function PostSummaryCard({ item }: { item: FeedItem }) {
-  const c = item.content as Record<string, any>
-  const postId = Number(c.post_id ?? item.target_id)
-  return (
-    <div className="card space-y-2">
-      <div className="flex items-center gap-3">
-        <Link to={`/users/${item.actor.user_id}`} className="shrink-0">
-          <Avatar src={item.actor.avatar_url} name={item.actor.full_name} size={40} />
-        </Link>
-        <div className="leading-tight flex-1">
-          <Link to={`/users/${item.actor.user_id}`} className="font-semibold hover:underline">
-            {item.actor.full_name}
-          </Link>
-          <div className="text-xs text-textMuted mt-0.5">{timeAgo(item.created_at)}</div>
-        </div>
-      </div>
-      {c.title && <div className="font-semibold text-sm">{c.title}</div>}
-      {c.description && <p className="text-sm text-textMuted line-clamp-2">{c.description}</p>}
-      <div className="flex items-center gap-3 text-xs text-textMuted border-t border-border pt-2">
-        <span className="inline-flex items-center gap-1"><ThumbsUp size={12} /> {Number(c.react_count ?? 0)}</span>
-        <span className="inline-flex items-center gap-1"><MessageCircle size={12} /> {Number(c.comment_count ?? 0)}</span>
-        <Link to={`/posts/${postId}`} className="btn-ghost !py-1 !px-3 text-xs ml-auto">
-          Xem bài viết
-        </Link>
-      </div>
+      {commentsOpen && <CommentThread targetType="SESSION" targetId={sessionId} />}
     </div>
   )
 }
@@ -247,11 +231,9 @@ export default function HomePage() {
         // Phiên câu hỏi (được duyệt / thông báo) → card riêng có link luyện tập
         if (item.target_type === 'POST' && (c.session_id || String(c.post_type ?? '').includes('SESSION')))
           return <SessionFeedCard key={`${item.target_type}-${item.target_id}-${i}`} item={item} />
-        // CREATED_POST items chỉ có summary trong feed, không có full content/media
-        if (item.target_type === 'POST' && item.action_type === 'CREATED_POST')
-          return <PostSummaryCard key={`${item.target_type}-${item.target_id}-${i}`} item={item} />
-        const post = feedItemToPost(item)
-        if (post) return <PostCard key={`${item.target_type}-${item.target_id}-${i}`} post={post} />
+        // Mọi bài viết thường → hydrate thành PostCard tương tác đầy đủ (like/comment/menu hoạt động)
+        if (item.target_type === 'POST')
+          return <HydratedPostCard key={`${item.target_type}-${item.target_id}-${i}`} postId={Number(c.post_id ?? item.target_id)} />
         return (
           <ActivityFeedCard key={`${item.target_type}-${item.target_id}-${i}`} item={item} />
         )

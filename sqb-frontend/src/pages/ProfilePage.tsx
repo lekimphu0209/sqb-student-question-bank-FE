@@ -465,7 +465,7 @@ export default function ProfilePage() {
               <EmptyState icon={<FileText size={32} />}>Chưa có bài viết nào.</EmptyState>
             )}
             {items.map((post) => (
-              <PostCard key={post.post_id} post={post} />
+              <PostCard key={post.post_id} post={post} showComments />
             ))}
             <div ref={sentinel} className="py-2 flex justify-center">
               {posts.isFetchingNextPage && <Spinner label="" />}
