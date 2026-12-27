@@ -19,4 +19,5 @@ export const MESSAGES = {
   gifNotAllowed: 'Không hỗ trợ ảnh GIF.',
   imageOnly: 'Chỉ hỗ trợ đính kèm ảnh.',
   saved: 'Đã lưu.',
+  outcomeUnknown: 'Không nhận được phản hồi. Thao tác có thể đã được thực hiện, hãy kiểm tra lại trước khi làm lại.',
 }
