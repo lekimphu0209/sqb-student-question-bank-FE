@@ -1,6 +1,7 @@
 import { Client, type IMessage } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 import { doRefresh } from '@/api/client'
+import { nfcDeep } from '@/lib/text'
 import { useAuthStore } from '@/store/auth'
 
 // Theo spec docs/websocket-stomp.txt + api-summary:
@@ -39,7 +40,7 @@ function socketHttpUrl(): string {
 
 function unwrap(body: string): unknown {
   try {
-    const parsed = JSON.parse(body)
+    const parsed = nfcDeep(JSON.parse(body))
     // Backend có thể bọc envelope {code,message,data} hoặc gửi raw DTO
     return parsed && typeof parsed === 'object' && 'data' in parsed && 'code' in parsed ? parsed.data : parsed
   } catch {

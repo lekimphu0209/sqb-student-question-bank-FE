@@ -11,6 +11,8 @@ export const MESSAGES = {
   imageTooLarge: 'Ảnh tối đa 4MB.',
   loginFailed: 'Tài khoản hoặc mật khẩu không chính xác.',
   noMoreData: 'Đã hiển thị hết nội dung.',
+  notFound: 'Nội dung không tồn tại hoặc đã bị xoá.',
+  accessDenied: 'Bạn không có quyền thực hiện thao tác này.',
   empty: 'Chưa có dữ liệu.',
   sessionExpired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   uploadFailed: 'Tải ảnh lên thất bại. Vui lòng thử lại.',

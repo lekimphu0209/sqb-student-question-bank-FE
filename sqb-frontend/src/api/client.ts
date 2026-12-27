@@ -1,3 +1,4 @@
+import { nfcDeep } from '@/lib/text'
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/store/auth'
 import { MESSAGES } from '@/i18n/messages'
@@ -9,12 +10,31 @@ export interface Envelope<T> {
   data: T
 }
 
+// Backend đôi khi trả thẳng mã lỗi (VD SESSION_NOT_FOUND) thay cho câu thông báo
+const RAW_MESSAGES: Record<string, string> = {
+  POST_NOT_FOUND: 'Không tìm thấy bài viết. Bài có thể đã bị xoá.',
+  USER_NOT_FOUND: 'Không tìm thấy người dùng.',
+  QUESTION_NOT_FOUND: 'Không tìm thấy câu hỏi.',
+  SESSION_NOT_FOUND: 'Không tìm thấy phiên câu hỏi.',
+  CONVERSATION_NOT_FOUND: 'Không tìm thấy cuộc trò chuyện.',
+  COURSE_CLASS_NOT_FOUND: 'Không tìm thấy lớp học phần.',
+  SESSION_REVIEW_FINALIZED: 'Phiên đã chốt, không thể thay đổi.',
+  USER_IS_BLOCKED: 'Không thể thực hiện vì một trong hai người đã chặn người kia.',
+  NO_ACTIVE_SEMESTER: 'Hiện không có học kỳ nào đang mở.',
+}
+
+function readable(message: string): string {
+  const m = message ?? ''
+  if (!/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(m)) return m
+  return RAW_MESSAGES[m] ?? (m.endsWith('_NOT_FOUND') ? MESSAGES.notFound : m === 'ACCESS_DENIED' ? MESSAGES.accessDenied : m)
+}
+
 export class ApiError extends Error {
   code: string
   status?: number
   data?: unknown
   constructor(code: string, message: string, status?: number, data?: unknown) {
-    super(message)
+    super(readable(message))
     this.code = code
     this.status = status
     this.data = data
@@ -87,9 +107,17 @@ function reportNetOk() {
 
 type RetriedConfig = InternalAxiosRequestConfig & { _retried?: boolean }
 
+// Chuẩn hoá chữ tiếng Việt ở cả hai chiều
+api.interceptors.request.use((cfg) => {
+  // Mật khẩu phải giữ đúng từng ký tự người dùng gõ
+  if (!cfg.url?.includes('/auth/')) cfg.data = nfcDeep(cfg.data)
+  return cfg
+})
+
 api.interceptors.response.use(
   (res) => {
     reportNetOk()
+    res.data = nfcDeep(res.data)
     const body = res.data as Envelope<unknown> | undefined
     if (!body || typeof body.code !== 'string') {
       throw new ApiError('CLIENT_BAD_FORMAT', MESSAGES.connectionError, res.status)
