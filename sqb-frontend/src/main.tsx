@@ -25,6 +25,7 @@ const PracticePage = React.lazy(() => import('@/pages/PracticePage'))
 const PracticeCatalogPage = React.lazy(() => import('@/pages/PracticeCatalogPage'))
 const GamesPage = React.lazy(() => import('@/pages/GamesPage'))
 const ShopPage = React.lazy(() => import('@/pages/ShopPage'))
+const LecturerRewardsPage = React.lazy(() => import('@/pages/LecturerRewardsPage'))
 const LecturerReviewPage = React.lazy(() => import('@/pages/LecturerReviewPage'))
 const LecturerReviewDetailPage = React.lazy(() => import('@/pages/LecturerReviewDetailPage'))
 const ExamsPage = React.lazy(() => import('@/pages/ExamsPage'))
@@ -94,6 +95,7 @@ const router = createBrowserRouter([
               { path: '/lecturer/classes', element: S(<LecturerClassesPage />) },
               { path: '/lecturer/review', element: S(<LecturerReviewPage />) },
               { path: '/lecturer/review/:sessionId', element: S(<LecturerReviewDetailPage />) },
+              { path: '/lecturer/rewards', element: S(<LecturerRewardsPage />) },
               { path: '/lecturer/exams', element: S(<ExamsPage />) },
               { path: '/lecturer/exams/new', element: S(<ExamNewPage />) },
             ],

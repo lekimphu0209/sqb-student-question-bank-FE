@@ -586,8 +586,13 @@ export interface PendingSession {
   semester_name?: string
 }
 
+export type Difficulty = 'UNCLASSIFIED' | 'EASY' | 'MEDIUM' | 'HARD'
+
 export interface ReviewQuestion {
   question_id: number
+  topic_name?: string | null
+  difficulty?: Difficulty | null
+  rejection_reason?: string | null
   content: string
   image_urls: string[]
   options: PracticeOption[]
@@ -597,6 +602,8 @@ export interface ReviewQuestion {
 }
 
 export interface SessionReview {
+  subject_id?: number
+  session_status?: 'PENDING' | 'REVIEWING' | 'RESOLVED'
   items: ReviewQuestion[]
   duplicate_warnings: { question_id: number; similar_question_id: number; similarity_score?: number }[]
 }
@@ -831,11 +838,46 @@ export interface ExamDetail {
 }
 
 // ---- Game 6 active session (GET /games/prediction/active-session) ----
+// Swagger 28/12/2026: phản hồi dùng session_id; minigame_session_id chỉ là tên trường khi nộp
 export interface Game6Session {
-  minigame_session_id: number
-  status: string
+  session_id?: number
+  minigame_session_id?: number
+  status?: string
   questions?: { question_id: number; content: string }[]
   expires_at?: string | null
+}
+
+// Phiếu báo lỗi câu hỏi (Game 5) — giảng viên xử lý
+export type ReportStatus = 'PENDING' | 'CONFIRMED' | 'REJECTED'
+export interface ErrorReportItem {
+  question_id: number
+  subject_name: string
+  class_code: string
+  content: string
+  report_count: number
+  last_activity: string
+  confirmed_error: boolean
+}
+export interface ErrorReportDetail {
+  question_id: number
+  content: string
+  options: PracticeOption[]
+  explanation: string | null
+  confirmed_error: boolean
+  reports: {
+    report_key: string
+    description: string | null
+    created_at: string
+    status: ReportStatus
+    review_note: string | null
+    staff_request: boolean
+  }[]
+}
+
+export interface AiRefineResult {
+  edit_log_id: number
+  suggested_question?: unknown
+  hallucination_audit?: { is_hallucinated?: boolean; violations?: { detail?: string }[] } | null
 }
 
 export interface PracticeCatalogItem {

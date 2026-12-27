@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  Ban, Bell, BookOpen, CheckCircle2, CheckSquare, ChevronDown, ChevronUp, Clapperboard, FileText, GraduationCap, Home,
+  Award, Ban, Bell, BookOpen, CheckCircle2, CheckSquare, ChevronDown, ChevronUp, Clapperboard, FileText, GraduationCap, Home,
   LayoutGrid, LogOut, Menu, MessageCircle, Moon, PenLine, Search, Settings, ShieldCheck, ShoppingBag, Smartphone, Sun,
   Target, Trophy, Users, X, type LucideIcon,
 } from 'lucide-react'
@@ -44,6 +44,7 @@ const NAV_MAIN: NavItem[] = [
 const NAV_TOOLS = NAV_MAIN.slice(2)
 const NAV_LECTURER: NavItem[] = [
   { to: '/lecturer/review', label: 'Duyệt câu hỏi', Icon: CheckSquare },
+  { to: '/lecturer/rewards', label: 'Thưởng điểm', Icon: Award },
   { to: '/lecturer/classes', label: 'Lớp học phần', Icon: GraduationCap },
   { to: '/lecturer/exams', label: 'Đề thi', Icon: FileText },
 ]

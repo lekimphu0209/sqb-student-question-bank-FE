@@ -24,6 +24,9 @@ import Lightbox from '@/components/Lightbox'
 
 const PAGE_SIZE = 50
 const ACK_TIMEOUT = 10_000
+// Backend không phải lúc nào cũng phát lại tin cho chính người gửi, nên hỏi lịch sử sớm ở các mốc này
+// thay vì để người dùng nhìn "Đang gửi..." tới hết ACK_TIMEOUT
+const ACK_CHECKS = [800, 2_000, 4_000, 7_000]
 const GROUP_GAP = 10 * 60_000 // tin cách nhau quá 10 phút thì tách nhóm
 
 type Row = ChatMessage & { local?: OutboxItem }
@@ -246,23 +249,30 @@ export default function ChatThread({
     [outbox, conversationId, myId],
   )
 
-  // Quá hạn mà server chưa phát lại tin: kiểm tra lịch sử, vẫn không có thì báo lỗi để người dùng gửi lại
+  // Server chưa phát lại tin: hỏi lịch sử theo ACK_CHECKS; quá hạn vẫn không có thì báo lỗi để người dùng gửi lại
   const hasSending = pending.some((x) => x.status === 'sending')
   useEffect(() => {
     if (!hasSending) return
     let busy = false
+    const checked = new Map<string, number>() // localId -> số mốc đã hỏi
     const t = setInterval(async () => {
       const late = () =>
         useChatOutbox.getState().items.filter(
           (x) => x.conversationId === conversationId && x.status === 'sending' && Date.now() - x.sentAt > ACK_TIMEOUT,
         )
       const ids = late().map((x) => x.localId)
-      if (busy || ids.length === 0) return
+      const due = useChatOutbox.getState().items.filter((x) => {
+        if (x.conversationId !== conversationId || x.status !== 'sending') return false
+        const age = Date.now() - x.sentAt
+        return ACK_CHECKS.filter((ms) => age >= ms).length > (checked.get(x.localId) ?? 0)
+      })
+      if (busy || (ids.length === 0 && due.length === 0)) return
+      for (const x of due) checked.set(x.localId, ACK_CHECKS.filter((ms) => Date.now() - x.sentAt >= ms).length)
       busy = true
       await syncLatest().catch(() => {})
       for (const x of late()) if (ids.includes(x.localId)) useChatOutbox.getState().patch(x.localId, { status: 'failed' })
       busy = false
-    }, 1000)
+    }, 400)
     return () => clearInterval(t)
   }, [hasSending, conversationId, syncLatest])
 

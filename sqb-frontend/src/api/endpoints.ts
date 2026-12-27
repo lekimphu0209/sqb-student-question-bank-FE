@@ -49,6 +49,11 @@ import type {
   PushSettings,
   QuestionRatings,
   QuestionStats,
+  AiRefineResult,
+  Difficulty,
+  ErrorReportDetail,
+  ErrorReportItem,
+  ReportStatus,
   RateResult,
   RefreshTokenData,
   RelationshipStats,
@@ -329,6 +334,7 @@ export const practiceApi = {
   // Body chỉ nhận {rating: 0-4, comment?} — báo lỗi câu hỏi = rating 0 + mô tả (Game 5)
   rate: (question_id: number, rating: number, comment?: string) =>
     post<RateResult>(`/questions/${question_id}/rate`, { rating, comment }),
+  report: (question_id: number, description: string) => put<null>(`/questions/${question_id}/report`, { description }),
   statistics: (question_id: number) => get<QuestionStats>(`/questions/${question_id}/statistics`),
   ratings: (question_id: number, after?: string | number | null, limit = 10) =>
     get<QuestionRatings>(`/questions/${question_id}/ratings`, { after, limit }),
@@ -366,20 +372,13 @@ export const reviewApi = {
     post<null>('/lecturer/sessions/reject', { question_ids, reason }),
   completeReview: (session_id: number | string) => post<null>(`/lecturer/sessions/${session_id}/complete-review`),
   // PUT /lecturer/questions/{id} — xác nhận tồn tại ở API mới (GV sửa trực tiếp câu hỏi)
-  editQuestion: (question_id: number, body: Partial<PracticeQuestion>) =>
+  editQuestion: (question_id: number, body: Partial<PracticeQuestion> & { difficulty?: Difficulty }) =>
     put<null>(`/lecturer/questions/${question_id}`, body),
-  // Game 5: ⚠️ endpoint review-error trả 404 ở API mới (đã probe nhiều biến thể) — có thể đã bị loại bỏ.
-  // Giữ code để UI degrade nhẹ; cần backend xác nhận route thay thế.
-  reviewError: (question_id: number, rating_user_id: number, is_error: boolean, note?: string) =>
-    post<null>(`/questions/${question_id}/ratings/${rating_user_id}/review-error`, { is_error, note }),
-  // AI: GV nhờ AI gợi ý/áp dụng chỉnh sửa câu hỏi.
-  // Verified live: body field là `prompt` (gửi `instruction` sẽ bị validation pipe loại bỏ -> lỗi thiếu prompt)
-  aiRefine: (question_id: number, prompt?: string) =>
-    post<{ refined?: unknown; edit_log_id?: number }>(`/questions/${question_id}/ai-refine`, { prompt }),
-  // Tài liệu API: body là { edit_log_id, approve }; id lấy từ phản hồi ai-refine.
-  // Backend bản cũ không trả id thì gửi nguyên nội dung gợi ý như trước.
-  aiApply: (question_id: number, refined: unknown, edit_log_id?: number) =>
-    post<null>(`/questions/${question_id}/ai-apply`, edit_log_id != null ? { edit_log_id, approve: true } : (refined as object)),
+  // AI gợi ý sửa câu hỏi: prompt bắt buộc; bản gợi ý nằm trong suggested_question
+  aiRefine: (question_id: number, prompt: string) =>
+    post<AiRefineResult>(`/questions/${question_id}/ai-refine`, { prompt }),
+  aiApply: (question_id: number, edit_log_id: number, audit_acknowledged: boolean) =>
+    post<null>(`/questions/${question_id}/ai-apply`, { edit_log_id, approve: true, audit_acknowledged }),
 }
 
 export const classApi = {
@@ -393,8 +392,8 @@ export const classApi = {
       `/lecturer/course-classes/${course_class_id}/students`,
       { after, limit },
     ),
-  assignStudents: (course_class_id: number | string, body: { studentCodes?: string[]; studentUserIds?: number[] }) =>
-    post<null>(`/lecturer/course-classes/${course_class_id}/students`, body),
+  assignStudents: (course_class_id: number | string, body: { student_codes?: string[]; student_user_ids?: number[] }) =>
+    post<{ total_enrolled: number; already_enrolled_count: number; not_found_count: number; not_found_codes: string[] }>(`/lecturer/course-classes/${course_class_id}/students`, body),
   lecturers: () => get<LecturerInfo[] | { items: LecturerInfo[] }>('/lecturer/course-classes/lecturers'),
 }
 
@@ -439,6 +438,13 @@ export const gameApi = {
   predictBankSize: (subject_id: number, predicted_bank_size: number) =>
     post<GamePrediction>('/games/prediction/bank-size', { subject_id, predicted_bank_size }),
   // Game 6: phiên đang mở (thứ 7) + nộp dự đoán câu AI
+  // Game 5: phiếu báo lỗi câu hỏi (chỉ giảng viên)
+  errorReports: (status: ReportStatus, page = 0) =>
+    get<{ items: ErrorReportItem[]; has_more: boolean }>('/games/error-reports', { status, page }),
+  errorReport: (question_id: number) => get<ErrorReportDetail>(`/games/error-reports/${question_id}`),
+  errorReportCounts: () => get<{ pending: number; confirmed: number; rejected: number }>('/games/error-reports/counts'),
+  reviewErrorReport: (question_id: number, report_key: string, confirmed: boolean, notes?: string) =>
+    post<string>(`/games/error-reports/${question_id}/review`, { report_key, confirmed, notes }),
   game6Active: () => get<Game6Session>('/games/prediction/active-session'),
   game6Submit: (minigame_session_id: number, selected_llm_question_ids: number[]) =>
     post<GamePrediction>('/games/prediction/submit', { minigame_session_id, selected_llm_question_ids }),

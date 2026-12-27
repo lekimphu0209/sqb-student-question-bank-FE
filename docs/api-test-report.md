@@ -43,9 +43,9 @@ Thời gian phản hồi khoảng 280–940 ms.
 | 2 | STOMP: token sai hoặc hết hạn thì backend im lặng, không báo lỗi, không đóng kết nối. Đây là nguyên nhân khung chat không gửi được tin | Backend; frontend đã tự khắc phục (hết giờ chờ, làm mới token, nối lại) | Frontend đã sửa |
 | 2b | `POST /auth/refresh`: bản web lưu refresh token trong cookie httpOnly, phải gọi không kèm body. Frontend đòi refresh token trong bộ nhớ (luôn rỗng) nên hết hạn token là chat và mọi trang kẹt ở lỗi 9998 | Frontend và proxy Vercel | Đã sửa, đã thử với phiên hết hạn thật ở localhost |
 | 3 | `GET /users/{id}/questions` không tồn tại (404 / 1012) | Backend bổ sung, hoặc bỏ khỏi frontend | Frontend ẩn mục này |
-| 4 | `POST /questions/{id}/ratings/{uid}/review-error` không có trên backend. Có vẻ đã thay bằng `/games/error-reports/{id}/review` nhưng chưa có tài liệu body | Cần backend xác nhận | Còn |
+| 4 | Xử lý báo lỗi câu hỏi (Game 5) gọi API cũ không còn tồn tại | Frontend | Đã chuyển sang `/games/error-reports/{id}/review`, chưa thử trên backend thật |
 | 5 | `ai-apply` cần `edit_log_id` và `approve`, frontend gửi cả nội dung gợi ý | Frontend | Đã sửa theo tài liệu, chưa thử bằng tài khoản giảng viên |
-| 6 | Các API giảng viên duyệt/từ chối/hoàn tất phiên, sửa câu hỏi, tạo đề không có trong `openapi.json` | Cần backend bổ sung tài liệu | Còn |
+| 6 | Các API giảng viên không có trong `openapi.json` cũ | Backend | Đã có trong Swagger mới (`/docs/openapi.json`, 191 API) |
 | 7 | `nginx.conf` trỏ tới backend cũ `snsqb.duckdns.org`; bản Docker sẽ dùng dữ liệu khác bản web | Nhóm quyết định | Chưa đổi |
 
 ## API mới được đưa vào giao diện
@@ -88,3 +88,21 @@ Kiểm sau khi đăng nhập (tài khoản sinh viên):
 | Chat nhóm: kết nối trong khoảng 2 giây, giữ kết nối, tải lịch sử | Đạt |
 
 **Chưa kiểm trên bản deploy:** gửi tin nhắn thật, các API ghi khác, các trang giảng viên.
+
+## Phần giảng viên (thêm ngày 28/12/2026)
+
+Đối chiếu với Swagger mới, chạy thử giao diện trên **backend giả lập**. Chưa chạy trên backend thật vì cần giảng viên đăng nhập.
+
+| Yêu cầu | Giao diện | API |
+|---|---|---|
+| Xem câu hỏi đề xuất | Duyệt câu hỏi: Chờ duyệt, Đã chốt | `GET /lecturer/sessions/reviewable`, `GET /lecturer/sessions/{id}` |
+| Chấm điểm | 1–5 sao và nhận xét từng câu | `POST /questions/{id}/rate` (thang 0–4, chỉ nhận sau khi chốt phiên) |
+| Chọn vào ngân hàng đề | Đưa vào ngân hàng đề, Từ chối, Hoàn tất duyệt | `approve`, `reject`, `complete-review` |
+| Thưởng điểm | Trang Thưởng điểm: điểm theo lớp, lời khen | Backend tự cộng khi chốt phiên; `GET /games/leaderboard`, `PUT /posts/{id}/lecturer-notes` |
+| Tổ chức trò chơi | Minigame: Tổ chức, Xử lý báo lỗi | `POST /posts` (lời mời), `/games/error-reports` |
+
+**Backend còn thiếu:** API để giảng viên tự nhập số điểm thưởng, và API tạo minigame. Vì vậy mức điểm do hệ thống tính, còn "tổ chức" là đăng lời mời vào trò có sẵn.
+
+Lỗi frontend đã sửa theo Swagger mới: đọc sai trường gợi ý AI, thiếu `prompt` khi nhờ AI, gán sinh viên gửi sai tên trường (`student_codes`), Game 6 đọc sai mã phiên.
+
+Bộ test script: `node scripts/test-api.cjs`, kết quả ở [test-results.md](test-results.md).
