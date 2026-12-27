@@ -1,3 +1,4 @@
+import { ApiError } from '@/api/client'
 import { mediaApi } from '@/api/endpoints'
 import type { MediaPurpose } from '@/api/types'
 import { MESSAGES } from '@/i18n/messages'
@@ -61,6 +62,7 @@ export async function uploadImages(files: File[], purpose: MediaPurpose = 'POST'
     // Kho lưu trữ (R2) mới cho localhost tải thẳng, chưa cho domain Vercel (kiểm lại 2026-12-28: preflight 403).
     // Đường vòng qua proxy Vercel chỉ nhận khoảng 4,5MB, nên file lớn thì báo ngay thay vì gửi rồi hỏng.
     if (files.some((f) => f.size > PROXY_MAX_BYTES)) {
+      if (e instanceof ApiError) throw e // backend từ chối vì lý do khác
       throw new Error('Trang này hiện chỉ tải lên được file dưới 4,5MB vì kho lưu trữ chưa cho phép tải thẳng. Hãy chọn file nhỏ hơn.')
     }
     try {
