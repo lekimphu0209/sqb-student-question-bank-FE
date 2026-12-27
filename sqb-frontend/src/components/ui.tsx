@@ -119,6 +119,17 @@ export function mediaThumb(m: AnyMedia): string | undefined {
   return m && typeof m !== 'string' ? m.thumbnail_url : undefined
 }
 
+// Tai file cross-origin (R2 presigned, khong co CORS header — khong fetch blob duoc).
+// Backend phuc vu kem Content-Disposition: attachment (verified) nen dieu huong same-tab
+// se tai xuong ma khong roi trang. KHONG dung window.open sau await — bi chan popup.
+export function downloadFileUrl(url: string) {
+  const a = document.createElement('a')
+  a.href = url
+  a.rel = 'noreferrer'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+}
 export function mediaDuration(m: AnyMedia): number | undefined {
   return m && typeof m !== 'string' ? m.duration : undefined
 }

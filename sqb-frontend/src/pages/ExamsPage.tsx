@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useInfiniteQuery, useMutation } from '@tanstack/react-query'
-import { Download, FileText, Eye } from 'lucide-react'
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
+import { CheckCircle2, Database, Download, Eye, FileSpreadsheet, FileText, Plus } from 'lucide-react'
 import { examApi, subjectApi } from '@/api/endpoints'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
-import { Badge, CardSkeleton, EmptyState, ErrorBox, Modal, Spinner, timeAgo } from '@/components/ui'
+import { Badge, CardSkeleton, downloadFileUrl, EmptyState, ErrorBox, Modal, Spinner, timeAgo } from '@/components/ui'
+import { toast } from '@/lib/toast'
 
-// Modal xem chi tiết đề thi (GET /exams/{id})
+// Modal xem chi tiết đề thi (GET /lecturer/exams/{id})
+// Verified live: correct answer nằm ở option.is_correct — KHÔNG phải question.correct_answer
 function ExamDetailModal({ examId, onClose }: { examId: number | null; onClose: () => void }) {
   const q = useQuery({
     queryKey: ['exam-detail', examId],
@@ -22,19 +23,22 @@ function ExamDetailModal({ examId, onClose }: { examId: number | null; onClose: 
         <div className="space-y-3">
           {q.data.questions?.length ? (
             q.data.questions.map((item, i) => (
-              <div key={item.question_id} className="text-sm space-y-1 border-b border-border pb-2 last:border-0">
-                <div className="font-medium">{i + 1}. {item.content}</div>
-                <ul className="pl-4 space-y-0.5">
+              <div key={item.question_id} className="text-sm space-y-1.5 border-b border-border pb-3 last:border-0">
+                <div className="font-medium flex gap-2">
+                  <span className="text-textMuted shrink-0">{i + 1}.</span>
+                  <span>{item.content}</span>
+                </div>
+                <ul className="pl-6 space-y-1">
                   {item.options.map((o) => (
-                    <li
-                      key={o.key}
-                      className={o.key === item.correct_answer ? 'font-semibold text-success' : ''}
-                    >
-                      {o.key}. {o.text}
+                    <li key={o.key} className={`flex items-start gap-1.5 ${o.is_correct ? 'font-semibold text-success' : ''}`}>
+                      {o.is_correct && <CheckCircle2 size={14} className="mt-0.5 shrink-0" />}
+                      <span>
+                        {o.key}. {o.text}
+                        {o.media_url && <img src={o.media_url} alt="" className="mt-1 max-h-24 rounded" />}
+                      </span>
                     </li>
                   ))}
                 </ul>
-                {item.explanation && <p className="text-xs text-textMuted pl-4">Giải thích: {item.explanation}</p>}
               </div>
             ))
           ) : (
@@ -46,9 +50,27 @@ function ExamDetailModal({ examId, onClose }: { examId: number | null; onClose: 
   )
 }
 
+function DifficultyBadges({ s }: { s?: { easy_count: number; medium_count: number; hard_count: number; unclassified_count?: number } | null }) {
+  if (!s) return null
+  const parts: [string, number, string][] = [
+    ['Dễ', s.easy_count, 'text-success'],
+    ['TB', s.medium_count, 'text-amber-500'],
+    ['Khó', s.hard_count, 'text-danger'],
+  ]
+  if ((s.unclassified_count ?? 0) > 0) parts.push(['Chưa PL', s.unclassified_count ?? 0, 'text-textMuted'])
+  return (
+    <span className="inline-flex gap-2 text-xs">
+      {parts.map(([label, n, cls]) => (
+        <span key={label} className={cls}>
+          {label} <b>{n}</b>
+        </span>
+      ))}
+    </span>
+  )
+}
+
 export default function ExamsPage() {
-  const [exporting, setExporting] = useState<number | null>(null)
-  const [exportErr, setExportErr] = useState<string | null>(null)
+  const [exporting, setExporting] = useState<string | null>(null)
   const [detailId, setDetailId] = useState<number | null>(null)
 
   const q = useInfiniteQuery({
@@ -59,25 +81,30 @@ export default function ExamsPage() {
   })
   const sentinel = useInfiniteScroll(q)
 
-  // API mới: exportBank bắt buộc subject_id -> cần chọn môn trước khi xuất
+  // API exportBank bắt buộc subject_id -> cần chọn môn trước khi xuất
   const subjects = useQuery({ queryKey: ['subjects'], queryFn: subjectApi.all })
   const [bankSubject, setBankSubject] = useState<number | ''>('')
   const bankSubjectId = bankSubject || subjects.data?.[0]?.subject_id
 
   const exportBank = useMutation({
     mutationFn: () => examApi.exportBank(bankSubjectId!),
-    onSuccess: (d) => window.open(d.download_url, '_blank'),
-    onError: (e: Error) => setExportErr(e.message),
+    onSuccess: (d) => {
+      downloadFileUrl(d.download_url)
+      toast('Đang tải ngân hàng câu hỏi xuống', 'success')
+    },
+    onError: (e: Error) => toast(`Xuất ngân hàng thất bại: ${e.message}`, 'error'),
   })
 
+  // key = `${examId}:${format}` de 2 nut cua cung 1 de hien thi loading doc lap
   async function onExport(examId: number, format: 'PDF' | 'EXCEL') {
-    setExportErr(null)
-    setExporting(examId)
+    const key = `${examId}:${format}`
+    setExporting(key)
     try {
       const d = await examApi.export(examId, format, true)
-      window.open(d.download_url, '_blank')
+      downloadFileUrl(d.download_url)
+      toast(`Đang tải đề thi ${format} xuống`, 'success')
     } catch (e) {
-      setExportErr((e as Error).message)
+      toast(`Xuất ${format} thất bại: ${(e as Error).message}`, 'error')
     } finally {
       setExporting(null)
     }
@@ -87,66 +114,77 @@ export default function ExamsPage() {
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Đề thi của tôi</h1>
-        <div className="flex gap-2">
-          <select
-            className="input !py-1.5 text-sm !w-auto"
-            value={bankSubjectId ?? ''}
-            onChange={(e) => setBankSubject(Number(e.target.value))}
-            title="Môn học cần xuất ngân hàng câu hỏi"
-          >
-            {(subjects.data ?? []).map((s) => (
-              <option key={s.subject_id} value={s.subject_id}>{s.name}</option>
-            ))}
-          </select>
-          <button
-            className="btn-ghost text-sm"
-            disabled={exportBank.isPending || !bankSubjectId}
-            onClick={() => exportBank.mutate()}
-            title="Xuất toàn bộ câu hỏi ngân hàng của môn đã chọn"
-          >
-            {exportBank.isPending ? '...' : (<><Download size={14} className="inline -mt-0.5" /> Xuất ngân hàng</>)}
-          </button>
-          <Link to="/lecturer/exams/new" className="btn-primary">+ Tạo đề thi</Link>
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-xl font-bold mr-auto">Đề thi của tôi</h1>
+        <select
+          className="input !py-1.5 text-sm !w-auto max-w-[180px]"
+          value={bankSubjectId ?? ''}
+          onChange={(e) => setBankSubject(Number(e.target.value))}
+          title="Môn học cần xuất ngân hàng câu hỏi"
+        >
+          {(subjects.data ?? []).map((s) => (
+            <option key={s.subject_id} value={s.subject_id}>{s.name}</option>
+          ))}
+        </select>
+        <button
+          className="btn-ghost text-sm inline-flex items-center gap-1"
+          disabled={exportBank.isPending || !bankSubjectId}
+          onClick={() => exportBank.mutate()}
+          title="Xuất toàn bộ câu hỏi ngân hàng của môn đã chọn"
+        >
+          <Database size={14} />
+          {exportBank.isPending ? 'Đang xuất...' : 'Xuất ngân hàng'}
+        </button>
+        <Link to="/lecturer/exams/new" className="btn-primary inline-flex items-center gap-1">
+          <Plus size={16} /> Tạo đề thi
+        </Link>
       </div>
-
-      {exportErr && <ErrorBox error={new Error(exportErr)} />}
 
       {q.isPending && <CardSkeleton />}
       {q.isError && <ErrorBox error={q.error} onRetry={() => q.refetch()} />}
-      {q.isSuccess && items.length === 0 && <EmptyState icon={<FileText size={32} />}>Chưa có đề thi nào. Tạo đề đầu tiên!</EmptyState>}
+      {q.isSuccess && items.length === 0 && (
+        <EmptyState icon={<FileText size={32} />}>Chưa có đề thi nào. Tạo đề đầu tiên!</EmptyState>
+      )}
 
-      {items.map((e) => (
-        <div key={e.exam_id} className="card space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="font-semibold">{e.title || `Đề thi #${e.exam_id}`}</div>
-            <Badge>{e.question_count} câu</Badge>
+      <div className="space-y-3">
+        {items.map((e) => (
+          <div key={e.exam_id} className="card flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-semibold truncate">{e.title || `Đề thi #${e.exam_id}`}</span>
+                <Badge>{e.question_count} câu</Badge>
+              </div>
+              <div className="text-xs text-textMuted mt-0.5 flex items-center gap-2 flex-wrap">
+                <span>{e.subject_name} · {timeAgo(e.created_at)}</span>
+                <DifficultyBadges s={e.statistic} />
+              </div>
+            </div>
+            <div className="flex gap-2 shrink-0">
+              <button className="btn-ghost text-sm inline-flex items-center gap-1" onClick={() => setDetailId(e.exam_id)}>
+                <Eye size={14} /> Chi tiết
+              </button>
+              <button
+                className="btn-ghost text-sm inline-flex items-center gap-1"
+                disabled={exporting === `${e.exam_id}:PDF`}
+                onClick={() => onExport(e.exam_id, 'PDF')}
+                title="Tải đề thi dạng PDF (kèm đáp án)"
+              >
+                <FileText size={14} />
+                {exporting === `${e.exam_id}:PDF` ? 'Đang xuất...' : 'PDF'}
+              </button>
+              <button
+                className="btn-ghost text-sm inline-flex items-center gap-1"
+                disabled={exporting === `${e.exam_id}:EXCEL`}
+                onClick={() => onExport(e.exam_id, 'EXCEL')}
+                title="Tải đề thi dạng Excel (kèm đáp án)"
+              >
+                <FileSpreadsheet size={14} />
+                {exporting === `${e.exam_id}:EXCEL` ? 'Đang xuất...' : 'Excel'}
+              </button>
+            </div>
           </div>
-          <div className="text-xs text-textMuted">
-            {e.subject_name} · {timeAgo(e.created_at)}
-            {e.statistic &&
-              ` · Dễ ${e.statistic.easy_count} / TB ${e.statistic.medium_count} / Khó ${e.statistic.hard_count}`}
-          </div>
-          <div className="flex gap-2 pt-1">
-            <button className="btn-ghost text-sm" onClick={() => setDetailId(e.exam_id)}>
-              <Eye size={14} className="inline -mt-0.5" /> Chi tiết
-            </button>
-            <button className="btn-ghost text-sm" disabled={exporting === e.exam_id} onClick={() => onExport(e.exam_id, 'PDF')}>
-              {exporting === e.exam_id ? '...' : (<><Download size={14} className="inline -mt-0.5" /> PDF</>)}
-            </button>
-            <button className="btn-ghost text-sm" disabled={exporting === e.exam_id} onClick={() => onExport(e.exam_id, 'EXCEL')}>
-              {exporting === e.exam_id ? '...' : (<><Download size={14} className="inline -mt-0.5" /> Excel</>)}
-            </button>
-            {e.download_url && (
-              <a className="btn-ghost text-sm text-primary" href={e.download_url} target="_blank" rel="noreferrer">
-                Link tải
-              </a>
-            )}
-          </div>
-        </div>
-      ))}
+        ))}
+      </div>
 
       <div ref={sentinel} className="py-2 flex justify-center">
         {q.isFetchingNextPage && <Spinner label="" />}

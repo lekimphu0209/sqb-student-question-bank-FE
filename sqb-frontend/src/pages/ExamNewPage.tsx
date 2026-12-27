@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Shuffle, KeyRound, Users } from 'lucide-react'
 import { classApi, examApi, subjectApi } from '@/api/endpoints'
 import { CardSkeleton, ErrorBox } from '@/components/ui'
 
@@ -37,6 +37,7 @@ export default function ExamNewPage() {
   })
 
   const distSum = easy + medium + hard
+  const unclassified = Math.max(0, 1 - distSum)
   const classForSubject = classes.data?.filter((c) => c.subject_id === subjectId) ?? []
 
   function toggleClass(id: number) {
@@ -68,77 +69,86 @@ export default function ExamNewPage() {
       </div>
 
       <div className="card space-y-4">
-        <div>
-          <label className="label">Môn học *</label>
-          <select className="input" value={subjectId} onChange={(e) => { setSubjectId(Number(e.target.value) || ''); setClassIds(new Set()) }}>
-            <option value="">-- Chọn môn --</option>
-            {subjects.data?.map((s) => (
-              <option key={s.subject_id} value={s.subject_id}>{s.code} - {s.name}</option>
-            ))}
-          </select>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="label">Môn học *</label>
+            <select className="input" value={subjectId} onChange={(e) => { setSubjectId(Number(e.target.value) || ''); setClassIds(new Set()) }}>
+              <option value="">-- Chọn môn --</option>
+              {subjects.data?.map((s) => (
+                <option key={s.subject_id} value={s.subject_id}>{s.code} - {s.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label">Số câu hỏi *</label>
+            <input className="input" type="number" min={1} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+          </div>
         </div>
 
         <div>
           <label className="label">Tiêu đề đề thi</label>
-          <input className="input" placeholder="VD: Giữa kỳ 2025.1" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input className="input" placeholder="VD: Giữa kỳ 2025.1 (để trống hệ thống tự đặt)" value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
 
         <div>
-          <label className="label">Số câu hỏi *</label>
-          <input className="input w-32" type="number" min={1} value={count} onChange={(e) => setCount(Number(e.target.value))} />
-        </div>
-
-        <div>
-          <label className="label">Phân bố độ khó (tổng ≤ 1)</label>
+          <label className="label">Phân bố độ khó</label>
           <div className="grid grid-cols-3 gap-3">
             {([
-              ['Dễ', easy, setEasy],
-              ['TB', medium, setMedium],
-              ['Khó', hard, setHard],
-            ] as const).map(([label, val, set]) => (
-              <div key={label}>
-                <span className="text-xs text-textMuted">{label}</span>
-                <input
-                  className="input"
-                  type="number"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={val}
-                  onChange={(e) => set(Number(e.target.value))}
-                />
+              ['Dễ', easy, setEasy, 'text-success'],
+              ['Trung bình', medium, setMedium, 'text-amber-500'],
+              ['Khó', hard, setHard, 'text-danger'],
+            ] as const).map(([label, val, set, cls]) => (
+              <div key={label} className="rounded-lg border border-border p-2.5">
+                <span className={`text-xs font-medium ${cls}`}>{label}</span>
+                <div className="flex items-center gap-2 mt-1">
+                  <input
+                    className="w-full accent-primary"
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={val}
+                    onChange={(e) => set(Number(e.target.value))}
+                  />
+                  <b className="text-sm w-10 text-right">{Math.round(val * 100)}%</b>
+                </div>
               </div>
             ))}
           </div>
-          <p className={`text-xs mt-1 ${distSum > 1 ? 'text-danger' : 'text-textMuted'}`}>
-            Tổng: {distSum.toFixed(2)} (phần còn lại tính chưa phân loại)
+          <p className={`text-xs mt-1.5 ${distSum > 1 ? 'text-danger font-medium' : 'text-textMuted'}`}>
+            {distSum > 1
+              ? `Tổng ${Math.round(distSum * 100)}% — vượt quá 100%, hãy giảm bớt.`
+              : unclassified > 0
+                ? `Còn lại ${Math.round(unclassified * 100)}% sẽ lấy câu chưa phân loại độ khó.`
+                : 'Tổng 100% — phân bố hợp lệ.'}
           </p>
         </div>
 
         <div>
-          <label className="label">Lớp áp dụng *</label>
+          <label className="label inline-flex items-center gap-1"><Users size={13} /> Lớp áp dụng *</label>
           {subjectId === '' && <p className="text-xs text-textMuted">Chọn môn học trước.</p>}
           {subjectId !== '' && classForSubject.length === 0 && (
             <p className="text-xs text-textMuted">Bạn không phụ trách lớp nào của môn này.</p>
           )}
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             {classForSubject.map((c) => (
-              <label key={c.course_class_id} className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={classIds.has(c.course_class_id)} onChange={() => toggleClass(c.course_class_id)} />
-                {c.class_code} · {c.semester_name} · {c.total_students} SV
+              <label key={c.course_class_id} className="flex items-center gap-2 text-sm rounded-lg border border-border px-3 py-2 cursor-pointer hover:bg-hoverBg has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                <input type="checkbox" className="accent-primary" checked={classIds.has(c.course_class_id)} onChange={() => toggleClass(c.course_class_id)} />
+                <span className="font-medium">{c.class_code}</span>
+                <span className="text-textMuted text-xs">{c.semester_name} · {c.total_students} SV</span>
               </label>
             ))}
           </div>
         </div>
 
-        <div className="flex gap-6 text-sm">
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={shuffle} onChange={(e) => setShuffle(e.target.checked)} />
-            Xáo trộn đáp án
+        <div className="flex flex-wrap gap-4 text-sm">
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" className="accent-primary" checked={shuffle} onChange={(e) => setShuffle(e.target.checked)} />
+            <Shuffle size={14} className="text-textMuted" /> Xáo trộn đáp án
           </label>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={answerKey} onChange={(e) => setAnswerKey(e.target.checked)} />
-            Kèm đáp án
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" className="accent-primary" checked={answerKey} onChange={(e) => setAnswerKey(e.target.checked)} />
+            <KeyRound size={14} className="text-textMuted" /> Kèm đáp án
           </label>
         </div>
 
