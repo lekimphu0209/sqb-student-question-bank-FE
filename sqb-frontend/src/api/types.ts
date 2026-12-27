@@ -91,6 +91,7 @@ export interface Profile {
   major: string
   student_lecturer_code: string
   role: string
+  verified?: boolean
   total_proposed_questions: number
   gamification_points: number
   badges_count: number
@@ -112,8 +113,66 @@ export interface QuestionOption {
   is_correct: boolean
 }
 
+export interface Topic {
+  id: number
+  name: string
+  active: boolean
+  version?: number
+}
+
+export interface GroupCandidate {
+  user_id: number
+  full_name: string
+  avatar_url: string
+  friend: boolean
+  following: boolean
+  follower: boolean
+}
+
+export interface GroupInvitation {
+  invitation_id: number
+  group_name: string
+  group_avatar_url: string
+  inviter_name: string
+  expires_at: string
+}
+
+export interface MyErrorReport {
+  question_id: number
+  session_id: number
+  subject_name: string
+  content: string
+  description: string
+  submitted_at: string
+  reviewed: boolean
+}
+
+export interface DuplicateMatch {
+  question_id: number
+  content: string
+  options: QuestionOption[]
+  explanation: string
+  bank_action?: 'WITHDRAW' | 'REQUEST_REVIEW' | null
+  review_requested: boolean
+  withdrawn: boolean
+}
+
+interface BankCounts {
+  easy_count: number
+  medium_count: number
+  hard_count: number
+  unclassified_count: number
+}
+export interface BankSummary {
+  total_questions: number
+  statistic: BankCounts
+  topics: { topic_id: number | null; topic_name: string | null; total_questions: number; statistic: BankCounts }[]
+}
+
 export interface ProposeQuestion {
   content: string
+  topic_id?: number
+  difficulty?: Difficulty
   options: QuestionOption[]
   explanation?: string
   llm_generated: boolean
@@ -183,6 +242,7 @@ export interface PostSearchResult {
 
 export interface QuestionSearchResult {
   question_id: number
+  session_id?: number
   question_code: string
   subject_id: number
   subject_name: string
@@ -591,6 +651,8 @@ export type Difficulty = 'UNCLASSIFIED' | 'EASY' | 'MEDIUM' | 'HARD'
 export interface ReviewQuestion {
   question_id: number
   topic_name?: string | null
+  can_retry_duplicate_check?: boolean
+  quality_warning?: string | null
   difficulty?: Difficulty | null
   rejection_reason?: string | null
   content: string
@@ -776,6 +838,7 @@ export interface ReportBody {
   violation_type: 'HARASSMENT' | 'HATE_STATEMENT' | 'SPAM' | 'OTHER'
   description?: string
   evidence_urls?: string[]
+  evidence_keys?: string[]
   target_type: 'POST' | 'COMMENT' | 'USER'
   target_id: number
 }

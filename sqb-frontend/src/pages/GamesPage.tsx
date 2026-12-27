@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { badgeApi, gameApi, sessionApi, subjectApi } from '@/api/endpoints'
@@ -24,6 +24,7 @@ const TABS = [
   { key: 'play', label: 'Chơi minigame' },
   { key: 'leaderboard', label: 'Bảng xếp hạng' },
   { key: 'predictions', label: 'Dự đoán của tôi' },
+  { key: 'my-reports', label: 'Báo lỗi của tôi' },
   { key: 'badges', label: 'Huy hiệu' },
 ]
 
@@ -223,7 +224,21 @@ function LeaderboardTab() {
   const q = useQuery({
     queryKey: ['leaderboard', period, subjectId],
     queryFn: () => gameApi.leaderboard(period, subjectId || undefined, null, 50),
+    enabled: period === 'SEMESTER' || !!subjectId,
   })
+  const [kw, setKw] = useState('')
+  const [search, setSearch] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setSearch(kw.trim()), 300)
+    return () => clearTimeout(t)
+  }, [kw])
+  const found = useQuery({
+    queryKey: ['leaderboard-search', period, subjectId, search],
+    queryFn: () => gameApi.searchLeaderboard(search, period, subjectId || undefined),
+    enabled: !!search && (period === 'SEMESTER' || !!subjectId),
+  })
+  const needSubject = period === 'SUBJECT' && !subjectId
+  const entries = search ? found.data?.entries ?? [] : q.data?.entries ?? []
 
   return (
     <>
@@ -248,11 +263,18 @@ function LeaderboardTab() {
         )}
       </div>
 
-      {q.isPending && <CardSkeleton />}
+      {needSubject ? (
+        <EmptyState>Chọn môn học để xem xếp hạng.</EmptyState>
+      ) : (
+        <input className="input" placeholder="Tìm người trong bảng xếp hạng" aria-label="Tìm người trong bảng xếp hạng" value={kw} onChange={(e) => setKw(e.target.value)} />
+      )}
+      {!needSubject && q.isPending && <CardSkeleton />}
       {q.isError && <ErrorBox error={q.error} onRetry={() => q.refetch()} />}
+      {found.isError && <ErrorBox error={found.error} onRetry={() => found.refetch()} />}
+      {!!search && found.isSuccess && entries.length === 0 && <EmptyState>Không tìm thấy ai tên “{search}”.</EmptyState>}
       {q.isSuccess && (
         <>
-          {q.data.my_rank && (
+          {q.data.my_rank && !search && (
             <div className="card flex items-center gap-3 border-primary bg-primary/5">
               <span className="w-8 text-center font-bold text-primary">{q.data.my_rank.rank > 0 ? `#${q.data.my_rank.rank}` : '–'}</span>
               <Avatar src={q.data.my_rank.avatar_url} name={q.data.my_rank.full_name} size={36} />
@@ -264,7 +286,7 @@ function LeaderboardTab() {
             </div>
           )}
           <div className="card !p-0 divide-y divide-border">
-            {q.data.entries.map((e) => (
+            {entries.map((e) => (
               <Link
                 key={e.user_id}
                 to={`/users/${e.user_id}`}
@@ -283,6 +305,34 @@ function LeaderboardTab() {
             ))}
           </div>
         </>
+      )}
+    </>
+  )
+}
+
+function MyReportsTab() {
+  const [page, setPage] = useState(0)
+  const q = useQuery({ queryKey: ['my-error-reports', page], queryFn: () => gameApi.myErrorReports(page) })
+  if (q.isPending) return <CardSkeleton />
+  if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />
+  if (q.data.items.length === 0 && page === 0) return <EmptyState>Bạn chưa báo lỗi câu hỏi nào.</EmptyState>
+  return (
+    <>
+      {q.data.items.map((r) => (
+        <div key={r.question_id} className="card space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-textMuted">{r.subject_name} · {timeAgo(r.submitted_at)}</span>
+            <Badge tone={r.reviewed ? 'primary' : undefined}>{r.reviewed ? 'Đã xử lý' : 'Chờ xử lý'}</Badge>
+          </div>
+          <Link to={`/sessions/${r.session_id}/practice`} className="block text-sm font-medium hover:underline [overflow-wrap:anywhere]">{r.content}</Link>
+          <p className="text-sm text-textMuted [overflow-wrap:anywhere]">Bạn báo: {r.description}</p>
+        </div>
+      ))}
+      {(page > 0 || q.data.has_more) && (
+        <div className="flex justify-between">
+          <button className="btn-ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>Trang trước</button>
+          <button className="btn-ghost" disabled={!q.data.has_more} onClick={() => setPage(page + 1)}>Trang sau</button>
+        </div>
       )}
     </>
   )
@@ -390,6 +440,7 @@ export default function GamesPage() {
       {tab === 'play' && <PlayTab key={params.toString()} />}
       {tab === 'leaderboard' && <LeaderboardTab />}
       {tab === 'predictions' && <PredictionsTab />}
+      {tab === 'my-reports' && <MyReportsTab />}
       {tab === 'badges' && <BadgesTab />}
     </>
   )

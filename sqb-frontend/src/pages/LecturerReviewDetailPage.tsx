@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { practiceApi, reviewApi } from '@/api/endpoints'
 import StarInput from '@/components/StarInput'
+import DuplicateMatches from '@/components/DuplicateMatches'
 import { useAuthStore } from '@/store/auth'
 import { COMMENT_MAX, loadGrades, saveGrades, type Grade, type Grades } from '@/lib/grades'
 import { toast } from '@/lib/toast'
@@ -245,6 +246,22 @@ function EditQuestionModal({
   )
 }
 
+function RetryDuplicate({ id, onDone }: { id: number; onDone: () => void }) {
+  const retry = useMutation({
+    mutationFn: () => reviewApi.retryDuplicateCheck(id),
+    onSuccess: () => {
+      toast('Đã đưa câu hỏi vào hàng chờ dò trùng', 'success')
+      onDone()
+    },
+    onError: (e: Error) => toast(e.message, 'error'),
+  })
+  return (
+    <button className="btn-ghost text-xs" disabled={retry.isPending} onClick={() => retry.mutate()}>
+      Dò trùng bị lỗi. Dò lại
+    </button>
+  )
+}
+
 function QuestionReviewCard({
   q, selected, locked, busy, grade, onToggle, onEdit, onChanged, onGrade, onSendGrade, onApprove, onReject,
 }: {
@@ -295,6 +312,8 @@ function QuestionReviewCard({
           </div>
           {q.explanation && <p className="text-xs text-textMuted">Giải thích: {q.explanation}</p>}
           {rejected && q.rejection_reason && <p className="text-xs text-danger">Lý do từ chối: {q.rejection_reason}</p>}
+          {q.quality_warning && <p className="text-xs text-warning">{q.quality_warning}</p>}
+          {q.can_retry_duplicate_check && <RetryDuplicate id={q.question_id} onDone={onChanged} />}
           {!locked && <QuestionExtras q={q} onChanged={onChanged} />}
 
           {!rejected && (
@@ -340,6 +359,7 @@ export default function LecturerReviewDetailPage() {
   const [rejectIds, setRejectIds] = useState<number[]>([])
   const [reason, setReason] = useState('')
   const [done, setDone] = useState<string | null>(null)
+  const [matchFor, setMatchFor] = useState<number | null>(null)
   const [editQ, setEditQ] = useState<ReviewQuestion | null>(null)
 
   const q = useQuery({
@@ -466,12 +486,15 @@ export default function LecturerReviewDetailPage() {
             {q.data.duplicate_warnings.map((w, i) => (
               <li key={i}>
                 Câu #{w.question_id} giống câu #{w.similar_question_id}
-                {w.similarity_score != null && ` (${Math.round(w.similarity_score * 100)}%)`}
+                {w.similarity_score != null && ` (${Math.round(w.similarity_score * 100)}%)`}{' '}
+                <button className="text-primary hover:underline" onClick={() => setMatchFor(w.question_id)}>So sánh</button>
               </li>
             ))}
           </ul>
         </div>
       )}
+
+      <DuplicateMatches sessionId={Number(sessionId)} questionId={matchFor} onClose={() => setMatchFor(null)} />
 
       {/* Thanh action nổi */}
       {!locked && ids.length > 0 && (

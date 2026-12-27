@@ -1,4 +1,4 @@
-import { Client, type IMessage } from '@stomp/stompjs'
+import { Client, ReconnectionTimeMode, type IMessage, type StompSubscription } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 import { doRefresh } from '@/api/client'
 import { nfcDeep } from '@/lib/text'
@@ -62,7 +62,7 @@ function isExpiring(token: string): boolean {
 const HANDSHAKE_TIMEOUT = 8_000
 const FORCED_REFRESH_GAP = 60_000
 
-export function createChatClient(handlers: ChatSocketHandlers, conversationId?: number | string): Client {
+function createChatClient(handlers: ChatSocketHandlers): Client {
   // Probe live 2026-12-28: token hỏng/hết hạn thì backend IM LẶNG — không CONNECTED, không ERROR,
   // không đóng socket. Vì vậy phải (1) lấy token mới trước MỖI lần nối, (2) tự đặt timeout bắt tay,
   // (3) bắt tay hụt thì lần sau ép refresh token dù exp trông vẫn còn hạn.
@@ -94,7 +94,10 @@ export function createChatClient(handlers: ChatSocketHandlers, conversationId?: 
       handshakeFailed = true // onConnect sẽ xoá cờ
       c.connectHeaders = { Authorization: `Bearer ${token}` }
     },
-    reconnectDelay: 3000,
+    // Rớt mạng: thử lại sau 0,5 giây, hỏng tiếp thì giãn dần để không dồn tải lên server
+    reconnectDelay: 500,
+    maxReconnectDelay: 15_000,
+    reconnectTimeMode: ReconnectionTimeMode.EXPONENTIAL,
     heartbeatIncoming: 10000,
     heartbeatOutgoing: 10000,
   })
@@ -102,9 +105,6 @@ export function createChatClient(handlers: ChatSocketHandlers, conversationId?: 
   client.onConnect = () => {
     handshakeFailed = false
     client.subscribe('/user/queue/messages', (msg) => handlers.onMessage?.(unwrap(msg.body), msg))
-    if (conversationId) {
-      client.subscribe(`/topic/conversations.${conversationId}`, (msg) => handlers.onTopic?.(unwrap(msg.body), msg))
-    }
     handlers.onConnect?.()
   }
   // onDisconnect chỉ chạy khi ngắt chủ động; rớt mạng chỉ báo qua onWebSocketClose
@@ -114,6 +114,102 @@ export function createChatClient(handlers: ChatSocketHandlers, conversationId?: 
 
   client.activate()
   return client
+}
+
+// ---- Kết nối dùng chung ----
+// Bắt tay qua proxy mất khoảng 3 giây, nên cả app dùng 1 kết nối và giữ lại khi chuyển hội thoại.
+// Không ai dùng nữa thì đợi LINGER rồi mới ngắt, để không giữ long-poll vô ích.
+const LINGER = 60_000
+interface Member {
+  handlers: ChatSocketHandlers
+  conversationId?: number
+}
+const members = new Set<Member>()
+const topics = new Map<number, StompSubscription>()
+let shared: Client | null = null
+let sharedUser: number | undefined
+let lingerTimer: ReturnType<typeof setTimeout> | undefined
+
+function syncTopics() {
+  if (!shared?.connected) return
+  const wanted = new Set([...members].map((m) => m.conversationId).filter((id): id is number => !!id))
+  for (const [id, sub] of topics) {
+    if (wanted.has(id)) continue
+    sub.unsubscribe()
+    topics.delete(id)
+  }
+  for (const id of wanted) {
+    if (topics.has(id)) continue
+    topics.set(
+      id,
+      shared.subscribe(`/topic/conversations.${id}`, (msg) => {
+        const payload = unwrap(msg.body)
+        for (const m of [...members]) if (m.conversationId === id) m.handlers.onTopic?.(payload, msg)
+      }),
+    )
+  }
+}
+
+function stopShared() {
+  clearTimeout(lingerTimer)
+  topics.clear()
+  const c = shared
+  shared = null
+  void c?.deactivate()
+}
+
+function ensureShared(): Client {
+  const uid = useAuthStore.getState().user?.user_id
+  if (shared && (sharedUser !== uid || !shared.active)) stopShared()
+  if (!shared) {
+    sharedUser = uid
+    const mine: Client = createChatClient({
+      onMessage: (p, raw) => [...members].forEach((m) => m.handlers.onMessage?.(p, raw)),
+      onConnect: () => {
+        if (shared !== mine) return
+        topics.clear()
+        syncTopics()
+        ;[...members].forEach((m) => m.handlers.onConnect?.())
+      },
+      onDisconnect: () => {
+        if (shared !== mine) return
+        topics.clear()
+        ;[...members].forEach((m) => m.handlers.onDisconnect?.())
+      },
+      onError: (e) => [...members].forEach((m) => m.handlers.onError?.(e)),
+    })
+    shared = mine
+  }
+  return shared
+}
+
+// Đăng xuất hoặc đổi tài khoản: ngắt ngay, không để tài khoản sau dùng kết nối của tài khoản trước
+useAuthStore.subscribe((s) => {
+  if (shared && s.user?.user_id !== sharedUser) stopShared()
+})
+
+// Vào chat. conversationId bỏ trống = chỉ nối sẵn (trang danh sách). Trả về client và hàm rời.
+export function joinChat(handlers: ChatSocketHandlers, conversationId?: number) {
+  clearTimeout(lingerTimer)
+  const member: Member = { handlers, conversationId }
+  members.add(member)
+  const client = ensureShared()
+  if (client.connected) {
+    syncTopics()
+    // Gọi sau khi nơi gọi đã nhận được client
+    queueMicrotask(() => members.has(member) && client.connected && handlers.onConnect?.())
+  }
+  return {
+    client,
+    leave: () => {
+      members.delete(member)
+      syncTopics()
+      if (members.size === 0) {
+        clearTimeout(lingerTimer)
+        lingerTimer = setTimeout(stopShared, LINGER)
+      }
+    },
+  }
 }
 
 export function chatSend(client: Client, body: Record<string, unknown>) {

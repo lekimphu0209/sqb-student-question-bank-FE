@@ -5,6 +5,7 @@ import { classApi } from '@/api/endpoints'
 import type { ClassStudent, CourseClass, LecturerInfo } from '@/api/types'
 import { Avatar, CardSkeleton, EmptyState, ErrorBox, PageHeader } from '@/components/ui'
 import { toast } from '@/lib/toast'
+import SubjectTopics from '@/components/SubjectTopics'
 
 function asItems<T>(d: { items: T[] } | T[] | undefined): T[] {
   if (!d) return []
@@ -93,6 +94,8 @@ export default function LecturerClassesPage() {
   const cls: CourseClass[] = asItems(classes.data)
   const lecs: LecturerInfo[] = asItems(lecturers.data)
 
+  const subjects = [...new Map(cls.filter((c) => c.subject_id).map((c) => [c.subject_id, `${c.subject_code} · ${c.subject_name}`] as const))]
+
   return (
     <>
       <PageHeader title="Lớp học phần" />
@@ -119,6 +122,18 @@ export default function LecturerClassesPage() {
           </div>
         ))}
       </div>
+
+      {subjects.length > 0 && (
+        <>
+          <h2 className="font-semibold pt-2">Chủ đề môn học</h2>
+          {subjects.map(([id, label]) => (
+            <details key={id} className="card">
+              <summary className="cursor-pointer text-sm font-semibold">{label}</summary>
+              <div className="pt-3"><SubjectTopics subjectId={id} /></div>
+            </details>
+          ))}
+        </>
+      )}
 
       {lecs.length > 0 && (
         <>

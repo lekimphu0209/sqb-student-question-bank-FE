@@ -18,17 +18,23 @@ export default function ReportModal({
 }) {
   const [type, setType] = useState<ReportBody['violation_type']>('HARASSMENT')
   const [desc, setDesc] = useState('')
+  const [file, setFile] = useState<File | null>(null)
   const [done, setDone] = useState(false)
 
   const report = useMutation({
-    mutationFn: () =>
-      reportApi.create({ violation_type: type, description: desc.trim() || undefined, target_type: targetType, target_id: targetId }),
+    mutationFn: async () => {
+      if (file && file.size > 5 * 1024 * 1024) throw new Error('Ảnh bằng chứng tối đa 5 MB.')
+      const evidence_keys = file ? [await reportApi.uploadEvidence(file)] : undefined
+      return reportApi.create({ violation_type: type, description: desc.trim() || undefined, target_type: targetType, target_id: targetId, evidence_keys })
+    },
     onSuccess: () => setDone(true),
   })
 
   function close() {
     setDone(false)
     setDesc('')
+    setFile(null)
+    report.reset()
     onClose()
   }
 
@@ -50,6 +56,10 @@ export default function ReportModal({
             value={desc}
             onChange={(e) => setDesc(e.target.value)}
           />
+          <label className="block text-sm space-y-1">
+            <span className="label">Ảnh bằng chứng (tuỳ chọn, tối đa 5 MB)</span>
+            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </label>
           {report.isError && <p className="error-text">{(report.error as Error).message}</p>}
           <button className="btn-primary w-full" disabled={report.isPending} onClick={() => report.mutate()}>
             {report.isPending ? 'Đang gửi...' : 'Gửi báo cáo'}

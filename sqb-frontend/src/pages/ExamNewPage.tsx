@@ -36,6 +36,7 @@ export default function ExamNewPage() {
     onError: (e: Error) => setError(e.message),
   })
 
+  const bank = useQuery({ queryKey: ['bank-summary', subjectId], queryFn: () => examApi.bankSummary(Number(subjectId)), enabled: !!subjectId, retry: false })
   const distSum = easy + medium + hard
   const unclassified = Math.max(0, 1 - distSum)
   const classForSubject = classes.data?.filter((c) => c.subject_id === subjectId) ?? []
@@ -85,6 +86,18 @@ export default function ExamNewPage() {
           </div>
         </div>
 
+        {bank.data && (
+          <div className={`rounded-lg px-3 py-2.5 text-sm ${bank.data.total_questions < count ? 'bg-danger/10' : 'bg-bg'}`}>
+            <b>Ngân hàng có {bank.data.total_questions} câu dùng được</b>
+            <div className="text-xs text-textMuted">
+              {bank.data.statistic.easy_count} dễ · {bank.data.statistic.medium_count} trung bình · {bank.data.statistic.hard_count} khó · {bank.data.statistic.unclassified_count} chưa phân loại
+            </div>
+            {bank.data.topics?.length > 0 && (
+              <div className="text-xs text-textMuted">{bank.data.topics.map((t) => `${t.topic_name ?? 'Chưa có chủ đề'}: ${t.total_questions}`).join(' · ')}</div>
+            )}
+            {bank.data.total_questions < count && <div className="text-xs text-danger">Không đủ câu cho đề {count} câu.</div>}
+          </div>
+        )}
         <div>
           <label className="label">Tiêu đề đề thi</label>
           <input className="input" placeholder="VD: Giữa kỳ 2025.1 (để trống hệ thống tự đặt)" value={title} onChange={(e) => setTitle(e.target.value)} />

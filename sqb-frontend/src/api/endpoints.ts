@@ -50,7 +50,13 @@ import type {
   QuestionRatings,
   QuestionStats,
   AiRefineResult,
+  BankSummary,
   Difficulty,
+  DuplicateMatch,
+  GroupCandidate,
+  GroupInvitation,
+  MyErrorReport,
+  Topic,
   ErrorReportDetail,
   ErrorReportItem,
   ReportStatus,
@@ -89,6 +95,8 @@ export const authApi = {
   refresh: (refresh_token: string) => post<RefreshTokenData>('/auth/refresh', { refresh_token }),
   changePassword: (old_password: string, new_password: string) =>
     post<null>('/auth/change-password', { old_password, new_password }),
+  requestEmailCode: () => post<null>('/auth/email-verification/request'),
+  confirmEmail: (verify_code: string) => post<null>('/auth/email-verification/confirm', { verify_code }),
 }
 
 // ---- Users ----
@@ -188,7 +196,7 @@ export const sessionApi = {
     return out
   },
   propose: (body: { title: string; content?: string; subject_id: number; course_class_id?: number; questions: ProposeQuestion[] }) =>
-    post<{ session_id: number; questions_count: number; status: string; duplicate_warnings: unknown[] | null }>(
+    post<{ session_id: number; question_count: number; status: string }>(
       '/sessions/propose',
       body,
     ),
@@ -222,11 +230,21 @@ export const subjectApi = {
   all: () => get<Subject[]>('/subjects'),
 }
 
+export const topicApi = {
+  // Chủ đề đang dùng, cho mọi người đã đăng nhập
+  list: (subject_id: number) => get<Topic[]>(`/subjects/${subject_id}/topics`),
+  manage: (subject_id: number) => get<Topic[]>(`/lecturer/subjects/${subject_id}/topics`),
+  create: (subject_id: number, name: string) => post<Topic>(`/lecturer/subjects/${subject_id}/topics`, { name }),
+  update: (subject_id: number, t: Topic) =>
+    put<Topic>(`/lecturer/subjects/${subject_id}/topics/${t.id}`, { name: t.name, active: t.active, version: t.version }),
+}
+
 // ---- Search ----
 export const searchApi = {
   run: (query: string, type: SearchType = 'ALL', after?: string | number | null, limit = 10) =>
     get<SearchResponse>('/search', { query, type: type === 'ALL' ? undefined : type, after, limit }),
   saved: () => get<SavedAndTrending>('/search/saved'),
+  save: (query_text: string) => post<null>('/search/saved', { query: query_text.slice(0, 200) }),
   removeSaved: (id: number) => del<null>(`/search/saved/${id}`),
 }
 
@@ -267,6 +285,12 @@ export const blockApi = {
 // ---- Report ----
 export const reportApi = {
   create: (body: ReportBody) => post<{ report_id: number; status: string }>('/report', body),
+  uploadEvidence: async (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    const res = await api.post<{ data: { key: string } }>('/report/evidence', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+    return res.data.data.key
+  },
 }
 
 // ---- Notifications ----
@@ -282,6 +306,14 @@ export const convApi = {
   createDirect: (target_user_id: number) => post<Conversation>('/conversations/direct', { target_user_id }),
   createGroup: (name: string, member_ids: number[]) =>
     post<Conversation>('/conversations/group', { name, member_ids }),
+  groupCandidates: (p: { conversation_id?: number; search?: string; limit?: number }) =>
+    get<CursorPage<GroupCandidate>>('/conversations/group/candidates', p),
+  groupInvitations: () => get<CursorPage<GroupInvitation>>('/conversations/group/invitations'),
+  // Trả về conversation_id của nhóm vừa vào
+  acceptInvitation: (id: number) => post<number>(`/conversations/group/invitations/${id}/accept`),
+  declineInvitation: (id: number) => del<null>(`/conversations/group/invitations/${id}`),
+  presence: (ids: number[]) =>
+    get<{ conversation_id: number; active: boolean }[]>('/conversations/presence', { conversation_ids: ids.join(',') }),
   // Kho trò chuyện ẩn (hidden chats) + PIN
   hidden: () => get<ConversationList>('/conversations/hidden'),
   unlock: (pin: string) => post<null>('/conversations/hidden/unlock', { pin }),
@@ -374,6 +406,11 @@ export const reviewApi = {
   // PUT /lecturer/questions/{id} — xác nhận tồn tại ở API mới (GV sửa trực tiếp câu hỏi)
   editQuestion: (question_id: number, body: Partial<PracticeQuestion> & { difficulty?: Difficulty }) =>
     put<null>(`/lecturer/questions/${question_id}`, body),
+  duplicateMatches: (session_id: number, question_id: number) =>
+    get<DuplicateMatch[]>(`/lecturer/sessions/${session_id}/questions/${question_id}/duplicate-matches`),
+  resolveDuplicate: (session_id: number, question_id: number, match_id: number, action: 'WITHDRAW' | 'REQUEST_REVIEW', reason: string) =>
+    post<null>(`/lecturer/sessions/${session_id}/questions/${question_id}/duplicate-matches/${match_id}/resolve`, { action, reason }),
+  retryDuplicateCheck: (question_id: number) => post<null>(`/lecturer/questions/${question_id}/retry-duplicate-check`),
   // AI gợi ý sửa câu hỏi: prompt bắt buộc; bản gợi ý nằm trong suggested_question
   aiRefine: (question_id: number, prompt: string) =>
     post<AiRefineResult>(`/questions/${question_id}/ai-refine`, { prompt }),
@@ -398,6 +435,7 @@ export const classApi = {
 }
 
 export const examApi = {
+  bankSummary: (subject_id: number) => get<BankSummary>(`/lecturer/exams/question-bank/${subject_id}/summary`),
   // Verified live 2026-12-26: toàn bộ endpoint exam chuyển sang prefix /lecturer/exams
   // (path cũ /exams/* trả 404). Response shape không đổi.
   myExams: (after?: string | number | null, limit = 10, subject_id?: number) =>
@@ -426,6 +464,9 @@ export const gameApi = {
   checkIn: () => post<CheckInResult>('/games/check-in'),
   leaderboard: (period: 'SEMESTER' | 'SUBJECT' = 'SEMESTER', subject_id?: number, after?: string | number | null, limit = 20) =>
     get<Leaderboard>('/games/leaderboard', { period, subject_id, after, limit }),
+  searchLeaderboard: (q: string, period: 'SEMESTER' | 'SUBJECT', subject_id?: number) =>
+    get<Pick<Leaderboard, 'entries'>>('/games/leaderboard/search', { q, period, subject_id }),
+  myErrorReports: (page = 0) => get<{ items: MyErrorReport[]; has_more: boolean }>('/games/error-reports/mine', { page }),
   myPredictions: (after?: string | number | null, limit = 20) =>
     get<{ contents: GamePrediction[]; pagination: unknown }>('/games/my-predictions', { after, limit }),
   // Lớp học phần user tham gia — dùng lấy course_class_id cho propose (my-enrolled-subjects backend 404)

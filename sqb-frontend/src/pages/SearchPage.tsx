@@ -50,7 +50,7 @@ function ResultCard({ item }: { item: SearchResultItem }) {
   if (item.type === 'QUESTION' && item.question) {
     const q = item.question
     return (
-      <Link to={`/sessions/${q.subject_id}/practice`} className="card block hover:bg-hoverBg/50 space-y-1">
+      <Link to={q.session_id ? `/sessions/${q.session_id}/practice` : '/practice'} className="card block hover:bg-hoverBg/50 space-y-1">
         <div className="flex items-center gap-2 text-xs">
           <StatusBadge status={q.status} />
           <span className="text-textMuted">{q.subject_name}{q.difficulty ? ` · ${difficultyLabel(q.difficulty)}` : ''}</span>
@@ -116,6 +116,8 @@ export default function SearchPage() {
     const v = q.trim()
     if (!v) return
     setParams({ query: v, type: t })
+    // Chỉ ghi lịch sử khi người dùng thật sự tìm từ mới; lỗi ghi không được chặn việc tìm
+    if (v !== query) searchApi.save(v).then(() => qc.invalidateQueries({ queryKey: ['search-saved'] })).catch(() => {})
   }
 
   const items = results.data?.pages.flatMap((p) => p.items) ?? []
@@ -130,8 +132,8 @@ export default function SearchPage() {
         }}
         className="card flex gap-2"
       >
-        <input className="input" placeholder="Nhập từ khoá..." value={input} onChange={(e) => setInput(e.target.value)} />
-        <button className="btn-primary" type="submit">Tìm</button>
+        <input className="input" placeholder="Nhập từ khoá..." maxLength={200} value={input} onChange={(e) => setInput(e.target.value)} />
+        <button className="btn-primary" type="submit" disabled={!input.trim()}>Tìm</button>
       </form>
 
       {!query && (

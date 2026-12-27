@@ -120,3 +120,20 @@ Bộ test script: `node scripts/test-api.cjs`, kết quả ở [test-results.md]
 Lỗi đã sửa: chữ tổ hợp (dấu tách rời) được chuẩn hoá về dựng sẵn; "Đáp án:D" không còn bị đổi thành emoji; mã lỗi thô như `SESSION_NOT_FOUND` hiện thành câu tiếng Việt; menu tài khoản không còn tràn màn hình hẹp.
 
 **Chưa kiểm trên backend thật:** các thao tác ghi thành công (gửi tin, đăng bài, đề xuất, kết bạn, mua đồ), toàn bộ phần giảng viên và quản trị.
+
+## Tốc độ gửi tin và độ phủ API (28/12/2026, lần 2)
+
+Đo từ lúc nhấn Enter đến khi máy chủ nhận, trên backend giả lập có thêm trễ mạng 150 ms mỗi chiều:
+
+| Tình huống | Trước | Sau |
+|---|---|---|
+| Mở chat rồi gửi ngay | 1119 ms | 155 ms |
+| Đổi hội thoại rồi gửi ngay | 994 ms | 164 ms |
+| Đang nối sẵn, gõ rồi gửi | 150-164 ms | 159-167 ms |
+| Vừa rớt mạng rồi gửi | 4102 ms | 1788-1828 ms |
+
+**Độ phủ API:** 149/191 (trước đó 130). Mới thêm: lời mời nhóm, tìm người vào nhóm, trạng thái hoạt động, tìm trong bảng xếp hạng, báo lỗi của tôi, lưu tìm kiếm, ảnh bằng chứng, xác thực email, chủ đề môn học, xử lý câu trùng, dò trùng lại, thống kê ngân hàng đề.
+
+**42 API chưa dùng:** 28 API quản trị (app chưa có trang quản trị), 5 API tải video bài giảng, 3 API đăng nhập cho app di động, 2 API Firebase, và 4 API lẻ: tạo lớp, AI dạng luồng, chi tiết thông báo, ngữ cảnh bình luận.
+
+Các nút chat, biểu mẫu mới của sinh viên và phần giảng viên mới kiểm trên backend giả lập. Trên backend thật mới kiểm các thao tác đọc.
