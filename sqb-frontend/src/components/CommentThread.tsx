@@ -27,9 +27,9 @@ function CommentRow({
           <span className="font-semibold">{c.author?.full_name ?? 'Người dùng'}</span>
           <span className="text-textMuted ml-2">{timeAgo(c.created_at)}</span>
         </div>
-        <div className="text-sm break-words">
-          {c.hidden || !c.content ? <i className="text-textMuted">Bình luận đã bị ẩn</i> : c.content}
-        </div>
+        {/* content rỗng là hợp lệ (comment chỉ có ảnh) — chỉ render khi có text */
+        /* comment xoá/ẩn đã được lọc hẳn ở tầng list, không hiện placeholder ma nữa */}
+        {c.content && <div className="text-sm break-words">{c.content}</div>}
         {c.media_url && <img src={resolveMediaUrl(c.media_url) ?? ''} alt="" className="mt-1 max-h-40 rounded" />}
       </div>
       {mine && (
@@ -84,7 +84,9 @@ export default function CommentThread({
     onError: (e: Error) => setErr(e.message),
   })
   const del = useMutation({ mutationFn: (id: number) => commentApi.remove(id), onSuccess: invalidate })
-  const items = list.data?.items ?? []
+  // Lọc hẳn comment đã xoá/ẩn (backend soft-delete: author null, content bị thay thế) — khỏi UI như Facebook
+  const visible = (c: Comment) => !c.hidden && !c.deleted && !!c.author
+  const items = (list.data?.items ?? []).filter(visible)
 
   return (
     <div className="border-t border-border pt-3 space-y-2">
@@ -99,7 +101,7 @@ export default function CommentThread({
             busy={del.isPending}
             onDelete={() => del.mutate(c.comment_id)}
           />
-          {c.replies?.map((r) => (
+          {c.replies?.filter(visible).map((r) => (
             <div key={r.comment_id} className="ml-8">
               <CommentRow
                 c={r}
@@ -146,11 +148,11 @@ export default function CommentThread({
           placeholder="Viết bình luận..."
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && text.trim() && add.mutate()}
+          onKeyDown={(e) => e.key === 'Enter' && (text.trim() || file) && add.mutate()}
         />
         <button
           className="btn-primary !px-3"
-          disabled={!text.trim() || add.isPending}
+          disabled={(!text.trim() && !file) || add.isPending}
           onClick={() => add.mutate()}
           aria-label="Gửi"
         >

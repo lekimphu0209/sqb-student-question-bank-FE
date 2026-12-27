@@ -9,7 +9,7 @@ import { validateComment } from '@/lib/validation'
 import { applyEmotes, insertAtCursor } from '@/lib/emote'
 import { uploadImages, validateImages } from '@/lib/upload'
 import { useAuthStore } from '@/store/auth'
-import { ImagePlus, X } from 'lucide-react'
+import { ImagePlus, Send, X } from 'lucide-react'
 
 function CommentItem({
   c,
@@ -60,14 +60,34 @@ function CommentItem({
     onError: (e: Error) => setReplyErr(e.message),
   })
 
-  if (c.hidden || c.deleted || !c.author) {
-    return <div className="text-xs text-textMuted italic pl-12">Bình luận đã bị ẩn</div>
-  }
-  const mine = me?.user_id === c.author.user_id
   const shown = children ?? c.replies ?? []
   const total = c.reply_count ?? shown.length
   const hiddenCount = Math.max(0, total - shown.length)
   const canExpand = children === null && ((c.has_more_replies ?? false) || hiddenCount > 0)
+
+  // Comment đã xoá/ẩn (backend soft-delete: author null, content bị thay thế):
+  // không có reply → ẩn hẳn khỏi UI như Facebook; có reply → giữ placeholder mỏng để thread không mất ngữ cảnh
+  const isGhost = c.hidden || c.deleted || !c.author
+  if (isGhost) {
+    if (shown.length === 0 && total === 0) return null
+    return (
+      <div className="flex gap-2">
+        <div className="flex-1 min-w-0">
+          <div className="text-xs text-textMuted italic pl-3 py-1">Bình luận đã bị xoá</div>
+          {shown.length > 0 && (
+            <div className="mt-2 space-y-2 pl-4 border-l border-border">
+              {shown.map((r) => (
+                <CommentItem key={r.comment_id} c={r} postId={postId} onDelete={onDelete} onReport={onReport} onEdit={onEdit} />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+  // Qua được ghost check phía trên nghĩa là author chắc chắn tồn tại
+  const author = c.author!
+  const mine = me?.user_id === author.user_id
 
   async function loadReplies() {
     setLoadingReplies(true)
@@ -98,16 +118,16 @@ function CommentItem({
   }
 
   function sendReply() {
-    if (!replyText.trim() || reply.isPending) return
+    if ((!replyText.trim() && !replyFile) || reply.isPending) return
     reply.mutate()
   }
 
   return (
     <div className="flex gap-2 group">
-      <Avatar src={c.author.avatar_url} name={c.author.full_name} size={32} />
+      <Avatar src={author.avatar_url} name={author.full_name} size={32} />
       <div className="flex-1 min-w-0">
         <div className="bg-secondaryBtn rounded-2xl px-3 py-2 inline-block max-w-full">
-          <div className="text-[13px] font-semibold">{c.author.full_name}</div>
+          <div className="text-[13px] font-semibold">{author.full_name}</div>
           {editing ? (
             <div className="flex items-center gap-2 mt-1">
               <input
@@ -183,7 +203,7 @@ function CommentItem({
                 <input
                   ref={replyInputRef}
                   className="input-pill !py-1.5 !pr-16 text-sm"
-                  placeholder={`Trả lời ${c.author.full_name}...`}
+                  placeholder={`Trả lời ${author.full_name}...`}
                   value={replyText}
                   autoFocus
                   onChange={(e) => setReplyText(e.target.value)}
@@ -206,7 +226,7 @@ function CommentItem({
               <button
                 className="btn-primary !py-1.5 !px-3 text-xs self-center"
                 onClick={sendReply}
-                disabled={!replyText.trim() || reply.isPending}
+                disabled={(!replyText.trim() && !replyFile) || reply.isPending}
               >
                 {reply.isPending ? '...' : 'Gửi'}
               </button>
@@ -315,8 +335,12 @@ export default function PostComments({
   const hasMore = collapsed && (fetched.length > 2 || !!comments.hasNextPage)
 
   function submit() {
-    const err = validateComment(text)
-    if (err) return setError(err)
+    // Cho phép gửi comment chỉ có ảnh không cần text — backend chấp nhận content rỗng + media_url (verified)
+    if (!text.trim() && !file) return
+    if (text.trim()) {
+      const err = validateComment(text)
+      if (err) return setError(err)
+    }
     add.mutate()
   }
 
@@ -354,7 +378,7 @@ export default function PostComments({
           />
           <input
             ref={setInputRefs}
-            className="input-pill !pr-20"
+            className="input-pill !pr-28"
             placeholder="Viết bình luận..."
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -369,6 +393,14 @@ export default function PostComments({
               <ImagePlus size={16} />
             </button>
             <EmoteButton onPick={(emoji) => { setText((t) => insertAtCursor(inputRef.current, t, emoji)); inputRef.current?.focus() }} />
+            <button
+              className="w-8 h-8 rounded-full text-primary hover:bg-hoverBg flex items-center justify-center disabled:opacity-40"
+              onClick={submit}
+              disabled={(!text.trim() && !file) || add.isPending}
+              aria-label="Gửi bình luận"
+            >
+              <Send size={16} />
+            </button>
           </div>
         </div>
       </div>
