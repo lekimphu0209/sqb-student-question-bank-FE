@@ -15,27 +15,82 @@ import { ImagePlus, X } from 'lucide-react'
 
 function CommentItem({
   c,
+  postId,
   onDelete,
   onReport,
   onEdit,
-  onReply,
 }: {
   c: Comment
+  postId: number
   onDelete: (id: number) => void
   onReport: (id: number) => void
   onEdit: (id: number, content: string) => void
-  onReply: (id: number, content: string) => void
 }) {
   const me = useAuthStore((s) => s.user)
   const [editing, setEditing] = useState(false)
   const [editText, setEditText] = useState(c.content ?? '')
   const [replyOpen, setReplyOpen] = useState(false)
   const [replyText, setReplyText] = useState('')
+  const [replyFile, setReplyFile] = useState<File | null>(null)
+  const [replyErr, setReplyErr] = useState<string | null>(null)
+  // null = chưa mở rộng, dùng replies embed; sau "xem thêm" thay bằng danh sách đầy đủ fetch từ server
+  const [children, setChildren] = useState<Comment[] | null>(null)
+  const [loadingReplies, setLoadingReplies] = useState(false)
+  const replyInputRef = useRef<HTMLInputElement>(null)
+  const replyFileRef = useRef<HTMLInputElement>(null)
 
-  if (c.hidden || !c.author) {
+  const reply = useMutation({
+    mutationFn: async () => {
+      const urls = replyFile ? await uploadImages([replyFile], 'COMMENT') : undefined
+      return commentApi.create({
+        target_type: 'POST',
+        target_id: postId,
+        content: applyEmotes(replyText.trim()),
+        parent_comment_id: c.comment_id,
+        media_url: urls?.[0],
+      })
+    },
+    onSuccess: (created) => {
+      // chèn reply mới vào đầu danh sách ngay (backend xếp mới nhất trước) — khỏi chờ refetch
+      setChildren((prev) => [created, ...(prev ?? c.replies ?? [])])
+      setReplyText('')
+      setReplyFile(null)
+      setReplyErr(null)
+      // giữ box mở + focus để phản hồi tiếp nhiều lần liền
+      replyInputRef.current?.focus()
+    },
+    onError: (e: Error) => setReplyErr(e.message),
+  })
+
+  if (c.hidden || c.deleted || !c.author) {
     return <div className="text-xs text-textMuted italic pl-12">Bình luận đã bị ẩn</div>
   }
   const mine = me?.user_id === c.author.user_id
+  const shown = children ?? c.replies ?? []
+  const total = c.reply_count ?? shown.length
+  const hiddenCount = Math.max(0, total - shown.length)
+  const canExpand = children === null && ((c.has_more_replies ?? false) || hiddenCount > 0)
+
+  async function loadReplies() {
+    setLoadingReplies(true)
+    try {
+      const all: Comment[] = []
+      let after: string | null = null
+      // fetch hết các trang reply (cap 5 trang × 20 đề phòng thread quá dài)
+      for (let page = 0; page < 5; page++) {
+        const res = await commentApi.list('POST', postId, after, 20, c.comment_id)
+        all.push(...res.items)
+        if (!res.pagination.has_next) break
+        after = res.pagination.after as string | null
+        if (!after) break
+      }
+      setChildren(all)
+    } catch {
+      setReplyErr('Không tải được phản hồi, thử lại sau.')
+    } finally {
+      setLoadingReplies(false)
+    }
+  }
 
   function saveEdit() {
     const content = applyEmotes(editText.trim())
@@ -45,11 +100,8 @@ function CommentItem({
   }
 
   function sendReply() {
-    const content = applyEmotes(replyText.trim())
-    if (!content) return
-    onReply(c.comment_id, content)
-    setReplyText('')
-    setReplyOpen(false)
+    if (!replyText.trim() || reply.isPending) return
+    reply.mutate()
   }
 
   return (
@@ -100,30 +152,86 @@ function CommentItem({
           )}
         </div>
         {replyOpen && (
-          <div className="flex gap-2 mt-2">
-            <input
-              className="input !py-1 text-sm"
-              placeholder={`Trả lời ${c.author.full_name}...`}
-              value={replyText}
-              autoFocus
-              onChange={(e) => setReplyText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') sendReply()
-                if (e.key === 'Escape') setReplyOpen(false)
-              }}
-            />
-            <button className="btn-primary !py-1 !px-3 text-xs" onClick={sendReply} disabled={!replyText.trim()}>
-              Gửi
-            </button>
+          <div className="mt-2 space-y-2">
+            {replyFile && (
+              <div className="relative inline-block">
+                <img src={URL.createObjectURL(replyFile)} alt="" className="h-16 rounded" />
+                <button
+                  className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-surface border border-border text-textMuted flex items-center justify-center"
+                  onClick={() => setReplyFile(null)}
+                  aria-label="Bỏ ảnh"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            )}
+            <div className="flex gap-2 items-start">
+              <Avatar src={me?.avatar_url} name={me?.username ?? '?'} size={28} />
+              <div className="relative flex-1">
+                <input
+                  ref={replyFileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0]
+                    e.target.value = ''
+                    if (!f) return
+                    const msg = validateImages([f], 1)
+                    if (msg) setReplyErr(msg)
+                    else setReplyFile(f)
+                  }}
+                />
+                <input
+                  ref={replyInputRef}
+                  className="input-pill !py-1.5 !pr-16 text-sm"
+                  placeholder={`Trả lời ${c.author.full_name}...`}
+                  value={replyText}
+                  autoFocus
+                  onChange={(e) => setReplyText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') sendReply()
+                    if (e.key === 'Escape') setReplyOpen(false)
+                  }}
+                />
+                <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center">
+                  <button
+                    className="w-7 h-7 rounded-full text-textMuted hover:bg-hoverBg flex items-center justify-center"
+                    onClick={() => replyFileRef.current?.click()}
+                    aria-label="Đính kèm ảnh"
+                  >
+                    <ImagePlus size={15} />
+                  </button>
+                  <EmoteButton onPick={(emoji) => { setReplyText((t) => insertAtCursor(replyInputRef.current, t, emoji)); replyInputRef.current?.focus() }} />
+                </div>
+              </div>
+              <button
+                className="btn-primary !py-1.5 !px-3 text-xs self-center"
+                onClick={sendReply}
+                disabled={!replyText.trim() || reply.isPending}
+              >
+                {reply.isPending ? '...' : 'Gửi'}
+              </button>
+            </div>
+            {replyErr && <p className="error-text">{replyErr}</p>}
           </div>
         )}
-        {c.replies?.length ? (
+        {shown.length > 0 && (
           <div className="mt-2 space-y-2 pl-4 border-l border-border">
-            {c.replies.map((r) => (
-              <CommentItem key={r.comment_id} c={r} onDelete={onDelete} onReport={onReport} onEdit={onEdit} onReply={onReply} />
+            {shown.map((r) => (
+              <CommentItem key={r.comment_id} c={r} postId={postId} onDelete={onDelete} onReport={onReport} onEdit={onEdit} />
             ))}
           </div>
-        ) : null}
+        )}
+        {canExpand && (
+          <button
+            className="text-xs font-semibold text-textMuted hover:underline pl-4 mt-1"
+            onClick={loadReplies}
+            disabled={loadingReplies}
+          >
+            {loadingReplies ? 'Đang tải...' : `Xem thêm ${hiddenCount > 0 ? `${hiddenCount} ` : ''}phản hồi`}
+          </button>
+        )}
       </div>
     </div>
   )
@@ -165,12 +273,12 @@ export default function PostDetailPage() {
 
   const add = useMutation({
     mutationFn: async () => {
-      const media_urls = file ? await uploadImages([file], 'COMMENT') : undefined
+      const urls = file ? await uploadImages([file], 'COMMENT') : undefined
       return commentApi.create({
         target_type: 'POST',
         target_id: postId,
         content: applyEmotes(text.trim()),
-        media_urls,
+        media_url: urls?.[0],
       })
     },
     onSuccess: () => {
@@ -179,13 +287,6 @@ export default function PostDetailPage() {
       setError(null)
       invalidate()
     },
-    onError: (e: Error) => setError(e.message),
-  })
-
-  const reply = useMutation({
-    mutationFn: ({ id, content }: { id: number; content: string }) =>
-      commentApi.create({ target_type: 'POST', target_id: postId, content, parent_comment_id: id }),
-    onSuccess: invalidate,
     onError: (e: Error) => setError(e.message),
   })
 
@@ -272,10 +373,10 @@ const allComments = comments.data?.pages.flatMap((p) => p.items) ?? []
             <CommentItem
               key={c.comment_id}
               c={c}
+              postId={postId}
               onDelete={(id) => del.mutate(id)}
               onReport={setReportId}
               onEdit={(id, content) => edit.mutate({ id, content })}
-              onReply={(id, content) => reply.mutate({ id, content })}
             />
           ))}
         </div>

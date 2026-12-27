@@ -72,6 +72,10 @@ export interface Comment {
   author: Author | null
   created_at: string
   hidden: boolean
+  deleted?: boolean
+  // Backend embed tối đa 3 reply đầu; reply_count là tổng thật, has_more_replies=true nghĩa là còn reply chưa trả về
+  reply_count?: number
+  has_more_replies?: boolean
   replies: Comment[] | null
 }
 

@@ -67,12 +67,12 @@ export default function CommentThread({
   const invalidate = () => qc.invalidateQueries({ queryKey: ['comments', targetType, targetId] })
   const add = useMutation({
     mutationFn: async () => {
-      const media_urls = file ? await uploadImages([file], 'COMMENT') : undefined
+      const urls = file ? await uploadImages([file], 'COMMENT') : undefined
       return commentApi.create({
         target_type: targetType,
         target_id: targetId,
         content: applyEmotes(text.trim()),
-        media_urls,
+        media_url: urls?.[0],
       })
     },
     onSuccess: () => {

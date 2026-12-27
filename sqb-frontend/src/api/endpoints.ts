@@ -134,14 +134,16 @@ export const videoApi = {
 
 // ---- Comments / React ----
 export const commentApi = {
-  list: (target_type: 'POST' | 'SESSION' | 'QUESTION', target_id: number, after?: string | null, limit = 20) =>
-    get<CursorPage<Comment>>('/comments', { target_type, target_id, after, limit }),
+  // parent_comment_id: truyền khi cần lấy danh sách reply của 1 comment (backend embed tối đa 3, phần còn lại fetch qua param này)
+  list: (target_type: 'POST' | 'SESSION' | 'QUESTION', target_id: number, after?: string | null, limit = 20, parent_comment_id?: number) =>
+    get<CursorPage<Comment>>('/comments', { target_type, target_id, after, limit, parent_comment_id }),
+  // media_url SỐ ÍT theo spec CreateCommentRequest — backend bỏ qua field media_urls (số nhiều)
   create: (body: {
     target_type: 'POST' | 'SESSION' | 'QUESTION'
     target_id: number
     content: string
     parent_comment_id?: number
-    media_urls?: string[]
+    media_url?: string
   }) => post<Comment>('/comments', body),
   update: (comment_id: number, body: { content: string }) => put<Comment>(`/comments/${comment_id}`, body),
   remove: (comment_id: number) => del<null>(`/comments/${comment_id}`),
