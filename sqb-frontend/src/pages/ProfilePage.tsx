@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { badgeApi, blockApi, convApi, followApi, friendApi, postApi, userApi } from '@/api/endpoints'
+import { ApiError } from '@/api/client'
 import type { CursorPage, FollowUser, Profile } from '@/api/types'
 import { useAuthStore } from '@/store/auth'
 import PostCard from '@/components/PostCard'
@@ -222,7 +223,13 @@ function ProfileQuestions({ userId }: { userId: number }) {
   const items = q.data?.pages.flatMap((pg) => pg.items) ?? []
 
   if (q.isPending) return null
-  if (q.isError) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />
+  if (q.isError) {
+    // GET /users/{id}/questions có trong spec slide #16 nhưng backend live chưa triển khai
+    // (trả 1012 resource-not-found) — ẩn section thay vì error box chắn UI. Khi backend
+    // implement endpoint này, section tự hoạt động lại mà không cần sửa code.
+    if (q.error instanceof ApiError && q.error.code === '1012') return null
+    return <ErrorBox error={q.error} onRetry={() => q.refetch()} />
+  }
   if (items.length === 0) return null
 
   return (
