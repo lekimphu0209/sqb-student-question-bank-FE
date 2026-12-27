@@ -319,3 +319,31 @@ export function Badge({ children, tone = 'primary' }: { children: ReactNode; ton
   } as const
   return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${map[tone]}`}>{children}</span>
 }
+
+// Trạng thái phiên/câu hỏi dịch sang tiếng Việt — không bao giờ hiển thị enum ALL_CAPS thô ra UI
+const SESSION_STATUS_LABELS: Record<string, string> = {
+  PENDING: 'Chờ duyệt',
+  IN_REVIEW: 'Đang duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Từ chối',
+  RESOLVED: 'Đã duyệt',
+  WITHDRAWN: 'Đã rút',
+}
+
+export function statusLabel(status?: string | null): string {
+  if (!status) return ''
+  return SESSION_STATUS_LABELS[status] ?? status
+}
+
+export function StatusBadge({ status }: { status?: string | null }) {
+  if (!status) return null
+  const tone = status === 'APPROVED' || status === 'RESOLVED' ? 'success' : status === 'REJECTED' ? 'danger' : status === 'PENDING' || status === 'IN_REVIEW' ? 'muted' : 'primary'
+  return <Badge tone={tone}>{SESSION_STATUS_LABELS[status] ?? status}</Badge>
+}
+
+// Độ khó câu hỏi — map cả dạng chuỗi enum lẫn số (0-4) sang nhãn tiếng Việt
+export function difficultyLabel(d?: string | number | null): string {
+  if (d === null || d === undefined) return ''
+  const map: Record<string, string> = { EASY: 'Dễ', MEDIUM: 'Trung bình', HARD: 'Khó', '0': 'Rất dễ', '1': 'Dễ', '2': 'Trung bình', '3': 'Khó', '4': 'Rất khó' }
+  return map[String(d)] ?? String(d)
+}

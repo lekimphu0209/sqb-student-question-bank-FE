@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { badgeApi, gameApi, sessionApi, subjectApi } from '@/api/endpoints'
-import { Avatar, Badge, CardSkeleton, EmptyState, ErrorBox, Tabs, timeAgo , resolveMediaUrl } from '@/components/ui'
+import { Avatar, Badge, CardSkeleton, EmptyState, ErrorBox, Tabs, timeAgo , resolveMediaUrl, statusLabel } from '@/components/ui'
 import { CheckCircle2, Gamepad2, Medal, PartyPopper } from 'lucide-react'
 import type { Submission } from '@/api/types'
 import { toast } from '@/lib/toast'
@@ -141,7 +141,7 @@ function PlayTab() {
           <option value="">-- Chọn phiên của bạn --</option>
           {sessions.map((s) => (
             <option key={s.session_id} value={s.session_id}>
-              #{s.session_id} — {s.subject_name} ({s.status ?? ''})
+              #{s.session_id} — {s.subject_name}{s.status ? ' (' + statusLabel(s.status) + ')' : ''}
             </option>
           ))}
         </select>

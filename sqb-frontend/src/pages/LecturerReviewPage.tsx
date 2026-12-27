@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { reviewApi, subjectApi } from '@/api/endpoints'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
-import { Avatar, Badge, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo } from '@/components/ui'
+import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, StatusBadge, timeAgo } from '@/components/ui'
 
 const SORTS = [
   { key: '', label: 'Mới nhất' },
@@ -61,7 +61,7 @@ export default function LecturerReviewPage() {
                 <div className="text-xs text-textMuted">{timeAgo(s.created_at)}</div>
               </div>
             </div>
-            <Badge>{s.status}</Badge>
+            <StatusBadge status={s.status} />
           </div>
           <div className="font-semibold">{s.title || s.topic || `Phiên #${s.session_id}`}</div>
           {s.content && <p className="text-sm text-textMuted line-clamp-2">{s.content}</p>}

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { searchApi } from '@/api/endpoints'
 import type { SearchResultItem, SearchType } from '@/api/types'
-import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, Tabs, timeAgo, Badge } from '@/components/ui'
+import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, Tabs, timeAgo, StatusBadge, difficultyLabel } from '@/components/ui'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { MessageCircle, Star, ThumbsUp, X } from 'lucide-react'
 
@@ -52,8 +52,8 @@ function ResultCard({ item }: { item: SearchResultItem }) {
     return (
       <Link to={`/sessions/${q.subject_id}/practice`} className="card block hover:bg-hoverBg/50 space-y-1">
         <div className="flex items-center gap-2 text-xs">
-          <Badge tone={q.status === 'APPROVED' ? 'success' : q.status === 'REJECTED' ? 'danger' : 'muted'}>{q.status}</Badge>
-          <span className="text-textMuted">{q.subject_name} · {q.difficulty}</span>
+          <StatusBadge status={q.status} />
+          <span className="text-textMuted">{q.subject_name}{q.difficulty ? ` · ${difficultyLabel(q.difficulty)}` : ''}</span>
         </div>
         <p className="text-sm line-clamp-3">{q.content}</p>
         <div className="text-xs text-textMuted flex items-center gap-3">
@@ -68,7 +68,7 @@ function ResultCard({ item }: { item: SearchResultItem }) {
     return (
       <Link to={`/sessions/${s.session_id}/practice`} className="card block hover:bg-hoverBg/50 space-y-1">
         <div className="flex items-center gap-2 text-xs">
-          <Badge>{s.status}</Badge>
+          <StatusBadge status={s.status} />
           <span className="text-textMuted">{s.subject_name}</span>
         </div>
         <p className="font-semibold text-sm">{s.title}</p>

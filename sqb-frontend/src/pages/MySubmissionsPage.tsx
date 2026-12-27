@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { sessionApi } from '@/api/endpoints'
-import { EmptyState, ErrorBox, Spinner, timeAgo } from '@/components/ui'
+import { EmptyState, ErrorBox, Spinner, StatusBadge, timeAgo } from '@/components/ui'
 import { ClipboardList, MessageCircle, ThumbsUp } from 'lucide-react'
 
 export default function MySubmissionsPage() {
@@ -22,13 +22,13 @@ export default function MySubmissionsPage() {
           to={`/questions/my-submissions/${s.session_id}`}
           className="card flex items-center justify-between hover:border-primary transition"
         >
-          <div>
-            <div className="font-semibold">
-              #{s.session_id} · {s.subject_name}
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-semibold truncate">{(s as { title?: string }).title || s.subject_name}</span>
+              <StatusBadge status={s.status} />
             </div>
             <div className="text-sm text-textMuted">
               {s.question_counts ?? s.questions_count ?? 0} câu · {timeAgo(s.created_at)}
-              {s.status && ` · ${s.status}`}
             </div>
           </div>
           <div className="text-sm text-textMuted flex items-center gap-3">

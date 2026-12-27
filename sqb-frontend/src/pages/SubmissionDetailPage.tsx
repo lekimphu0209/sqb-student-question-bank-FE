@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, GraduationCap, MessageCircle, Pencil, ThumbsUp, Trash2 } from 'lucide-react'
+import { ArrowLeft, BadgeCheck, BookOpen, Check, Clock3, GraduationCap, Lightbulb, ListChecks, MessageCircle, Pencil, Sparkles, ThumbsUp, Trash2, User } from 'lucide-react'
 import { reactApi, submissionApi } from '@/api/endpoints'
 import CommentThread from '@/components/CommentThread'
-import { EmptyState, ErrorBox, Modal, Spinner, timeAgo } from '@/components/ui'
+import { EmptyState, ErrorBox, Modal, resolveMediaUrl, Spinner, timeAgo } from '@/components/ui'
 import { toast } from '@/lib/toast'
 import type { UpdateQuestion } from '@/api/types'
 
@@ -135,60 +135,80 @@ export default function SubmissionDetailPage() {
         <ArrowLeft size={14} /> Phiên của tôi
       </Link>
 
-      <div className="card space-y-2">
+      <div className="card space-y-3">
+        {/* Header: tiêu đề + badge trạng thái; mã session máy sinh không hiển thị (noise) */}
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold">{s.title || `Phiên #${s.session_id}`}</h1>
-            <div className="text-sm text-textMuted">
-              {s.session_code && <span className="mr-2">#{s.session_code}</span>}
-              {s.subject_code} · {s.subject_name} · {timeAgo(s.created_at)}
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl font-bold leading-tight">{s.title || `Phiên #${s.session_id}`}</h1>
+              {s.reviewed_by_lecturer ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-success/15 text-success px-2.5 py-0.5 text-xs font-semibold shrink-0">
+                  <BadgeCheck size={13} /> Đã duyệt
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 text-amber-600 px-2.5 py-0.5 text-xs font-semibold shrink-0">
+                  <Clock3 size={13} /> Chờ duyệt
+                </span>
+              )}
             </div>
-            {s.reviewed_by_lecturer && (
-              <div className="text-xs text-textMuted mt-1">
-                Đã duyệt bởi {s.reviewed_by_lecturer}
-                {s.reviewed_at ? ` · ${timeAgo(s.reviewed_at)}` : ''}
-              </div>
-            )}
+            <div className="flex items-center gap-1.5 text-sm text-textMuted flex-wrap">
+              <BookOpen size={14} className="shrink-0" />
+              <span className="rounded bg-secondaryBtn px-1.5 py-0.5 text-xs font-semibold text-primary">{s.subject_code}</span>
+              <span className="font-medium text-text">{s.subject_name}</span>
+              <span>· {timeAgo(s.created_at)}</span>
+            </div>
           </div>
-          <div className="flex flex-col gap-1 shrink-0">
-            <button
-              className="btn-ghost text-sm"
-              onClick={openEdit}
-            >
-              <Pencil size={14} className="inline mr-1 -mt-0.5" />
-              Sửa
+          <div className="flex gap-1 shrink-0">
+            <button className="btn-ghost !p-2" onClick={openEdit} title="Sửa phiên" aria-label="Sửa phiên">
+              <Pencil size={16} />
             </button>
-            <button className="btn-ghost text-danger text-sm" onClick={() => setConfirmOpen(true)}>
-              <Trash2 size={14} className="inline mr-1 -mt-0.5" />
-              Rút phiên
+            <button className="btn-ghost !p-2 text-danger" onClick={() => setConfirmOpen(true)} title="Rút phiên" aria-label="Rút phiên">
+              <Trash2 size={16} />
             </button>
           </div>
         </div>
-        {s.content && <p className="text-sm whitespace-pre-wrap">{s.content}</p>}
+
+        {s.content && <p className="text-[15px] whitespace-pre-wrap leading-relaxed">{s.content}</p>}
+
+        {s.reviewed_by_lecturer && (
+          <div className="flex items-center gap-2 rounded-lg bg-success/10 text-success px-3 py-2 text-sm font-medium">
+            <BadgeCheck size={16} className="shrink-0" />
+            <span>
+              Đã duyệt bởi <span className="font-semibold">{s.reviewed_by_lecturer}</span>
+              {s.reviewed_at ? ` · ${timeAgo(s.reviewed_at)}` : ''}
+            </span>
+          </div>
+        )}
+
         {s.reviewed_by_lecturer && (
           <Link
             to={`/sessions/${s.session_id}/practice`}
-            className="btn-primary !py-1.5 text-sm inline-flex items-center justify-center gap-2"
+            className="btn-primary !py-2.5 text-[15px] flex items-center justify-center gap-2"
           >
-            <GraduationCap size={15} /> Luyện tập phiên này
+            <GraduationCap size={17} /> Luyện tập phiên này
           </Link>
         )}
-        <div className="text-sm text-textMuted flex items-center gap-1 border-t border-border pt-2">
+
+        {/* Action bar kiểu PostCard: like/bình luận/số câu hỏi có icon rõ ràng */}
+        <div className="border-t border-border pt-1 flex items-center">
           <button
-            className={`btn-ghost !px-2 !py-1 text-xs inline-flex items-center gap-1 ${liked ? 'text-primary' : ''}`}
+            className={`flex-1 flex items-center justify-center gap-1.5 h-9 rounded-md text-sm font-semibold transition-colors hover:bg-hoverBg ${liked ? 'text-like' : 'text-textMuted'}`}
             onClick={() => like.mutate()}
           >
-            <ThumbsUp size={13} className={liked ? 'fill-current' : ''} />
-            {likeCount ?? s.react_count}
+            <ThumbsUp size={16} className={liked ? 'fill-current' : ''} />
+            Thích{(likeCount ?? s.react_count) > 0 ? ` (${likeCount ?? s.react_count})` : ''}
           </button>
           <button
-            className="btn-ghost !px-2 !py-1 text-xs inline-flex items-center gap-1"
+            className={`flex-1 flex items-center justify-center gap-1.5 h-9 rounded-md text-sm font-semibold transition-colors hover:bg-hoverBg ${commentsOpen ? 'text-primary' : 'text-textMuted'}`}
             onClick={() => setCommentsOpen((v) => !v)}
           >
-            <MessageCircle size={13} />
-            {s.comment_count} bình luận
+            <MessageCircle size={16} />
+            Bình luận{s.comment_count > 0 ? ` (${s.comment_count})` : ''}
           </button>
-          <span className="ml-auto text-xs">{s.questions?.length ?? 0} câu hỏi</span>
+          <div className="flex-1 flex items-center justify-center gap-1.5 h-9 text-sm font-semibold text-textMuted">
+            <ListChecks size={16} />
+            {s.questions?.length ?? 0} câu hỏi
+          </div>
         </div>
         {commentsOpen && <CommentThread targetType="SESSION" targetId={s.session_id} />}
       </div>
@@ -196,23 +216,54 @@ export default function SubmissionDetailPage() {
       <h2 className="font-semibold">Câu hỏi đã nộp</h2>
       {(!s.questions || s.questions.length === 0) && <EmptyState>Phiên không có câu hỏi nào.</EmptyState>}
       {s.questions?.map((question, i) => (
-        <div key={question.question_id} className="card space-y-2">
-          <div className="font-medium text-sm">
-            Câu {i + 1}. {question.content}
+        <div key={question.question_id} className="card space-y-3">
+          {/* Số thứ tự trong chip tròn + nội dung câu hỏi */}
+          <div className="flex items-start gap-2.5">
+            <span className="w-7 h-7 rounded-full bg-primary/10 text-primary text-sm font-bold flex items-center justify-center shrink-0 mt-0.5">
+              {i + 1}
+            </span>
+            <div className="font-medium text-[15px] leading-relaxed min-w-0">{question.content}</div>
           </div>
           {question.image_urls?.map((u, j) => (
-            <img key={j} src={u} alt="" className="max-h-48 rounded" />
+            <img key={j} src={resolveMediaUrl(u) ?? ''} alt="" className="max-h-48 rounded-lg border border-border" />
           ))}
-          <div className="grid sm:grid-cols-2 gap-1">
+          {/* Phương án: đáp án đúng nổi bật xanh + dấu check, chữ cái trong chip tròn */}
+          <div className="grid sm:grid-cols-2 gap-1.5">
             {question.options?.map((o) => (
-              <div key={o.key} className="text-sm rounded border border-border px-2 py-1.5">
-                <span className="font-semibold">{o.key}.</span> {o.text}
+              <div
+                key={o.key}
+                className={`flex items-center gap-2 text-sm rounded-lg border px-2.5 py-2 ${
+                  o.is_correct ? 'border-success/50 bg-success/10' : 'border-border'
+                }`}
+              >
+                <span
+                  className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+                    o.is_correct ? 'bg-success text-white' : 'bg-secondaryBtn text-textMuted'
+                  }`}
+                >
+                  {o.key}
+                </span>
+                <span className="min-w-0">{o.text}</span>
+                {o.is_correct && <Check size={15} className="text-success ml-auto shrink-0" />}
               </div>
             ))}
           </div>
-          {question.explanation && <p className="text-xs text-textMuted">Giải thích: {question.explanation}</p>}
-          <div className="text-xs text-textMuted">
-            Nguồn: {question.source === 'LLM' ? 'AI' : 'Người dùng'}
+          {question.explanation && (
+            <div className="flex items-start gap-2 rounded-lg bg-primary/5 border border-primary/15 px-3 py-2 text-sm">
+              <Lightbulb size={15} className="text-primary shrink-0 mt-0.5" />
+              <span className="leading-relaxed">{question.explanation}</span>
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            {question.source === 'LLM' ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/10 text-violet-600 px-2 py-0.5 text-xs font-semibold">
+                <Sparkles size={11} /> AI tạo
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-secondaryBtn text-textMuted px-2 py-0.5 text-xs font-semibold">
+                <User size={11} /> Người dùng
+              </span>
+            )}
           </div>
         </div>
       ))}

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { practiceApi, reviewApi } from '@/api/endpoints'
 import type { PracticeOption, PracticeQuestion, ReviewQuestion } from '@/api/types'
-import { Badge, CardSkeleton, EmptyState, ErrorBox, Modal } from '@/components/ui'
+import { CardSkeleton, EmptyState, ErrorBox, Modal, StatusBadge } from '@/components/ui'
 import { AlertTriangle, ArrowLeft, Bug, Check, Pencil, Sparkles, X } from 'lucide-react'
 
 // Panel AI gợi ý + thẩm định báo lỗi (Game 5) cho từng câu hỏi
@@ -228,7 +228,7 @@ function QuestionReviewCard({
         <div className="flex-1 space-y-2">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-sm">Câu #{q.question_id}</span>
-            <Badge tone={q.status === 'APPROVED' ? 'success' : q.status === 'REJECTED' ? 'danger' : 'muted'}>{q.status}</Badge>
+            <StatusBadge status={q.status} />
             {!reviewed && (
               <button className="btn-ghost !p-1 text-xs ml-auto" onClick={onEdit} title="Sửa câu hỏi">
                 <Pencil size={14} />
