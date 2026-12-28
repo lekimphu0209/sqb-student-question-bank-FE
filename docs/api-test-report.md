@@ -479,3 +479,12 @@ Mỗi loại chỉ gửi một lần, tệp dưới 15 KB. Thu hồi mất kho�
 | Trang đề xuất gọi API của giảng viên, sinh viên bị 403 | Sinh viên không gọi nữa |
 
 Ảnh đại diện đã tải lên từ trước vẫn giữ cỡ cũ cho tới khi đổi ảnh. Bộ kiểm thử thêm, sửa, xoá nay là 28/28, các bộ khác đạt hết.
+
+## Cảm xúc và bảng icon (28/12/2026, lần 13)
+
+- Nút Thích ở bài viết, phiên và câu hỏi luyện tập có thêm Yêu thích ❤️ và Ngạc nhiên 😮. Rê chuột, giữ tay hoặc phím mũi tên lên để chọn; bấm nhanh vẫn là Thích, bấm lại là gỡ.
+- Bảng icon tăng từ 24 lên 106, chia 4 nhóm, có mục dùng gần đây.
+- Danh sách bài chỉ trả về tổng số nên icon từng loại chỉ hiện sau khi chính mình thả cảm xúc.
+- Sửa thêm: bấm dồn nút Thích từng gửi nhiều yêu cầu, nay chỉ gửi một.
+
+**Kết quả trên máy chủ giả lập:** bộ mới 10/10, các bộ cũ 223/223. Chưa thả Yêu thích, Ngạc nhiên thật trên trang chính thức. Test script theo yêu cầu giảng viên: [test-script.md](test-script.md).

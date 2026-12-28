@@ -62,3 +62,30 @@ export function insertAtCursor(el: HTMLTextAreaElement | HTMLInputElement | null
   requestAnimationFrame(() => el.setSelectionRange(caret, caret))
   return current.slice(0, start) + insert + current.slice(end)
 }
+
+// Bảng chọn icon. Chỉ dùng icon đã có lâu để máy cũ cũng hiện được.
+const list = (s: string) => s.split(' ')
+export const EMOJI_GROUPS: { name: string; items: string[] }[] = [
+  { name: 'Mặt cười', items: list('😊 😂 😀 😄 😁 😆 😅 🤣 🙂 😉 😍 😘 😎 🤩 😋 😜 🤗 🤭 🤔 🤨 😐 😏 🙄 😬 😌 😴 😷 🤒 🤯 😮 😳 🥺 😢 😭 😤 😠 😡 😱 😰 😓') },
+  { name: 'Cử chỉ và trái tim', items: list('👍 👎 👌 ✌️ 🤞 🤟 👈 👉 👆 👇 👋 👏 🙌 🙏 💪 🤝 ❤️ 🧡 💛 💚 💙 💜 💔 💯') },
+  { name: 'Học tập', items: list('📚 📖 📝 ✏️ 📌 📎 📐 📊 📅 💡 🧠 🎓 🏫 💻 🔬 🔍 ⏰ ✅ ❌ ❓ ❗ 🏆 🥇 🎯') },
+  { name: 'Vui chơi', items: list('🔥 ⭐ ✨ 🎉 🎁 🎂 🎈 🎮 ⚽ 🎵 📷 ☕ 🍕 🍜 🌸 🌞 🌧️ 🚀') },
+]
+
+const RECENT_KEY = 'sqb-emoji-recent'
+export function recentEmojis(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]')
+    const known = new Set(EMOJI_GROUPS.flatMap((g) => g.items))
+    return Array.isArray(saved) ? saved.filter((x): x is string => known.has(x)).slice(0, 8) : []
+  } catch {
+    return []
+  }
+}
+export function rememberEmoji(emoji: string) {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify([emoji, ...recentEmojis().filter((x) => x !== emoji)].slice(0, 8)))
+  } catch {
+    // storage bị chặn -> không nhớ
+  }
+}

@@ -43,7 +43,7 @@ function VideoCard({ v }: { v: VideoPostItem }) {
 
       <div className="flex items-center justify-between text-xs text-textMuted">
         <span>
-          {v.react_count ?? 0} lượt thích · {v.comment_count ?? 0} bình luận
+          {v.react_count ?? 0} cảm xúc · {v.comment_count ?? 0} bình luận
           {formatDuration(video?.duration) && ` · ${formatDuration(video.duration)}`}
         </span>
         <Link to={`/posts/${v.post_id}`} className="text-primary hover:underline">

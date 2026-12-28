@@ -1,3 +1,4 @@
+import type { Reaction, ReactResult } from '@/lib/reactions'
 import { api, get, post, postOnce, postWithoutCookies, put, del, patch } from './client'
 import type {
   AuthUser,
@@ -178,8 +179,8 @@ export const commentApi = {
 }
 export const reactApi = {
   // POST /react là toggle: gửi reaction muốn đặt, gửi lại lần 2 để gỡ (backend tự xử lý)
-  toggle: (target_type: 'POST' | 'SESSION' | 'QUESTION', target_id: number, reaction_type: 'LIKE' = 'LIKE') =>
-    post<{ my_reaction: string | null; total_count: number; reaction_counts?: Record<string, number> }>('/react', { target_type, target_id, reaction_type }),
+  toggle: (target_type: 'POST' | 'SESSION' | 'QUESTION', target_id: number, reaction_type: Reaction) =>
+    post<ReactResult>('/react', { target_type, target_id, reaction_type }),
 }
 
 // ---- Question bank ----
@@ -380,8 +381,8 @@ export const practiceApi = {
   statistics: (question_id: number) => get<QuestionStats>(`/questions/${question_id}/statistics`),
   ratings: (question_id: number, after?: string | number | null, limit = 10) =>
     get<QuestionRatings>(`/questions/${question_id}/ratings`, { after, limit }),
-  reactQuestion: (question_id: number, reaction_type: 'LIKE' = 'LIKE') =>
-    post<{ my_reaction: string | null; total_count: number }>('/react', {
+  reactQuestion: (question_id: number, reaction_type: Reaction) =>
+    post<ReactResult>('/react', {
       target_type: 'QUESTION',
       target_id: question_id,
       reaction_type,

@@ -1,5 +1,7 @@
+import ReactionButton from '@/components/ReactionButton'
+import { toReaction, useReaction } from '@/lib/reactions'
 import { useEffect, useRef, useState } from 'react'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import UserLink from '@/components/UserLink'
 import { ArrowUp, BookOpenCheck, MessageCircle, Newspaper, ThumbsUp } from 'lucide-react'
@@ -61,37 +63,14 @@ function SessionFeedCard({ item }: { item: FeedItem }) {
   const postId = Number(item.target_id)
   const resolved = !c.status || c.status === 'RESOLVED' || c.post_type === 'QUESTION_APPROVED_NOTIFICATION'
   // Feed TRẢ reacted_by_me + my_reaction — khởi tạo đúng trạng thái đã like, sync khi feed refetch
-  const serverLiked = !!c.my_reaction || c.reacted_by_me === true
-  const serverCount = Number(c.react_count ?? 0)
-  const [liked, setLiked] = useState(serverLiked)
-  const [count, setCount] = useState(serverCount)
   const [commentsOpen, setCommentsOpen] = useState(false)
   const commentInputRef = useRef<HTMLInputElement | null>(null)
 
-  // Đồng bộ lại khi feed refetch (VD sau khi invalidate) — tránh ghi đè optimistic đang pending
-  useEffect(() => {
-    if (!like.isPending) {
-      setLiked(serverLiked)
-      setCount(serverCount)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverLiked, serverCount])
-
-  const like = useMutation({
-    mutationFn: () => reactApi.toggle('POST', postId, 'LIKE'),
-    onMutate: () => {
-      setLiked((v) => !v)
-      setCount((n) => n + (liked ? -1 : 1))
-    },
-    onError: () => {
-      setLiked(serverLiked)
-      setCount(serverCount)
-    },
-    onSuccess: (d) => {
-      setLiked(d.my_reaction != null)
-      setCount(d.total_count)
-    },
-  })
+  const { mine, count, icons, pending: reacting, react } = useReaction(
+    toReaction(c.my_reaction, c.reacted_by_me === true),
+    Number(c.react_count ?? 0),
+    (type) => reactApi.toggle('POST', postId, type),
+  )
 
   const cmtCount = Number(c.comment_count ?? 0)
   return (
@@ -121,7 +100,7 @@ function SessionFeedCard({ item }: { item: FeedItem }) {
       {/* Hàng số đếm giống PostCard */}
       {(count > 0 || cmtCount > 0) && (
         <div className="flex items-center text-sm text-textMuted">
-          {count > 0 && <span>{count} lượt thích</span>}
+          {count > 0 && <span>{icons.length > 0 && <span aria-hidden className="mr-1">{icons.join('')}</span>}{count} cảm xúc</span>}
           {cmtCount > 0 && <span className="ml-auto">{cmtCount} bình luận</span>}
         </div>
       )}
@@ -129,14 +108,7 @@ function SessionFeedCard({ item }: { item: FeedItem }) {
       {/* Action bar full-width giống PostCard */}
       <footer className="border-t border-border pt-1">
         <div className={`grid ${resolved ? 'grid-cols-3' : 'grid-cols-2'} gap-1`}>
-          <button
-            className={`flex items-center justify-center gap-1.5 h-8 rounded-md text-[15px] font-semibold transition-colors duration-150 hover:bg-hoverBg ${liked ? 'text-like' : 'text-textMuted'}`}
-            onClick={() => like.mutate()}
-            disabled={like.isPending}
-          >
-            <ThumbsUp size={18} className={liked ? 'fill-current' : ''} />
-            Thích
-          </button>
+          <ReactionButton mine={mine} onReact={react} pending={reacting} className="w-full flex items-center justify-center gap-1.5 h-8 rounded-md text-[15px] font-semibold transition-colors duration-150 hover:bg-hoverBg" />
           <button
             className={`flex items-center justify-center gap-1.5 h-8 rounded-md text-[15px] font-semibold transition-colors duration-150 hover:bg-hoverBg ${commentsOpen ? 'text-primary' : 'text-textMuted'}`}
             onClick={() => {
@@ -201,7 +173,7 @@ function ActivityFeedCard({ item }: { item: FeedItem }) {
       {c.title && <div className="font-semibold text-[15px]">{c.title}</div>}
       {c.description && <p className="text-sm text-textMuted">{c.description}</p>}
       {Number(c.react_count ?? 0) > 0 && (
-        <div className="border-t border-border pt-2 text-sm text-textMuted">{c.react_count} lượt thích</div>
+        <div className="border-t border-border pt-2 text-sm text-textMuted">{c.react_count} cảm xúc</div>
       )}
     </div>
   )

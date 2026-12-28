@@ -1,3 +1,5 @@
+import ReactionButton from '@/components/ReactionButton'
+import { REACTIONS, toReaction, useReaction } from '@/lib/reactions'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -7,7 +9,7 @@ import StarInput from '@/components/StarInput'
 import { toast } from '@/lib/toast'
 import CommentThread from '@/components/CommentThread'
 import { Badge, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo , resolveMediaUrl } from '@/components/ui'
-import { BarChart3, Check, CheckCircle2, FlagTriangleRight, MessageCircle, Star, ThumbsUp, XCircle } from 'lucide-react'
+import { BarChart3, Check, CheckCircle2, FlagTriangleRight, MessageCircle, Star, XCircle } from 'lucide-react'
 
 function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
   const qc = useQueryClient()
@@ -16,33 +18,20 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
   const [rating, setRating] = useState<number | null>(null)
   const [rateComment, setRateComment] = useState('')
   const [rated, setRated] = useState(q.my_interaction?.rated ?? false)
-  const [liked, setLiked] = useState(!!q.my_interaction?.my_reaction)
   const [reported, setReported] = useState(q.my_interaction?.reported ?? false)
-  const [likeCount, setLikeCount] = useState(q.react_count)
   const [statsOpen, setStatsOpen] = useState(false)
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [ratingsOpen, setRatingsOpen] = useState(false)
 
   const answered = q.my_interaction?.answered || !!result
 
-  // Like/unlike câu hỏi (POST /react target QUESTION)
-  const like = useMutation({
-    mutationFn: () => practiceApi.reactQuestion(q.question_id, 'LIKE'),
-    onMutate: () => {
-      setLiked(!liked)
-      setLikeCount((c) => c + (liked ? -1 : 1))
-    },
-    onSuccess: (d) => {
-      setLiked(d.my_reaction != null)
-      setLikeCount(d.total_count)
-      qc.invalidateQueries({ queryKey: ['practice', 'session'], refetchType: 'none' })
-    },
-    onError: (e: Error) => {
-      setLiked(liked)
-      setLikeCount((c) => c + (liked ? 1 : -1))
-      toast(e.message, 'error')
-    },
-  })
+  // Cảm xúc cho câu hỏi (POST /react target QUESTION)
+  const { mine, count: reactCount, pending: reacting, react } = useReaction(
+    toReaction(q.my_interaction?.my_reaction),
+    q.react_count,
+    (type) => practiceApi.reactQuestion(q.question_id, type),
+    () => qc.invalidateQueries({ queryKey: ['practice', 'session'], refetchType: 'none' }),
+  )
 
   // Thống kê câu hỏi sau khi đã trả lời (GET /questions/{id}/statistics)
   const stats = useQuery({
@@ -207,16 +196,9 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
       )}
 
       <div className="flex flex-wrap items-center gap-1 text-xs text-textMuted border-t border-border pt-2">
-        <button
-          className={`btn-ghost !px-2 !py-1 text-xs inline-flex items-center gap-1 ${liked ? 'text-primary' : ''}`}
-          onClick={() => like.mutate()}
-          disabled={like.isPending}
-          aria-label={`Thích, ${likeCount} lượt`}
-          aria-pressed={liked}
-        >
-          <ThumbsUp size={13} className={liked ? 'fill-current' : ''} />
-          {likeCount}
-        </button>
+        <ReactionButton mine={mine} onReact={react} pending={reacting} size={13} idleClass="" className="btn-ghost !px-2 !py-1 text-xs inline-flex items-center gap-1" ariaLabel={`${REACTIONS.find((r) => r.type === mine)?.label ?? 'Thích'}, ${reactCount} lượt`}>
+          {reactCount}
+        </ReactionButton>
         <button
           className="btn-ghost !px-2 !py-1 text-xs inline-flex items-center gap-1"
           onClick={() => setCommentsOpen((v) => !v)}

@@ -1,3 +1,5 @@
+import ReactionButton from '@/components/ReactionButton'
+import { toReaction, useReaction } from '@/lib/reactions'
 import { applyEmotes } from '@/lib/emote'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -13,7 +15,7 @@ import ReportModal from './ReportModal'
 import RichText from './RichText'
 import Lightbox from './Lightbox'
 import PostComments from './PostComments'
-import { FileText, Flag, ImagePlus, Link2, MessageCircle, MoreHorizontal, Pencil, StickyNote, ThumbsUp, Trash2, X } from 'lucide-react'
+import { FileText, Flag, ImagePlus, Link2, MessageCircle, MoreHorizontal, Pencil, StickyNote, Trash2, X } from 'lucide-react'
 import { toast } from '@/lib/toast'
 
 const COLLAPSE_CHARS = 300
@@ -44,8 +46,6 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
   const navigate = useNavigate()
   const onDetailPage = useLocation().pathname === `/posts/${post.post_id}`
   const [expanded, setExpanded] = useState(false)
-  const [liked, setLiked] = useState(post.reacted_by_me)
-  const [count, setCount] = useState(post.react_count)
   const [menuOpen, setMenuOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [editText, setEditText] = useState(post.content)
@@ -79,33 +79,16 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
     qc.invalidateQueries({ queryKey: ['post', post.post_id] })
   }
 
-  const like = useMutation({
-    mutationFn: () => reactApi.toggle('POST', post.post_id, 'LIKE'),
-    onMutate: () => {
-      setLiked(!liked)
-      setCount((c) => c + (liked ? -1 : 1))
-    },
-    onError: () => {
-      setLiked(liked)
-      setCount(post.react_count)
-    },
-    onSuccess: (d) => {
-      setLiked(d.my_reaction != null)
-      setCount(d.total_count)
+  const { mine, count, icons, pending: reacting, react } = useReaction(
+    toReaction(post.my_reaction, post.reacted_by_me),
+    post.react_count,
+    (type) => reactApi.toggle('POST', post.post_id, type),
+    () => {
       qc.invalidateQueries({ queryKey: ['post', post.post_id] })
-      // Trang cá nhân lấy bài từ danh sách khác: đánh dấu cũ để lần mở sau thấy đúng lượt thích
+      // Trang cá nhân lấy bài từ danh sách khác: đánh dấu cũ để lần mở sau thấy đúng cảm xúc
       qc.invalidateQueries({ queryKey: ['my-posts'], refetchType: 'none' })
     },
-  })
-
-  // Số liệu mới từ máy chủ (tải lại, thích ở trang khác) phải thay số đang hiện
-  const liking = like.isPending
-  useEffect(() => {
-    if (liking) return
-    setLiked(post.reacted_by_me)
-    setCount(post.react_count)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [post.reacted_by_me, post.react_count])
+  )
 
   const update = useMutation({
     mutationFn: async () => {
@@ -457,8 +440,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
         {/* Hàng đếm kiểu FB: icon like tròn xanh + số, bên phải số bình luận — chỉ hiện khi có */}
         {(count > 0 || post.comment_count > 0) && (
           <div className="flex items-center justify-between text-[13px] text-textMuted">
-            {/* Số lượt thích hiển thị bằng chữ — không dùng icon vì không có tương tác xem danh sách người react */}
-            <span>{count > 0 && `${count} lượt thích`}</span>
+            <span>{count > 0 && <>{icons.length > 0 && <span aria-hidden className="mr-1">{icons.join('')}</span>}{count} cảm xúc</>}</span>
             {post.comment_count > 0 && (
               <Link to={`/posts/${post.post_id}`} className="hover:underline">
                 {post.comment_count} bình luận
@@ -468,14 +450,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
         )}
         {/* Thanh hành động kiểu FB: Thích | Bình luận (không có Chia sẻ) */}
         <div className="grid grid-cols-2 border-t border-border -mx-4 -mb-3 px-4 pt-1 text-textMuted">
-          <button
-            className={`flex items-center justify-center gap-1.5 h-8 rounded-md text-[15px] font-semibold transition-colors duration-150 hover:bg-hoverBg ${liked ? 'text-like' : ''}`}
-            onClick={() => like.mutate()}
-            disabled={like.isPending}
-          >
-            <ThumbsUp size={18} key={String(liked)} className={liked ? 'fill-current animate-like-pop' : ''} />
-            Thích
-          </button>
+          <ReactionButton mine={mine} onReact={react} pending={reacting} idleClass="" className="w-full flex items-center justify-center gap-1.5 h-8 rounded-md text-[15px] font-semibold transition-colors duration-150 hover:bg-hoverBg" />
           {showComments ? (
             // Trong feed: nút Bình luận focus thẳng ô nhập inline — đúng hành vi Facebook, không nhảy trang
             <button

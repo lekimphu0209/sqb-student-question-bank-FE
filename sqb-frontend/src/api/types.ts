@@ -574,6 +574,7 @@ export interface SubmissionDetail {
   subject_code: string
   comment_count: number
   react_count: number
+  my_reaction?: string | null
   reviewed_by_lecturer: string
   reviewed_at: string
   created_at: string

@@ -1,7 +1,9 @@
+import ReactionButton from '@/components/ReactionButton'
+import { REACTIONS, toReaction, useReaction } from '@/lib/reactions'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, GraduationCap, MessageCircle, Pencil, ThumbsUp, Trash2 } from 'lucide-react'
+import { ArrowLeft, GraduationCap, MessageCircle, Pencil, Trash2 } from 'lucide-react'
 import { reactApi, submissionApi } from '@/api/endpoints'
 import CommentThread from '@/components/CommentThread'
 import { EmptyState, ErrorBox, Modal, OptionImage, resolveMediaUrl, Spinner, StatusBadge, timeAgo } from '@/components/ui'
@@ -41,32 +43,19 @@ export default function SubmissionDetailPage() {
   const [editTitle, setEditTitle] = useState('')
   const [editContent, setEditContent] = useState('')
   const [editSource, setEditSource] = useState('')
-  const [liked, setLiked] = useState(false)
-  const [likeCount, setLikeCount] = useState<number | null>(null)
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [editQs, setEditQs] = useState<UpdateQuestion[]>([])
   const [editErr, setEditErr] = useState<string | null>(null)
 
   const q = useQuery({ queryKey: ['submission', sessionId], queryFn: () => submissionApi.detail(sessionId) })
 
-  // Like/unlike phiên (POST /react target SESSION)
-  const like = useMutation({
-    mutationFn: () => reactApi.toggle('SESSION', Number(sessionId), 'LIKE'),
-    onMutate: () => {
-      setLiked(!liked)
-      setLikeCount((c) => (c ?? q.data?.react_count ?? 0) + (liked ? -1 : 1))
-    },
-    // API chi tiết không cho biết mình đã thích từ trước hay chưa, nên lấy theo kết quả thật
-    onSuccess: (d) => {
-      if (!d) return
-      setLiked(!!d.my_reaction)
-      setLikeCount(d.total_count)
-    },
-    onError: () => {
-      setLiked(liked)
-      setLikeCount((c) => (c ?? 0) + (liked ? 1 : -1))
-    },
-  })
+  // Cảm xúc cho phiên (POST /react target SESSION). API chi tiết có thể không cho biết mình đã thả gì từ trước,
+  // khi đó hiện theo kết quả máy chủ trả về sau lần bấm đầu.
+  const { mine, count: reactCount, pending: reacting, react } = useReaction(
+    toReaction(q.data?.my_reaction),
+    q.data?.react_count ?? 0,
+    (type) => reactApi.toggle('SESSION', Number(sessionId), type),
+  )
   // Sửa/rút hỏng thường do giảng viên vừa mở phiên: tải lại để thấy trạng thái mới
   function refreshAfterError(e: Error) {
     toast(e.message, 'error')
@@ -214,13 +203,9 @@ export default function SubmissionDetailPage() {
         {/* Action bar: chỉ phần tử tương tác — số câu hỏi chuyển xuống tiêu đề section,
             bỏ khối ListChecks không click được */}
         <div className="border-t border-border pt-1 flex items-center">
-          <button
-            className={`flex-1 flex items-center justify-center gap-1.5 h-9 rounded-md text-sm font-semibold transition-colors hover:bg-hoverBg ${liked ? 'text-like' : 'text-textMuted'}`}
-            onClick={() => like.mutate()}
-          >
-            <ThumbsUp size={16} className={liked ? 'fill-current' : ''} />
-            Thích{(likeCount ?? s.react_count) > 0 ? ` (${likeCount ?? s.react_count})` : ''}
-          </button>
+          <ReactionButton mine={mine} onReact={react} pending={reacting} size={16} wrapClass="flex-1" className="w-full flex items-center justify-center gap-1.5 h-9 rounded-md text-sm font-semibold transition-colors hover:bg-hoverBg">
+            {REACTIONS.find((r) => r.type === mine)?.label ?? 'Thích'}{reactCount > 0 ? ` (${reactCount})` : ''}
+          </ReactionButton>
           <button
             className={`flex-1 flex items-center justify-center gap-1.5 h-9 rounded-md text-sm font-semibold transition-colors hover:bg-hoverBg ${commentsOpen ? 'text-primary' : 'text-textMuted'}`}
             onClick={() => setCommentsOpen((v) => !v)}

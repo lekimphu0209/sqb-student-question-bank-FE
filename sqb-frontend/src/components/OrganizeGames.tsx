@@ -136,7 +136,7 @@ export default function OrganizeGames() {
         <div key={p.post_id} className="card space-y-2">
           <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]"><RichText text={p.content} /></p>
           <div className="flex flex-wrap items-center gap-3 text-xs text-textMuted">
-            <span>{timeAgo(p.created_at)} · {p.react_count} thích · {p.comment_count} bình luận</span>
+            <span>{timeAgo(p.created_at)} · {p.react_count} cảm xúc · {p.comment_count} bình luận</span>
             <Link className="btn-ghost ml-auto" to={`/posts/${p.post_id}`}>Xem bài</Link>
             <button className="btn-ghost text-danger" onClick={() => setEnding(p.post_id)}>Gỡ lời mời</button>
           </div>

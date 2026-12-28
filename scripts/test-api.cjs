@@ -95,6 +95,8 @@ function commonTests(as) {
     T(bad, 'Người dùng không tồn tại', 'GET', `/users/${NONE}`, [404], { as }),
     T(bad, 'ID bài viết là chữ', 'GET', '/posts/abc', [400, 404], { as }),
     T(bad, 'Đăng bài thiếu visibility', 'POST', '/posts', [400], { as, body: { content: 'Kiểm thử thiếu trường' } }),
+    T(bad, 'Thả cảm xúc loại không hỗ trợ (HAHA)', 'POST', '/react', [400], { as, body: { target_type: 'POST', target_id: NONE, reaction_type: 'HAHA' } }),
+    T(bad, 'Thả cảm xúc vào bài không tồn tại', 'POST', '/react', [404], { as, body: { target_type: 'POST', target_id: NONE, reaction_type: 'LOVE' } }),
     T(bad, 'Đề xuất phiên không có câu hỏi', 'POST', '/sessions/propose', [400, 403], { as, body: { title: '', questions: [] } }),
     T(bad, 'Chấm câu hỏi vượt thang (9)', 'POST', `/questions/${NONE}/rate`, [400], { as, body: { rating: 9 } }),
     T(bad, 'Chấm câu hỏi điểm âm', 'POST', `/questions/${NONE}/rate`, [400], { as, body: { rating: -1 } }),
