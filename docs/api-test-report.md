@@ -245,3 +245,29 @@ Các nút chat, biểu mẫu mới của sinh viên và phần giảng viên m�
 | Sửa phiên không xoá được lời giải thích | Gửi chuỗi rỗng khi người dùng xoá |
 
 **Chưa kiểm trên máy chủ thật:** các lỗi ở bảng trên, vì phiên đăng nhập kiểm thử đã hết hạn. Câu trùng và báo lỗi dùng chung thành phần hiện ảnh nhưng chưa có ca kiểm riêng.
+
+## Kiểm thử icon và giao diện (28/12/2026, lần 6)
+
+**Cách làm:** mở 34 trang của 3 vai trò trên backend giả lập, ở máy tính (1366 px) và điện thoại (390 px), chế độ sáng và tối (136 lượt mở trang). Script đo từng icon và chữ, sau đó xem lại bằng ảnh chụp.
+
+| Phần | Kết quả |
+|---|---|
+| Icon | 2.838 icon, không có icon trống, méo hay mờ (tương phản dưới 3:1) |
+| Icon thông báo, chọn tệp, ảnh chat hỏng, thiết bị | 7/7 |
+| Luồng chính | 20/20 |
+| Ca kiểm các lỗi lần 5 | 21/21 |
+| Bấm lại toàn bộ nút | 1.156 lượt, không có lỗi JavaScript hay trang sập |
+
+| Vấn đề | Cách sửa |
+|---|---|
+| Chuông và trang Thông báo dùng hai bộ icon khác nhau; nhiều loại hiện dấu hỏi | Một bộ dùng chung, đủ 13 loại của backend |
+| Chế độ tối: chữ trên nút xanh, nút đỏ, nhãn khó đọc | Chỉnh bảng màu chung, tách màu nền đặc và màu chữ |
+| Một số màu tối chạy theo cài đặt của máy thay vì nút sáng/tối trong app | Đặt chế độ tối của Tailwind theo app |
+| Điện thoại: tên đề thi bị cắt, đầu trang chi tiết phiên bị bóp, mã lớp bị ngắt dòng | Xếp lại theo chiều dọc |
+| Nút chọn tệp hiện tiếng Anh | Nút "Chọn tệp" có icon và tên tệp |
+| Ảnh hỏng trong chat hiện ô vỡ | Hiện icon và "Không tải được ảnh" |
+| Trang Thiết bị hiện mã IOS, DESKTOP | Tên tiếng Việt kèm icon |
+| Sao, nút sửa câu, nút tuỳ chọn tin nhắn quá nhỏ | Phóng lên 32 px |
+| Giá cũ dính vào giá mới ở Cửa hàng | Thêm khoảng cách |
+
+**Còn lại:** nhãn lọc "Tất cả" đang chọn ở Cửa hàng có tương phản 3,8:1, dưới mức khuyến nghị 4,5:1. Script chỉ báo chữ dưới 4:1. Chưa kiểm bằng tài khoản thật.
