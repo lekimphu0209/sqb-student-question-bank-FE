@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { reviewApi } from '@/api/endpoints'
 import { toast } from '@/lib/toast'
-import { CardSkeleton, ErrorBox, Modal } from '@/components/ui'
+import { CardSkeleton, ErrorBox, Modal, OptionImage } from '@/components/ui'
 
 // So sánh câu đang duyệt với các câu trùng trong ngân hàng và xử lý câu cũ bị sai đáp án
 export default function DuplicateMatches({ sessionId, questionId, onClose }: { sessionId: number; questionId: number | null; onClose: () => void }) {
@@ -29,7 +29,7 @@ export default function DuplicateMatches({ sessionId, questionId, onClose }: { s
           <div key={m.question_id} className="rounded-lg border border-border p-3 space-y-2 text-sm">
             <p className="whitespace-pre-wrap [overflow-wrap:anywhere]"><b>#{m.question_id}</b> {m.content}</p>
             {m.options?.map((o) => (
-              <div key={o.key} className={`rounded px-2 py-1 ${o.is_correct ? 'bg-success/10 text-success font-medium' : 'bg-bg'}`}><b>{o.key}.</b> {o.text}</div>
+              <div key={o.key} className={`rounded px-2 py-1 ${o.is_correct ? 'bg-success/10 text-success font-medium' : 'bg-bg'}`}><b>{o.key}.</b> {o.text}<OptionImage option={o} /></div>
             ))}
             {m.explanation && <p className="text-xs text-textMuted">Giải thích: {m.explanation}</p>}
             {m.withdrawn ? (

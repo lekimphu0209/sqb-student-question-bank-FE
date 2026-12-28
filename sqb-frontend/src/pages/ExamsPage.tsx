@@ -4,7 +4,7 @@ import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Database, Eye, FileSpreadsheet, FileText, Plus } from 'lucide-react'
 import { examApi, subjectApi } from '@/api/endpoints'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
-import { Badge, CardSkeleton, downloadFileUrl, EmptyState, ErrorBox, Modal, Spinner, timeAgo } from '@/components/ui'
+import { Badge, CardSkeleton, downloadFileUrl, EmptyState, ErrorBox, Modal, Spinner, timeAgo, OptionImage, resolveMediaUrl } from '@/components/ui'
 import { toast } from '@/lib/toast'
 
 // Modal xem chi tiết đề thi (GET /lecturer/exams/{id})
@@ -28,13 +28,16 @@ function ExamDetailModal({ examId, onClose }: { examId: number | null; onClose: 
                   <span className="text-textMuted shrink-0">{i + 1}.</span>
                   <span>{item.content}</span>
                 </div>
+                {item.image_urls?.map((u, j) => (
+                  <img key={j} src={resolveMediaUrl(u) ?? ''} alt="" className="ml-6 max-h-48 max-w-full rounded" />
+                ))}
                 <ul className="pl-6 space-y-1">
                   {item.options.map((o) => (
                     <li key={o.key} className={`flex items-start gap-1.5 ${o.is_correct ? 'font-semibold text-success' : ''}`}>
                       {o.is_correct && <CheckCircle2 size={14} className="mt-0.5 shrink-0" />}
                       <span>
                         {o.key}. {o.text}
-                        {o.media_url && <img src={o.media_url} alt="" className="mt-1 max-h-24 rounded" />}
+                        <OptionImage option={o} />
                       </span>
                     </li>
                   ))}

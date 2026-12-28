@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { searchApi } from '@/api/endpoints'
 import type { SearchResultItem, SearchType } from '@/api/types'
-import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, Tabs, timeAgo, StatusBadge, difficultyLabel, PageHeader } from '@/components/ui'
+import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, Tabs, timeAgo, StatusBadge, difficultyLabel, PageHeader, ROLE_LABELS } from '@/components/ui'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { MessageCircle, Star, ThumbsUp, X } from 'lucide-react'
 
@@ -24,7 +24,7 @@ function ResultCard({ item }: { item: SearchResultItem }) {
         <div className="min-w-0">
           <div className="font-semibold truncate">{u.full_name}</div>
           <div className="text-xs text-textMuted">
-            {u.role} · {u.student_lecturer_code} {u.major && `· ${u.major}`}
+            {[ROLE_LABELS[u.role] ?? u.role, u.student_lecturer_code, u.major].filter(Boolean).join(' · ')}
           </div>
         </div>
       </Link>
@@ -57,7 +57,7 @@ function ResultCard({ item }: { item: SearchResultItem }) {
         </div>
         <p className="text-sm line-clamp-3">{q.content}</p>
         <div className="text-xs text-textMuted flex items-center gap-3">
-          <span className="inline-flex items-center gap-1"><Star size={12} />{q.avg_rating?.toFixed(1)} ({q.rating_count})</span>
+          <span className="inline-flex items-center gap-1"><Star size={12} />{q.rating_count && q.avg_rating != null ? `${q.avg_rating.toFixed(1)} (${q.rating_count})` : 'Chưa có đánh giá'}</span>
           <span className="inline-flex items-center gap-1"><ThumbsUp size={12} />{q.react_count}</span>
         </div>
       </Link>

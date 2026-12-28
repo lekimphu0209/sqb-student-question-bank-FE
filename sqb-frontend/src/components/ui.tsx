@@ -442,6 +442,14 @@ export function statusLabel(status?: string | null): string {
   return SESSION_STATUS_LABELS[status] ?? status
 }
 
+export const ROLE_LABELS: Record<string, string> = { STUDENT: 'Sinh viên', LECTURER: 'Giảng viên', ADMIN: 'Quản trị viên' }
+
+// Ảnh minh hoạ của một phương án trả lời, nếu có
+export function OptionImage({ option }: { option: { key: string; media_url?: string | null } }) {
+  const src = resolveMediaUrl(option.media_url)
+  return src ? <img src={src} alt={`Ảnh phương án ${option.key}`} className="mt-1 max-h-32 max-w-full rounded" /> : null
+}
+
 export function StatusBadge({ status }: { status?: string | null }) {
   if (!status) return null
   const tone = status === 'APPROVED' || status === 'RESOLVED' ? 'success' : status === 'REJECTED' ? 'danger' : status === 'PENDING' || status === 'IN_REVIEW' || status === 'REVIEWING' ? 'muted' : 'primary'

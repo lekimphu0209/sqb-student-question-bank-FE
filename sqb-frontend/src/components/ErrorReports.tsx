@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { gameApi } from '@/api/endpoints'
 import type { ReportStatus } from '@/api/types'
-import { Badge, CardSkeleton, EmptyState, ErrorBox, Modal, timeAgo } from '@/components/ui'
+import { Badge, CardSkeleton, EmptyState, ErrorBox, Modal, timeAgo, OptionImage } from '@/components/ui'
 import { toast } from '@/lib/toast'
 
 const LABEL: Record<ReportStatus, string> = { PENDING: 'Chờ xử lý', CONFIRMED: 'Đã xác nhận', REJECTED: 'Đã bác bỏ' }
@@ -33,6 +33,7 @@ function ReportModal({ id, onClose }: { id: number; onClose: () => void }) {
             {q.data.options?.map((o) => (
               <li key={o.key} className={`text-sm rounded px-2 py-1 ${o.is_correct ? 'bg-success/10 text-success font-medium' : 'bg-bg'}`}>
                 <b>{o.key}.</b> {o.text}
+                <OptionImage option={o} />
               </li>
             ))}
           </ul>

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, GraduationCap, MessageCircle, Pencil, ThumbsUp, Trash2 } from 'lucide-react'
 import { reactApi, submissionApi } from '@/api/endpoints'
 import CommentThread from '@/components/CommentThread'
-import { EmptyState, ErrorBox, Modal, resolveMediaUrl, Spinner, StatusBadge, timeAgo } from '@/components/ui'
+import { EmptyState, ErrorBox, Modal, OptionImage, resolveMediaUrl, Spinner, StatusBadge, timeAgo } from '@/components/ui'
 import { toast } from '@/lib/toast'
 import type { UpdateQuestion } from '@/api/types'
 
@@ -78,11 +78,13 @@ export default function SubmissionDetailPage() {
         questions: editQs.map((x) => ({
           question_id: x.question_id,
           content: x.content.trim(),
+          media_urls: x.media_urls,
           options: x.options
             .filter((o) => o.text.trim() || o.media_url)
             // Gửi lại ảnh của phương án, nếu không backend thay cả danh sách và ảnh bị mất
             .map((o, oi) => ({ key: EDIT_KEYS[oi], text: o.text.trim(), is_correct: o.is_correct, media_id: o.media_id ?? undefined, media_url: o.media_url ?? undefined })),
-          explanation: x.explanation?.trim() || undefined,
+          // Câu đã có: gửi chuỗi rỗng để xoá được lời giải thích cũ
+          explanation: x.explanation?.trim() || (x.question_id ? '' : undefined),
           source: x.source,
           confidence: x.confidence,
         })),
@@ -122,6 +124,7 @@ export default function SubmissionDetailPage() {
       (s.questions ?? []).map((x) => ({
         question_id: x.question_id,
         content: x.content,
+        media_urls: x.image_urls?.length ? x.image_urls : undefined,
         options: x.options.map((o) => ({ key: o.key, text: o.text ?? '', is_correct: !!o.is_correct, media_id: o.media_id, media_url: o.media_url })),
         explanation: x.explanation ?? '',
         source: x.source ?? 'HOMO_SAPIENS',
@@ -252,7 +255,7 @@ export default function SubmissionDetailPage() {
                 >
                   {o.key}
                 </span>
-                <span className="min-w-0">{o.text}</span>
+                <span className="min-w-0">{o.text}<OptionImage option={o} /></span>
                 {o.is_correct && <span className="ml-auto shrink-0 text-[11px] font-semibold text-success">Đáp án</span>}
               </div>
             ))}
@@ -320,7 +323,7 @@ export default function SubmissionDetailPage() {
                   placeholder="Nội dung câu hỏi"
                 />
                 {qu.options.map((o, oi) => (
-                  <div key={oi} className="flex items-center gap-2">
+                  <div key={oi} className="flex flex-wrap items-center gap-2">
                     <input
                       type="radio"
                       name={`edit-correct-${qi}`}
@@ -329,7 +332,7 @@ export default function SubmissionDetailPage() {
                       title="Đáp án đúng"
                     />
                     <input
-                      className="input !py-1 text-sm"
+                      className="input !py-1 text-sm flex-1 min-w-0"
                       placeholder={`Phương án ${EDIT_KEYS[oi]}`}
                       value={o.text}
                       onChange={(e) =>
@@ -344,6 +347,7 @@ export default function SubmissionDetailPage() {
                         Xoá
                       </button>
                     )}
+                    {o.media_url && <div className="w-full pl-6"><OptionImage option={o} /></div>}
                   </div>
                 ))}
                 {qu.options.length < EDIT_KEYS.length && (
@@ -381,7 +385,7 @@ export default function SubmissionDetailPage() {
                       value={qu.confidence ?? 2}
                       onChange={(e) => patchQ(qi, { confidence: Number(e.target.value) })}
                     >
-                      {[0, 1, 2, 3, 4].map((v) => (
+                      {[...new Set([0, 1, 2, 3, 4, qu.confidence ?? 2])].sort((a, b) => a - b).map((v) => (
                         <option key={v} value={v}>
                           {v}
                         </option>

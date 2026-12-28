@@ -186,6 +186,7 @@ export interface ProposeQuestion {
 export interface UpdateQuestion {
   question_id?: number
   content: string
+  media_urls?: string[]
   options: QuestionOption[]
   explanation?: string
   source?: 'LLM' | 'HOMO_SAPIENS'

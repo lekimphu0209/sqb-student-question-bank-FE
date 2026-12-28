@@ -8,7 +8,7 @@ import { useAuthStore } from '@/store/auth'
 import { COMMENT_MAX, loadGrades, saveGrades, type Grade, type Grades } from '@/lib/grades'
 import { toast } from '@/lib/toast'
 import type { AiRefineResult, Difficulty, PracticeOption, PracticeQuestion, ReviewQuestion } from '@/api/types'
-import { CardSkeleton, difficultyLabel, EmptyState, ErrorBox, Modal, resolveMediaUrl, StatusBadge } from '@/components/ui'
+import { CardSkeleton, difficultyLabel, EmptyState, ErrorBox, Modal, resolveMediaUrl, StatusBadge, OptionImage } from '@/components/ui'
 import { ArrowLeft, Award, Check, Pencil, Sparkles, X } from 'lucide-react'
 
 // Backend trả refined dạng object tự do (openapi: {}) — bóc phòng thủ, thiếu field thì bỏ qua thay vì crash
@@ -200,7 +200,7 @@ function EditQuestionModal({
           <label className="label">Đáp án (chọn đáp án đúng)</label>
           <div className="space-y-2">
             {opts.map((o, i) => (
-              <div key={o.key} className="flex items-center gap-2">
+              <div key={o.key} className="flex flex-wrap items-center gap-2">
                 <input
                   type="radio"
                   name="correct"
@@ -210,10 +210,11 @@ function EditQuestionModal({
                 />
                 <span className="font-semibold text-sm w-4">{o.key}.</span>
                 <input
-                  className="input !py-1.5 text-sm"
-                  value={o.text}
+                  className="input !py-1.5 text-sm flex-1 min-w-0" aria-label={`Phương án ${o.key}`}
+                  value={o.text ?? ''}
                   onChange={(e) => setOpts((s) => s.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
                 />
+                {o.media_url && <div className="w-full pl-12"><OptionImage option={o} /></div>}
               </div>
             ))}
           </div>
@@ -237,7 +238,7 @@ function EditQuestionModal({
           <button className="btn-ghost" onClick={onClose}>
             Huỷ
           </button>
-          <button className="btn-primary" disabled={!content.trim() || opts.some((o) => !o.text.trim()) || !opts.some((o) => o.is_correct) || save.isPending} onClick={() => save.mutate()}>
+          <button className="btn-primary" disabled={!content.trim() || opts.some((o) => !o.text?.trim() && !o.media_url) || !opts.some((o) => o.is_correct) || save.isPending} onClick={() => save.mutate()}>
             {save.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
           </button>
         </div>
@@ -307,6 +308,7 @@ function QuestionReviewCard({
                 className={`text-sm rounded px-2 py-1 ${o.is_correct ? 'bg-success/10 text-success font-medium' : 'bg-bg'}`}
               >
                 <b>{o.key}.</b> {o.text} {o.is_correct && <span className="ml-1 text-[11px] font-semibold uppercase">· Đáp án</span>}
+                <OptionImage option={o} />
               </div>
             ))}
           </div>

@@ -7,7 +7,7 @@ import { useAuthStore } from '@/store/auth'
 import PostCard from '@/components/PostCard'
 import PostComposer from '@/components/PostComposer'
 import ReportModal from '@/components/ReportModal'
-import { Avatar, EmptyState, ErrorBox, Modal, Spinner, timeAgo , resolveMediaUrl } from '@/components/ui'
+import { Avatar, EmptyState, ErrorBox, Modal, Spinner, timeAgo , resolveMediaUrl, ROLE_LABELS } from '@/components/ui'
 import { openDirectChat } from '@/lib/directChat'
 import { uploadImages } from '@/lib/upload'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
@@ -351,7 +351,7 @@ export default function ProfilePage() {
                 )}
               </p>
               <p className="text-sm text-textMuted">
-                {{ STUDENT: 'Sinh viên', LECTURER: 'Giảng viên', ADMIN: 'Quản trị viên' }[p.role as string] ?? p.role} · {p.student_lecturer_code}
+                {ROLE_LABELS[p.role as string] ?? p.role} · {p.student_lecturer_code}
                 {p.school_faculty ? ` · ${p.school_faculty}` : ''}
               </p>
             </div>
