@@ -487,4 +487,4 @@ Mỗi loại chỉ gửi một lần, tệp dưới 15 KB. Thu hồi mất kho�
 - Danh sách bài chỉ trả về tổng số nên icon từng loại chỉ hiện sau khi chính mình thả cảm xúc.
 - Sửa thêm: bấm dồn nút Thích từng gửi nhiều yêu cầu, nay chỉ gửi một.
 
-**Kết quả trên máy chủ giả lập:** bộ mới 10/10, các bộ cũ 223/223. Chưa thả Yêu thích, Ngạc nhiên thật trên trang chính thức. Test script theo yêu cầu giảng viên: [test-script.md](test-script.md).
+**Kết quả trên máy chủ giả lập:** bộ mới 10/10, các bộ cũ 233/233. Chưa thả Yêu thích, Ngạc nhiên thật trên trang chính thức. Test script theo yêu cầu giảng viên: [test-script.md](test-script.md).
