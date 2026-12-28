@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { pushApi } from '@/api/endpoints'
 import type { PushSettings } from '@/api/types'
@@ -13,6 +13,14 @@ const CATEGORY_LABELS: Record<string, string> = {
   GAME: 'Minigame & BXH',
   SYSTEM: 'Hệ thống',
 }
+
+// Bật nhóm SOCIAL thôi chưa đủ: từng mục dưới đây có công tắc riêng ở backend
+const SOCIAL_ITEMS = [
+  ['comments', 'Bình luận bài viết của bạn'],
+  ['replies', 'Trả lời bình luận của bạn'],
+  ['invitations', 'Lời mời kết bạn'],
+  ['acceptances', 'Lời mời kết bạn được chấp nhận'],
+] as const
 
 export default function PushSettingsPage() {
   const qc = useQueryClient()
@@ -59,17 +67,30 @@ export default function PushSettingsPage() {
           <h3 className="font-semibold text-sm mb-2">Loại thông báo</h3>
           <div className="space-y-2">
             {Object.entries(form.categories ?? {}).map(([key, val]) => (
-              <label key={key} className="flex items-center justify-between text-sm">
-                <span>{val.description || CATEGORY_LABELS[key] || key}</span>
-                <input
-                  type="checkbox"
-                  className="w-4 h-4 accent-primary"
-                  checked={val.enabled}
-                  onChange={(e) =>
-                    patch({ categories: { ...form.categories, [key]: { ...val, enabled: e.target.checked } } })
-                  }
-                />
-              </label>
+              <Fragment key={key}>
+                <label className="flex items-center justify-between text-sm">
+                  <span>{val.description || CATEGORY_LABELS[key] || key}</span>
+                  <input
+                    type="checkbox"
+                    className="w-4 h-4 accent-primary"
+                    checked={val.enabled}
+                    onChange={(e) =>
+                      patch({ categories: { ...form.categories, [key]: { ...val, enabled: e.target.checked } } })
+                    }
+                  />
+                </label>
+                {key === 'SOCIAL' && val.enabled && SOCIAL_ITEMS.map(([item, label]) => form[item] !== undefined && (
+                  <label key={item} className="flex items-center justify-between text-sm pl-4 text-textMuted">
+                    <span>{label}</span>
+                    <input
+                      type="checkbox"
+                      className="w-4 h-4 accent-primary"
+                      checked={form[item]}
+                      onChange={(e) => patch({ [item]: e.target.checked })}
+                    />
+                  </label>
+                ))}
+              </Fragment>
             ))}
           </div>
         </div>

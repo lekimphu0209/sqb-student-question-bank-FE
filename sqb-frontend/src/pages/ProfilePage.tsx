@@ -245,11 +245,11 @@ function EditProfileModal({ profile, open, onClose }: { profile: Profile; open: 
         <input ref={coverRef} type="file" accept="image/*" hidden onChange={(e) => pick(e, setCoverFile)} />
         <div>
           <label className="label" htmlFor="profile-page-1">Họ tên *</label>
-          <input id="profile-page-1" className="input" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+          <input id="profile-page-1" className="input" maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} />
         </div>
         <div>
           <label className="label" htmlFor="profile-page-2">Giới thiệu</label>
-          <textarea id="profile-page-2" className="input" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Vài dòng về bạn..." />
+          <textarea id="profile-page-2" className="input" rows={3} maxLength={500} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Vài dòng về bạn..." />
         </div>
         {error && <p className="error-text">{error}</p>}
         <div className="flex justify-end gap-2">

@@ -848,6 +848,11 @@ export interface QuietHours {
 
 export interface PushSettings {
   push_enabled: boolean
+  // Bốn mục nhỏ của nhóm SOCIAL
+  comments?: boolean
+  replies?: boolean
+  invitations?: boolean
+  acceptances?: boolean
   categories: Record<string, { enabled: boolean; description: string }>
   quiet_hours: QuietHours
   sound_enabled: boolean
