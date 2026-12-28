@@ -28,7 +28,7 @@ export default function OfflineBanner() {
 
   if (!online) {
     return (
-      <div role="alert" className="sticky top-14 z-30 bg-danger text-white text-sm font-medium text-center py-2 px-4 flex items-center justify-center gap-2 animate-fade-in">
+      <div role="alert" className="sticky top-14 z-30 bg-dangerSolid text-white text-sm font-medium text-center py-2 px-4 flex items-center justify-center gap-2 animate-fade-in">
         <WifiOff size={16} /> Mất kết nối mạng — kiểm tra Wi-Fi/3G của bạn
       </div>
     )

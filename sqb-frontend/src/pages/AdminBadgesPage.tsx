@@ -233,7 +233,7 @@ function AccountsDialog({ badge, startRevoke, onClose }: { badge: AdminBadge; st
       {picked.size >= MAX_PICK && <p className="text-xs text-textMuted">Mỗi lần chọn tối đa {MAX_PICK} người.</p>}
       {run.isError && <p className="error-text" role="alert">{run.error.message}</p>}
       <button
-        className={`w-full ${revoking ? 'btn bg-danger text-white hover:opacity-90' : 'btn-primary'}`}
+        className={`w-full ${revoking ? 'btn bg-dangerSolid text-white hover:opacity-90' : 'btn-primary'}`}
         disabled={!ids.length || run.isPending}
         onClick={() => (revoking ? setConfirming(true) : run.mutate())}
       >

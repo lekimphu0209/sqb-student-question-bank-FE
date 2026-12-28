@@ -408,7 +408,7 @@ export default function ProfilePage() {
                       {b.icon_url ? (
                         <img src={resolveMediaUrl(b.icon_url) ?? ''} alt="" className="w-12 h-12 mx-auto object-contain" />
                       ) : (
-                        <Award size={42} className="mx-auto text-warning" />
+                        <Award size={42} className="mx-auto text-warningText" />
                       )}
                       <div className="text-[11px] font-medium mt-1 truncate">{b.name}</div>
                     </div>
@@ -462,7 +462,7 @@ export default function ProfilePage() {
                     {b.icon_url ? (
                       <img src={resolveMediaUrl(b.icon_url) ?? ''} alt="" className="w-7 h-7 object-contain" />
                     ) : (
-                      <Award size={22} className="text-warning" />
+                      <Award size={22} className="text-warningText" />
                     )}
                     <div>
                       <div className="text-xs font-semibold">{b.name}</div>

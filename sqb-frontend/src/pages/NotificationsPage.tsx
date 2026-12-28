@@ -4,20 +4,8 @@ import { notiApi } from '@/api/endpoints'
 import type { NotificationItem } from '@/api/types'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo, PageHeader } from '@/components/ui'
-import {
-  AlertTriangle, BarChart3, Bell, BellOff, CheckCircle2, Medal, MessageCircle, Trophy, UserPlus,
-  type LucideIcon,
-} from 'lucide-react'
-
-const ICONS: Record<string, LucideIcon> = {
-  FRIEND_REQUEST: UserPlus,
-  NEW_COMMENT: MessageCircle,
-  QUESTION_APPROVED: CheckCircle2,
-  EARNED_BADGE: Medal,
-  QUESTION_ERROR_PENALTY: AlertTriangle,
-  GAME5_SEMESTER_RECAP: BarChart3,
-  LEADERBOARD_HONOR: Trophy,
-}
+import { BellOff } from 'lucide-react'
+import NotificationIcon from '@/components/NotificationIcon'
 
 export default function NotificationsPage() {
   const navigate = useNavigate()
@@ -77,23 +65,8 @@ export default function NotificationsPage() {
             className={`w-full text-left flex gap-3 items-start px-4 sm:px-5 py-3.5 transition-colors hover:bg-hoverBg ${!n.read_at ? 'bg-primary/5' : ''}`}
           >
             <div className="relative shrink-0">
-              {(() => {
-                const Icon = ICONS[n.type] ?? Bell
-                return (
-                  <>
-                    {n.actor?.avatar_url ? (
-                      <Avatar src={n.actor.avatar_url} name={n.actor.full_name} />
-                    ) : (
-                      <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center">
-                        <Icon size={18} />
-                      </div>
-                    )}
-                    <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-surface border border-border text-textMuted flex items-center justify-center">
-                      <Icon size={12} />
-                    </span>
-                  </>
-                )
-              })()}
+              <Avatar src={n.actor?.avatar_url} name={n.actor?.full_name ?? 'SQB'} />
+              <NotificationIcon type={n.type} />
             </div>
             <div className="flex-1 min-w-0">
               <div className="text-sm font-semibold">{n.title}</div>

@@ -11,7 +11,7 @@ import OrganizeGames from '@/components/OrganizeGames'
 import ErrorReports from '@/components/ErrorReports'
 
 // Màu huy chương top 1-3 (vàng/bạc/đồng) — hex trung tính, không đụng token theme
-const MEDAL_CLASS = ['text-[#C9971C]', 'text-[#8492A3]', 'text-[#A8683A]']
+const MEDAL_CLASS = ['text-[#B07F0F]', 'text-[#8492A3]', 'text-[#A8683A]']
 
 const LECTURER_TABS = [
   { key: 'organize', label: 'Tổ chức minigame' },

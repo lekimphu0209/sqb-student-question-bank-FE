@@ -275,7 +275,7 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
           {ratings.data?.items.map((r, i) => (
             <div key={i} className="border-b border-border last:border-0 pb-2 last:pb-0">
               <div className="flex items-center gap-2 text-xs">
-                <span className="inline-flex items-center gap-0.5 text-warning font-semibold">
+                <span className="inline-flex items-center gap-0.5 text-warningText font-semibold">
                   <Star size={12} className="fill-current" /> {r.rating + 1}/5
                 </span>
                 {r.is_error && (

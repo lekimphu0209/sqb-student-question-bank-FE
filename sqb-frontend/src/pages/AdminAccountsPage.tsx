@@ -1,3 +1,4 @@
+import FilePicker from '@/components/FilePicker'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { adminAccountApi } from '@/api/endpoints'
@@ -219,7 +220,7 @@ function BulkForm() {
         <textarea className="input min-h-[140px] font-mono !text-xs" wrap="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
       <label className="block"><span className="label">Hoặc chọn tệp CSV</span>
-        <input type="file" accept=".csv,.txt,.tsv" className="text-sm max-w-full" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
+        <FilePicker accept=".csv,.txt,.tsv" fileName={null} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
       </label>
       {fileError && <p className="error-text" role="alert">{fileError}</p>}
       {rows.length > 0 && (

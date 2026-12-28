@@ -1,3 +1,4 @@
+import FilePicker from '@/components/FilePicker'
 import { useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { adminClassApi, classApi, subjectApi } from '@/api/endpoints'
@@ -70,7 +71,7 @@ function ImportClass() {
         <p className="text-sm text-textMuted mt-1">Hệ thống đọc mã lớp, mã môn và danh sách sinh viên từ bảng điểm danh, tự tạo tài khoản còn thiếu và ghi danh vào học kỳ đang mở.</p>
       </div>
       <label className="block"><span className="label">Tệp điểm danh (.xlsx, .xls)</span>
-        <input ref={input} type="file" accept=".xlsx,.xls" className="text-sm max-w-full" onChange={(e) => { run.reset(); setFile(e.target.files?.[0] ?? null) }} />
+        <FilePicker ref={input} accept=".xlsx,.xls" fileName={file?.name} onChange={(e) => { run.reset(); setFile(e.target.files?.[0] ?? null) }} />
       </label>
       <label className="block"><span className="label">Giảng viên phụ trách (tuỳ chọn)</span>
         <select className="input" value={lecturer} onChange={(e) => setLecturer(e.target.value)}>

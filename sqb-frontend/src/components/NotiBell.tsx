@@ -1,35 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Award, BadgeCheck, Bell, BookOpen, CheckCheck, FileQuestion, MessageCircle, ThumbsUp, UserPlus,
-} from 'lucide-react'
+import { Bell, CheckCheck } from 'lucide-react'
+import NotificationIcon from './NotificationIcon'
 import { notiApi } from '@/api/endpoints'
 import type { NotificationItem } from '@/api/types'
 import { Avatar, Spinner, timeAgo } from './ui'
-
-// Icon nhỏ ở góc avatar theo loại thông báo (kiểu FB)
-function TypeBadge({ type }: { type: string }) {
-  const t = type.toUpperCase()
-  const { Icon, bg } = t.includes('LIKE') || t.includes('REACT')
-    ? { Icon: ThumbsUp, bg: 'bg-primary' }
-    : t.includes('COMMENT')
-      ? { Icon: MessageCircle, bg: 'bg-success' }
-      : t.includes('FRIEND')
-        ? { Icon: UserPlus, bg: 'bg-primary' }
-        : t.includes('BADGE') || t.includes('AWARD')
-          ? { Icon: Award, bg: 'bg-warning' }
-          : t.includes('QUESTION') || t.includes('SESSION')
-            ? { Icon: BookOpen, bg: 'bg-danger' }
-            : t.includes('APPROVE') || t.includes('RESOLVE')
-              ? { Icon: BadgeCheck, bg: 'bg-success' }
-              : { Icon: FileQuestion, bg: 'bg-secondaryBtn text-textMuted' }
-  return (
-    <span className={`absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full ${bg} text-white flex items-center justify-center border-2 border-surface`}>
-      <Icon size={11} />
-    </span>
-  )
-}
 
 const DAY_MS = 24 * 3600 * 1000
 
@@ -89,7 +65,7 @@ export default function NotiBell() {
       >
         <span className="relative shrink-0">
           <Avatar src={n.actor?.avatar_url} name={n.actor?.full_name ?? '?'} size={40} />
-          <TypeBadge type={n.type} />
+          <NotificationIcon type={n.type} />
         </span>
         <span className="flex-1 min-w-0 text-left">
           <span className="block text-sm leading-snug">

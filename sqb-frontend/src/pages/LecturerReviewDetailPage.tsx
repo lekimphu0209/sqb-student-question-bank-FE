@@ -45,7 +45,7 @@ function DiffLine({ label, before, after }: { label: string; before?: string; af
     <div className={`rounded px-2 py-1.5 text-xs space-y-1 ${changed ? 'bg-warning/10 border border-warning/30' : 'bg-bg'}`}>
       <div className="font-semibold text-textMuted">
         {label}
-        {changed && <span className="text-warning"> · AI thay đổi</span>}
+        {changed && <span className="text-warningText"> · AI thay đổi</span>}
       </div>
       {changed && !!before && <div className="line-through text-danger/80 whitespace-pre-wrap">{before}</div>}
       <div className={`whitespace-pre-wrap ${changed ? 'text-success font-medium' : ''}`}>
@@ -108,7 +108,7 @@ function QuestionExtras({ q, onChanged }: { q: ReviewQuestion; onChanged: () => 
           if (!hasContent)
             return (
               <div className="rounded-lg border border-warning/30 bg-warning/5 p-2.5 space-y-2">
-                <p className="text-xs text-warning">AI trả về dữ liệu không đúng định dạng câu hỏi — không thể áp dụng.</p>
+                <p className="text-xs text-warningText">AI trả về dữ liệu không đúng định dạng câu hỏi — không thể áp dụng.</p>
                 <pre className="text-[11px] bg-bg rounded p-2 overflow-x-auto whitespace-pre-wrap max-h-40">
                   {JSON.stringify(aiRefined, null, 2)}
                 </pre>
@@ -136,7 +136,7 @@ function QuestionExtras({ q, onChanged }: { q: ReviewQuestion; onChanged: () => 
               )}
               <DiffLine label="Giải thích" before={q.explanation} after={ref.explanation} />
               {flagged && (
-                <label className="flex items-start gap-2 text-xs text-warning">
+                <label className="flex items-start gap-2 text-xs text-warningText">
                   <input type="checkbox" className="mt-0.5" checked={ack} onChange={(e) => setAck(e.target.checked)} />
                   <span>
                     Hệ thống nghi AI đưa thông tin sai{ai?.hallucination_audit?.violations?.[0]?.detail ? `: ${ai.hallucination_audit.violations[0].detail}` : ''}. Tôi đã tự kiểm tra lại.
@@ -292,7 +292,7 @@ function QuestionReviewCard({
             <StatusBadge status={q.status} />
             <span className="text-xs text-textMuted">{[difficultyLabel(q.difficulty ?? 'UNCLASSIFIED'), q.topic_name].filter(Boolean).join(' · ')}</span>
             {!locked && (
-              <button className="btn-ghost !p-1 text-xs ml-auto" onClick={onEdit} title="Sửa câu hỏi" aria-label={`Sửa câu ${q.question_id}`}>
+              <button className="btn-ghost !p-0 w-8 h-8 inline-flex items-center justify-center ml-auto" onClick={onEdit} title="Sửa câu hỏi" aria-label={`Sửa câu ${q.question_id}`}>
                 <Pencil size={14} />
               </button>
             )}
@@ -314,7 +314,7 @@ function QuestionReviewCard({
           </div>
           {q.explanation && <p className="text-xs text-textMuted">Giải thích: {q.explanation}</p>}
           {rejected && q.rejection_reason && <p className="text-xs text-danger">Lý do từ chối: {q.rejection_reason}</p>}
-          {q.quality_warning && <p className="text-xs text-warning">{q.quality_warning}</p>}
+          {q.quality_warning && <p className="text-xs text-warningText">{q.quality_warning}</p>}
           {q.can_retry_duplicate_check && <RetryDuplicate id={q.question_id} onDone={onChanged} />}
           {!locked && <QuestionExtras q={q} onChanged={onChanged} />}
 
@@ -582,7 +582,7 @@ export default function LecturerReviewDetailPage() {
           onChange={(e) => setReason(e.target.value)}
         />
         <button
-          className="btn-primary w-full !bg-danger"
+          className="btn-primary w-full !bg-dangerSolid"
           disabled={!reason.trim() || reject.isPending}
           onClick={() => reject.mutate({ ids: rejectIds, reason: reason.trim() })}
         >

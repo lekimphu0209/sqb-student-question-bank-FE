@@ -162,7 +162,7 @@ export default function SubmissionDetailPage() {
 
       <div className="card space-y-3">
         {/* Header: tiêu đề + badge trạng thái; mã session máy sinh không hiển thị (noise) */}
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="page-title">{s.title || `Phiên #${s.session_id}`}</h1>
@@ -170,7 +170,7 @@ export default function SubmissionDetailPage() {
               <StatusBadge status={s.status ?? 'PENDING'} />
             </div>
             <div className="flex items-center gap-1.5 text-sm text-textMuted flex-wrap">
-              <span className="rounded bg-secondaryBtn px-1.5 py-0.5 text-xs font-semibold text-primary">{s.subject_code}</span>
+              <span className="rounded bg-secondaryBtn px-1.5 py-0.5 text-xs font-semibold text-text">{s.subject_code}</span>
               <span className="font-medium text-text">{s.subject_name}</span>
               <span>· {timeAgo(s.created_at)}</span>
             </div>
@@ -250,7 +250,7 @@ export default function SubmissionDetailPage() {
               >
                 <span
                   className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
-                    o.is_correct ? 'bg-success text-white' : 'bg-secondaryBtn text-textMuted'
+                    o.is_correct ? 'bg-successSolid text-white' : 'bg-secondaryBtn text-textMuted'
                   }`}
                 >
                   {o.key}
@@ -268,7 +268,7 @@ export default function SubmissionDetailPage() {
           )}
           <div className="flex items-center gap-2">
             {question.source === 'LLM' ? (
-              <span className="rounded-full bg-violet-500/10 text-violet-600 px-2 py-0.5 text-xs font-semibold">AI tạo</span>
+              <span className="rounded-full bg-violet-500/10 text-violet-700 dark:text-violet-300 px-2 py-0.5 text-xs font-semibold">AI tạo</span>
             ) : (
               <span className="rounded-full bg-secondaryBtn text-textMuted px-2 py-0.5 text-xs font-semibold">Người dùng</span>
             )}

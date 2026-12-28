@@ -106,7 +106,7 @@ export default function FriendsPage() {
               }`}
               onClick={() => setTab(key)}
             >
-              <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${tab === key ? 'bg-primary text-white' : 'bg-secondaryBtn'}`}>
+              <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${tab === key ? 'bg-sent text-white' : 'bg-secondaryBtn'}`}>
                 <Icon size={17} />
               </span>
               {label}
@@ -131,7 +131,7 @@ export default function FriendsPage() {
                 <PersonCard
                   key={f.user_id}
                   user={f}
-                  sub={`${f.mutual_friends_count} bạn chung · kết bạn ${timeAgo(f.friends_since)}`}
+                  sub={`${f.mutual_friends_count} bạn chung · kết bạn ${timeAgo(f.friends_since).toLowerCase()}`}
                 >
                   <Link className="btn-primary w-full text-center" to={`/messages/new?to=${f.user_id}`}>
                     Nhắn tin
@@ -257,7 +257,7 @@ export default function FriendsPage() {
         <div className="flex gap-2">
           <button className="btn-ghost flex-1" onClick={() => setBlockTarget(null)}>Huỷ</button>
           <button
-            className="btn-primary flex-1 !bg-danger"
+            className="btn-primary flex-1 !bg-dangerSolid"
             disabled={block.isPending}
             onClick={() => blockTarget && block.mutate(blockTarget.user_id)}
           >

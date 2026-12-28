@@ -35,7 +35,7 @@ export default function DuplicateMatches({ sessionId, questionId, onClose }: { s
             {m.withdrawn ? (
               <p className="text-xs text-danger">Câu này đã được thu hồi khỏi ngân hàng.</p>
             ) : m.review_requested ? (
-              <p className="text-xs text-warning">Đã gửi đề nghị xem xét.</p>
+              <p className="text-xs text-warningText">Đã gửi đề nghị xem xét.</p>
             ) : m.bank_action ? (
               <div className="flex gap-2">
                 <input

@@ -10,8 +10,8 @@ import { Gem } from 'lucide-react'
 const RARITY: Record<CosmeticRarity, { label: string; cls: string }> = {
   COMMON: { label: 'Thường', cls: 'text-textMuted border-border' },
   RARE: { label: 'Hiếm', cls: 'text-primary border-primary/40' },
-  EPIC: { label: 'Sử thi', cls: 'text-purple-500 border-purple-500/40' },
-  LEGENDARY: { label: 'Huyền thoại', cls: 'text-warning border-warning/40' },
+  EPIC: { label: 'Sử thi', cls: 'text-purple-700 dark:text-purple-300 border-purple-500/40' },
+  LEGENDARY: { label: 'Huyền thoại', cls: 'text-warningText border-warning/40' },
 }
 
 const SORTS = [
@@ -45,12 +45,12 @@ function ShopCard({ item, points, buying, onBuy }: { item: ShopItem; points: num
       </div>
       <div className="font-semibold text-sm">{item.name}</div>
       <div className="text-xs text-textMuted line-clamp-2 min-h-[2rem]">{item.description}</div>
-      <div className={`text-xs ${r.cls.split(' ')[0]}`}>{r.label}</div>
+      <div className={`text-xs ${r.cls.split(' ').filter((c) => !c.includes('border')).join(' ')}`}>{r.label}</div>
       <div className="flex items-center justify-between pt-1">
         <span className="text-sm font-bold tabular-nums">
           {item.price} xu
           {item.original_price && item.original_price > item.price && (
-            <s className="text-xs text-textMuted font-normal">{item.original_price}</s>
+            <s className="ml-1.5 text-xs text-textMuted font-normal">{item.original_price}</s>
           )}
         </span>
         {item.owned ? (
@@ -82,13 +82,13 @@ function InventoryCard({
       <div className="flex items-center justify-center bg-bg rounded-lg py-4 relative">
         <ItemArt url={item.asset_url} name={item.name} />
         {equipped && (
-          <span className="absolute top-1.5 right-1.5 text-[10px] bg-success text-white rounded-full px-2 py-0.5 font-semibold">
+          <span className="absolute top-1.5 right-1.5 text-[10px] bg-successSolid text-white rounded-full px-2 py-0.5 font-semibold">
             Đang dùng
           </span>
         )}
       </div>
       <div className="font-semibold text-sm">{item.name}</div>
-      <div className={`text-xs ${r.cls.split(' ')[0]}`}>{r.label} · {item.type === 'AVATAR_FRAME' ? 'Khung avatar' : 'Bong bóng chat'}</div>
+      <div className={`text-xs ${r.cls.split(' ').filter((c) => !c.includes('border')).join(' ')}`}>{r.label} · {item.type === 'AVATAR_FRAME' ? 'Khung avatar' : 'Bong bóng chat'}</div>
       <button className={`w-full ${equipped ? 'btn-ghost' : 'btn-primary'} !py-1.5 text-xs`} disabled={busy} onClick={onToggle}>
         {equipped ? 'Tháo gỡ' : 'Trang bị'}
       </button>

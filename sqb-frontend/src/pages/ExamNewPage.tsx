@@ -108,7 +108,7 @@ export default function ExamNewPage() {
           <div className="grid grid-cols-3 gap-3">
             {([
               ['Dễ', easy, setEasy, 'text-success'],
-              ['Trung bình', medium, setMedium, 'text-warning'],
+              ['Trung bình', medium, setMedium, 'text-warningText'],
               ['Khó', hard, setHard, 'text-danger'],
             ] as const).map(([label, val, set, cls]) => (
               <div key={label} className="rounded-lg border border-border p-2.5">

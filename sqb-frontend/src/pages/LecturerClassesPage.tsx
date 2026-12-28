@@ -111,7 +111,7 @@ export default function LecturerClassesPage() {
             <div className="flex items-center justify-between gap-2">
               <div>
                 <span className="font-semibold">{c.subject_name}</span>
-                <span className="text-xs text-textMuted ml-2 font-mono">
+                <span className="block sm:inline-block whitespace-nowrap text-xs text-textMuted sm:ml-2 font-mono">
                   {c.subject_code} · {c.class_code}
                 </span>
               </div>

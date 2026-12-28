@@ -57,7 +57,7 @@ function DifficultyBadges({ s }: { s?: { easy_count: number; medium_count: numbe
   if (!s) return null
   const parts: [string, number, string][] = [
     ['Dễ', s.easy_count, 'text-success'],
-    ['TB', s.medium_count, 'text-warning'],
+    ['TB', s.medium_count, 'text-warningText'],
     ['Khó', s.hard_count, 'text-danger'],
   ]
   if ((s.unclassified_count ?? 0) > 0) parts.push(['Chưa PL', s.unclassified_count ?? 0, 'text-textMuted'])
@@ -152,9 +152,9 @@ export default function ExamsPage() {
       <div className="space-y-3">
         {items.map((e) => (
           <div key={e.exam_id} className="card flex flex-wrap items-center gap-3">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-semibold truncate">{e.title || `Đề thi #${e.exam_id}`}</span>
+                <span className="font-semibold [overflow-wrap:anywhere]">{e.title || `Đề thi #${e.exam_id}`}</span>
                 <Badge>{e.question_count} câu</Badge>
               </div>
               <div className="text-xs text-textMuted mt-0.5 flex items-center gap-2 flex-wrap">

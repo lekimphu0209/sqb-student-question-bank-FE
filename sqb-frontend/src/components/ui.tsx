@@ -408,7 +408,7 @@ export function ConfirmModal({
       {error ? <p className="error-text" role="alert">{(error as Error).message}</p> : null}
       <div className="flex justify-end gap-2 pt-1">
         <button className="btn-ghost" onClick={onClose} disabled={pending} autoFocus={!typeToConfirm}>Huỷ</button>
-        <button className={danger ? 'btn bg-danger text-white hover:opacity-90' : 'btn-primary'} onClick={onConfirm} disabled={!ready || pending}>
+        <button className={danger ? 'btn bg-dangerSolid text-white hover:opacity-90' : 'btn-primary'} onClick={onConfirm} disabled={!ready || pending}>
           {pending ? 'Đang xử lý...' : confirmLabel}
         </button>
       </div>

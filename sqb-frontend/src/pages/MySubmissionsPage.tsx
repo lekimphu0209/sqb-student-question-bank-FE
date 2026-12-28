@@ -86,7 +86,7 @@ export default function MySubmissionsPage() {
                   onClick={() => setFilter(k)}
                   className={`rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors ${
                     filter === k
-                      ? 'bg-primary text-white'
+                      ? 'bg-sent text-white'
                       : 'bg-surface border border-border text-textMuted hover:bg-hoverBg'
                   }`}
                 >

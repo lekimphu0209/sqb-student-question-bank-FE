@@ -470,7 +470,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
         <div className="flex gap-2">
           <button className="btn-ghost flex-1" onClick={() => setDeleteOpen(false)}>Huỷ</button>
           <button
-            className="btn-primary flex-1 !bg-danger"
+            className="btn-primary flex-1 !bg-dangerSolid"
             onClick={() => remove.mutate()}
             disabled={remove.isPending}
           >

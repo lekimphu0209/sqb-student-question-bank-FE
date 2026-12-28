@@ -158,7 +158,7 @@ export default function OrganizeGames() {
         <p className="text-sm text-textMuted">Bài mời sẽ bị xoá khỏi bảng tin. Dự đoán và bài làm sinh viên đã nộp vẫn giữ nguyên.</p>
         <div className="flex justify-end gap-2">
           <button className="btn-ghost" onClick={() => setEnding(null)}>Huỷ</button>
-          <button className="btn-primary !bg-danger" disabled={end.isPending} onClick={() => end.mutate(ending!)}>{end.isPending ? 'Đang gỡ...' : 'Gỡ'}</button>
+          <button className="btn-primary !bg-dangerSolid" disabled={end.isPending} onClick={() => end.mutate(ending!)}>{end.isPending ? 'Đang gỡ...' : 'Gỡ'}</button>
         </div>
       </Modal>
     </>

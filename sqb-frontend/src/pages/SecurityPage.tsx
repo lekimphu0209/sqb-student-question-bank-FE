@@ -107,7 +107,7 @@ function HiddenPinCard() {
     <div className="card space-y-3">
       <h2 className="font-semibold">PIN kho trò chuyện ẩn</h2>
       <p className="text-xs text-textMuted">
-        Đặt PIN để mở kho trò chuyện ẩn trong trang Tin nhắn (giống Secret Vault).
+        Đặt PIN để mở kho trò chuyện ẩn ở trang Đoạn chat.
       </p>
       <div>
         <label className="label">PIN cũ (để trống nếu đặt lần đầu)</label>
@@ -175,7 +175,7 @@ function DeleteAccountCard() {
           )}
         </div>
       )}
-      <button className="btn-primary !bg-danger" disabled={!!scheduledFor} onClick={() => setOpen(true)}>
+      <button className="btn-primary !bg-dangerSolid" disabled={!!scheduledFor} onClick={() => setOpen(true)}>
         <Trash2 size={15} className="inline mr-1.5 -mt-0.5" />Xoá tài khoản của tôi
       </button>
 
@@ -187,7 +187,7 @@ function DeleteAccountCard() {
         <div className="flex gap-2 justify-end">
           <button className="btn-ghost" onClick={() => setOpen(false)}>Huỷ</button>
           <button
-            className="btn-primary !bg-danger"
+            className="btn-primary !bg-dangerSolid"
             disabled={del.isPending}
             onClick={() => del.mutate()}
           >

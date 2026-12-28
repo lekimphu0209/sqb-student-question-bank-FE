@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Client } from '@stomp/stompjs'
 import {
-  AlertCircle, ArrowDown, ArrowLeft, CornerUpLeft, EyeOff, FileText, ImagePlus, LogOut, Maximize2, Minus,
+  AlertCircle, ArrowDown, ArrowLeft, CornerUpLeft, EyeOff, FileText, ImageOff, ImagePlus, LogOut, Maximize2, Minus,
   MoreHorizontal, Pencil, PictureInPicture2, SendHorizontal, Trash2, Undo2, Users, X,
 } from 'lucide-react'
 import { convApi } from '@/api/endpoints'
@@ -68,6 +68,7 @@ function IconBtn({ label, onClick, children }: { label: string; onClick: () => v
 function MessageMedia({ media, onOpen }: { media: MediaItem | string; onOpen: (url: string) => void }) {
   const url = resolveMediaUrl(mediaUrl(media)) ?? ''
   const type = mediaType(media)
+  const [broken, setBroken] = useState(false)
   if (type === 'VIDEO') {
     return <video src={url} controls preload="metadata" className="max-h-72 max-w-full rounded-2xl bg-black" />
   }
@@ -78,9 +79,15 @@ function MessageMedia({ media, onOpen }: { media: MediaItem | string; onOpen: (u
       </a>
     )
   }
+  if (broken)
+    return (
+      <span className="bubble-in px-3 py-2 text-sm text-textMuted flex items-center gap-2">
+        <ImageOff size={16} /> Không tải được ảnh
+      </span>
+    )
   return (
     <button type="button" onClick={() => onOpen(url)} aria-label="Xem ảnh">
-      <img src={url} alt="Ảnh trong tin nhắn" className="max-h-72 max-w-full rounded-2xl border border-border object-cover" />
+      <img src={url} onError={() => setBroken(true)} alt="Ảnh trong tin nhắn" className="max-h-72 max-w-full rounded-2xl border border-border object-cover" />
     </button>
   )
 }
@@ -706,7 +713,7 @@ export default function ChatThread({
                   {!m.local && !m.revoked && (
                     <div className={`relative self-center shrink-0 ${mine ? '-order-1' : ''}`}>
                       <button
-                        className={`w-7 h-7 rounded-full text-textMuted hover:bg-hoverBg flex items-center justify-center transition-opacity focus-visible:opacity-100 group-hover:opacity-100 ${
+                        className={`w-8 h-8 rounded-full text-textMuted hover:bg-hoverBg flex items-center justify-center transition-opacity focus-visible:opacity-100 group-hover:opacity-100 ${
                           menuFor === m.message_id ? '' : 'lg:opacity-0'
                         }`}
                         onClick={() => setMenuFor(menuFor === m.message_id ? null : m.message_id)}
@@ -828,7 +835,7 @@ export default function ChatThread({
             />
           </div>
           <button
-            className="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center shrink-0 hover:bg-primaryHover transition-colors duration-150 disabled:bg-transparent disabled:text-textMuted"
+            className="w-9 h-9 rounded-full bg-sent text-white flex items-center justify-center shrink-0 hover:bg-sentHover transition-colors duration-150 disabled:bg-transparent disabled:text-textMuted"
             onClick={() => void send()}
             disabled={!canSend}
             aria-label="Gửi"

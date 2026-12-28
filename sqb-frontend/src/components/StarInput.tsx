@@ -21,7 +21,7 @@ export default function StarInput({
             aria-label={`${n} sao, ${GRADE_LABELS[n]}`}
             title={GRADE_LABELS[n]}
             disabled={disabled}
-            className="p-1 rounded hover:bg-hoverBg disabled:cursor-not-allowed"
+            className="p-1.5 rounded hover:bg-hoverBg disabled:cursor-not-allowed"
             onClick={() => onChange(n)}
           >
             <Star size={20} className={n <= value ? 'fill-current text-warning' : 'text-textMuted'} />

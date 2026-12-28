@@ -1,3 +1,4 @@
+import FilePicker from '@/components/FilePicker'
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { reportApi } from '@/api/endpoints'
@@ -58,7 +59,7 @@ export default function ReportModal({
           />
           <label className="block text-sm space-y-1">
             <span className="label">Ảnh bằng chứng (tuỳ chọn, tối đa 5 MB)</span>
-            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <FilePicker accept="image/png,image/jpeg,image/gif,image/webp" fileName={file?.name} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </label>
           {report.isError && <p className="error-text">{(report.error as Error).message}</p>}
           <button className="btn-primary w-full" disabled={report.isPending} onClick={() => report.mutate()}>

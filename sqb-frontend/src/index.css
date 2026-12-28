@@ -21,7 +21,7 @@ body {
     animation: fb-drop .15s ease-out; }
   .dropdown-item { @apply flex items-center gap-2.5 rounded-lg px-2 py-2 text-[15px] font-medium cursor-pointer transition-colors duration-150 hover:bg-hoverBg; }
   .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-[15px] font-semibold whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150; }
-  .btn-primary { @apply btn bg-primary text-white hover:bg-primaryHover; }
+  .btn-primary { @apply btn bg-sent text-white hover:bg-sentHover; }
   /* Nút phụ xám kiểu FB (#E4E6EB / #3A3B3C) */
   .btn-ghost { @apply btn bg-secondaryBtn text-text hover:bg-secondaryBtnHover; }
   .btn-secondary { @apply btn bg-secondaryBtn text-text hover:bg-secondaryBtnHover; }
@@ -35,7 +35,7 @@ body {
   /* Nút tròn xám 40px trên navbar */
   .nav-btn { @apply relative w-10 h-10 rounded-full bg-secondaryBtn text-text flex items-center justify-center transition-colors duration-150 hover:bg-secondaryBtnHover; }
   /* Badge đỏ số thông báo */
-  .nav-badge { @apply absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[11px] font-bold flex items-center justify-center; }
+  .nav-badge { @apply absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-dangerSolid text-white text-[11px] font-bold flex items-center justify-center; }
   .label { @apply block text-sm font-medium text-text mb-1.5; }
   .error-text { @apply text-sm text-danger mt-1; }
 }

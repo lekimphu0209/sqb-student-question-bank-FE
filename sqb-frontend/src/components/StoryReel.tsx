@@ -59,7 +59,7 @@ export default function StoryReel() {
           onClick={() => navigate('/videos')}
         >
           <span className="flex-1 bg-primary/10 flex items-center justify-center">
-            <span className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center">
+            <span className="w-10 h-10 rounded-full bg-sent text-white flex items-center justify-center">
               <Plus size={22} />
             </span>
           </span>
