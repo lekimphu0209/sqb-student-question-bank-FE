@@ -223,3 +223,25 @@ Các nút chat, biểu mẫu mới của sinh viên và phần giảng viên m�
 **Chưa xử lý được ở frontend:** kho lưu trữ (R2) chặn domain `sqb-frontend-ten.vercel.app` (403), nên không tải lên được file trên khoảng 4,5 MB. Backend cần thêm domain này vào CORS của R2.
 
 **Chưa kiểm:** thao tác ghi của giảng viên và quản trị trên máy chủ thật; kết quả tìm kiếm mới kiểm bằng cách mở liên kết trên trang chính thức.
+
+## Vòng kiểm thử bổ sung (28/12/2026, lần 5)
+
+| Phần | Kết quả |
+|---|---|
+| Bấm lại toàn bộ nút trên bản mới, 3 vai trò (giả lập) | 1.256 lượt, không có lỗi JavaScript hay trang sập |
+| Nút ở trang kết quả tìm kiếm (lần 4 chưa phủ) | 72 lượt, không có lỗi |
+| Luồng chính (giả lập) | 20/20 |
+| Ca kiểm riêng cho các lỗi dưới đây, màn hình 390 px (giả lập) | 21/21 |
+| API không cần đăng nhập trên máy chủ thật | 14/14 |
+
+| Lỗi | Cách sửa |
+|---|---|
+| Thẻ câu hỏi ở trang tìm kiếm hiện "()" khi chưa có đánh giá | Hiện "Chưa có đánh giá" |
+| Vai trò ở trang tìm kiếm hiện mã STUDENT, LECTURER | Hiện tên tiếng Việt |
+| Ảnh của phương án không hiện ở trang duyệt, chi tiết phiên, câu trùng, báo lỗi | Hiện ảnh ở cả bốn nơi |
+| Đề thi không hiện ảnh câu hỏi | Hiện ảnh |
+| Giảng viên không lưu được câu có phương án chỉ gồm ảnh | Cho lưu khi phương án có chữ hoặc có ảnh |
+| Sửa phiên không gửi lại ảnh câu hỏi | Gửi lại ảnh cũ khi lưu |
+| Sửa phiên không xoá được lời giải thích | Gửi chuỗi rỗng khi người dùng xoá |
+
+**Chưa kiểm trên máy chủ thật:** các lỗi ở bảng trên, vì phiên đăng nhập kiểm thử đã hết hạn. Câu trùng và báo lỗi dùng chung thành phần hiện ảnh nhưng chưa có ca kiểm riêng.
