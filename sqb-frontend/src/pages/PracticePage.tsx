@@ -9,8 +9,6 @@ import CommentThread from '@/components/CommentThread'
 import { Badge, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo , resolveMediaUrl } from '@/components/ui'
 import { BarChart3, Check, CheckCircle2, FlagTriangleRight, MessageCircle, Star, ThumbsUp, XCircle } from 'lucide-react'
 
-const DIFF_LABEL: Record<string, string> = { EASY: 'Dễ', MEDIUM: 'Trung bình', HARD: 'Khó', UNCLASSIFIED: 'Chưa phân loại' }
-
 function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
   const qc = useQueryClient()
   const [selected, setSelected] = useState<string[]>([])
@@ -18,7 +16,8 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
   const [rating, setRating] = useState<number | null>(null)
   const [rateComment, setRateComment] = useState('')
   const [rated, setRated] = useState(q.my_interaction?.rated ?? false)
-  const [liked, setLiked] = useState(false)
+  const [liked, setLiked] = useState(!!q.my_interaction?.my_reaction)
+  const [reported, setReported] = useState(q.my_interaction?.reported ?? false)
   const [likeCount, setLikeCount] = useState(q.react_count)
   const [statsOpen, setStatsOpen] = useState(false)
   const [commentsOpen, setCommentsOpen] = useState(false)
@@ -33,9 +32,15 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
       setLiked(!liked)
       setLikeCount((c) => c + (liked ? -1 : 1))
     },
-    onError: () => {
+    onSuccess: (d) => {
+      setLiked(d.my_reaction != null)
+      setLikeCount(d.total_count)
+      qc.invalidateQueries({ queryKey: ['practice', 'session'], refetchType: 'none' })
+    },
+    onError: (e: Error) => {
       setLiked(liked)
       setLikeCount((c) => c + (liked ? 1 : -1))
+      toast(e.message, 'error')
     },
   })
 
@@ -63,7 +68,11 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
 
   const rate = useMutation({
     mutationFn: () => practiceApi.rate(q.question_id, rating!, rateComment.trim() || undefined),
-    onSuccess: () => setRated(true),
+    onSuccess: () => {
+      setRated(true)
+      qc.invalidateQueries({ queryKey: ['q-ratings', q.question_id] })
+      qc.invalidateQueries({ queryKey: ['practice', 'session'] })
+    },
   })
 
   // Báo câu hỏi sai (PUT /questions/{id}/report): phiếu tới giảng viên ở Minigame > Xử lý báo lỗi
@@ -74,6 +83,8 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
     onSuccess: () => {
       setReportOpen(false)
       setReportText('')
+      setReported(true)
+      qc.invalidateQueries({ queryKey: ['my-error-reports'] })
       toast('Đã gửi báo lỗi tới giảng viên', 'success')
     },
   })
@@ -94,7 +105,7 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
 
       <p className="whitespace-pre-wrap text-[15px]">{q.content}</p>
       {q.image_urls?.map((u, i) => (
-        <img key={i} src={u} alt="" className="max-h-64 rounded-md" />
+        <img key={i} src={resolveMediaUrl(u) ?? ''} alt="" className="max-h-64 rounded-md" />
       ))}
 
       <div className="space-y-2">
@@ -199,6 +210,9 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
         <button
           className={`btn-ghost !px-2 !py-1 text-xs inline-flex items-center gap-1 ${liked ? 'text-primary' : ''}`}
           onClick={() => like.mutate()}
+          disabled={like.isPending}
+          aria-label={`Thích, ${likeCount} lượt`}
+          aria-pressed={liked}
         >
           <ThumbsUp size={13} className={liked ? 'fill-current' : ''} />
           {likeCount}
@@ -219,7 +233,8 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
             Thống kê
           </button>
         )}
-        {answered && (
+        {reported && <span className="inline-flex items-center gap-1 px-2"><FlagTriangleRight size={13} /> Đã báo lỗi</span>}
+        {answered && !reported && q.my_interaction?.can_report !== false && (
           <button className="btn-ghost !px-2 !py-1 text-xs inline-flex items-center gap-1" aria-expanded={reportOpen} onClick={() => setReportOpen((v) => !v)}>
             <FlagTriangleRight size={13} /> Báo lỗi
           </button>
@@ -321,10 +336,6 @@ export default function PracticePage() {
       {s.questions.map((question, i) => (
         <QuestionCard key={question.question_id} q={question} index={i} />
       ))}
-
-      <p className="text-center text-xs text-textMuted pb-4">
-        Chú thích độ khó: {Object.values(DIFF_LABEL).join(' / ')}
-      </p>
     </>
   )
 }

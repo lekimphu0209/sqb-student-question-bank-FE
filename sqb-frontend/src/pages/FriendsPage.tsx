@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, Rss, Send, UserCheck, UserPlus, Users, type LucideIcon } from 'lucide-react'
 import { blockApi, followApi, friendApi } from '@/api/endpoints'
-import type { Author, FriendItem } from '@/api/types'
-import { CardSkeleton, EmptyState, ErrorBox, Modal, timeAgo , resolveMediaUrl } from '@/components/ui'
+import type { Author, CursorPage, FriendItem } from '@/api/types'
+import { useInfiniteScroll } from '@/lib/infiniteScroll'
+import { CardSkeleton, ConfirmModal, EmptyState, ErrorBox, Modal, timeAgo , resolveMediaUrl } from '@/components/ui'
 import { toast } from '@/lib/toast'
 
 type Tab = 'friends' | 'received' | 'sent' | 'following'
@@ -50,6 +51,19 @@ function PersonCard({
   )
 }
 
+type Cursor = string | number | null
+// Tải theo trang: người có nhiều bạn vẫn xem được hết
+function usePeople<T>(key: string[], enabled: boolean, load: (after: Cursor) => Promise<Pick<CursorPage<T>, 'items' | 'pagination'>>) {
+  const q = useInfiniteQuery({
+    queryKey: key,
+    queryFn: ({ pageParam }) => load(pageParam),
+    initialPageParam: null as Cursor,
+    getNextPageParam: (last) => (last.pagination?.has_next ? last.pagination.after : undefined),
+    enabled,
+  })
+  return { ...q, items: q.data?.pages.flatMap((p) => p.items) ?? [] }
+}
+
 export default function FriendsPage() {
   const [tab, setTab] = useState<Tab>('friends')
   const [blockTarget, setBlockTarget] = useState<Author | null>(null)
@@ -58,16 +72,24 @@ export default function FriendsPage() {
     qc.invalidateQueries({ queryKey: ['friends'] })
     qc.invalidateQueries({ queryKey: ['friend-req'] })
     qc.invalidateQueries({ queryKey: ['following'] })
+    qc.invalidateQueries({ queryKey: ['rel-stats'] })
+    qc.invalidateQueries({ queryKey: ['profile'] })
   }
 
-  const friends = useQuery({ queryKey: ['friends'], queryFn: () => friendApi.list(null, 50), enabled: tab === 'friends' })
-  const received = useQuery({ queryKey: ['friend-req', 'received'], queryFn: () => friendApi.received(null, 50), enabled: tab === 'received' })
-  const sent = useQuery({ queryKey: ['friend-req', 'sent'], queryFn: () => friendApi.sent(null, 50), enabled: tab === 'sent' })
-  const following = useQuery({ queryKey: ['following'], queryFn: () => followApi.following(null, 50), enabled: tab === 'following' })
+  const friends = usePeople(['friends', 'list'], tab === 'friends', (after) => friendApi.list(after, 50))
+  const received = usePeople(['friend-req', 'received'], tab === 'received', (after) => friendApi.received(after, 50))
+  const sent = usePeople(['friend-req', 'sent'], tab === 'sent', (after) => friendApi.sent(after, 50))
+  const following = usePeople(['following'], tab === 'following', (after) => followApi.following(after, 50))
+  const sentinel = useInfiniteScroll({ friends, received, sent, following }[tab])
+  const [unfriendTarget, setUnfriendTarget] = useState<FriendItem | null>(null)
+  const onError = (e: Error) => {
+    toast(e.message, 'error')
+    invalidate() // lời mời có thể đã bị rút hoặc xử lý ở nơi khác
+  }
 
-  const unfriend = useMutation({ mutationFn: (id: number) => friendApi.unfriend(id), onSuccess: invalidate })
-  const accept = useMutation({ mutationFn: (id: number) => friendApi.accept(id), onSuccess: invalidate })
-  const decline = useMutation({ mutationFn: (id: number) => friendApi.decline(id), onSuccess: invalidate })
+  const unfriend = useMutation({ mutationFn: (id: number) => friendApi.unfriend(id), onSuccess: () => { invalidate(); setUnfriendTarget(null); toast('Đã huỷ kết bạn', 'success') } })
+  const accept = useMutation({ mutationFn: (id: number) => friendApi.accept(id), onSuccess: invalidate, onError })
+  const decline = useMutation({ mutationFn: (id: number) => friendApi.decline(id), onSuccess: invalidate, onError })
   const cancelReq = useMutation({
     mutationFn: (id: number) => friendApi.cancelRequest(id),
     onSuccess: () => {
@@ -76,7 +98,7 @@ export default function FriendsPage() {
     },
     onError: (e: Error) => toast(e.message, 'error'),
   })
-  const unfollow = useMutation({ mutationFn: (id: number) => followApi.unfollow(id), onSuccess: invalidate })
+  const unfollow = useMutation({ mutationFn: (id: number) => followApi.unfollow(id), onSuccess: invalidate, onError })
   const block = useMutation({
     mutationFn: (id: number) => blockApi.block(id),
     onSuccess: () => {
@@ -123,11 +145,11 @@ export default function FriendsPage() {
           <>
             {friends.isPending && <CardSkeleton />}
             {friends.isError && <ErrorBox error={friends.error} onRetry={() => friends.refetch()} />}
-            {friends.isSuccess && friends.data.items.length === 0 && (
+            {friends.isSuccess && friends.items.length === 0 && (
               <EmptyState icon={<Users size={32} />}>Chưa có bạn bè nào.</EmptyState>
             )}
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
-              {friends.data?.items.map((f: FriendItem) => (
+              {friends.items.map((f: FriendItem) => (
                 <PersonCard
                   key={f.user_id}
                   user={f}
@@ -136,7 +158,7 @@ export default function FriendsPage() {
                   <Link className="btn-primary w-full text-center" to={`/messages/new?to=${f.user_id}`}>
                     Nhắn tin
                   </Link>
-                  <button className="btn-secondary w-full" disabled={busy} onClick={() => unfriend.mutate(f.user_id)}>
+                  <button className="btn-secondary w-full" disabled={busy} onClick={() => { unfriend.reset(); setUnfriendTarget(f) }}>
                     Huỷ kết bạn
                   </button>
                   <button
@@ -156,11 +178,11 @@ export default function FriendsPage() {
           <>
             {received.isPending && <CardSkeleton />}
             {received.isError && <ErrorBox error={received.error} onRetry={() => received.refetch()} />}
-            {received.isSuccess && received.data.items.length === 0 && (
+            {received.isSuccess && received.items.length === 0 && (
               <EmptyState icon={<UserPlus size={32} />}>Không có lời mời nào.</EmptyState>
             )}
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
-              {received.data?.items.map((r) => {
+              {received.items.map((r) => {
                 const u = (r as any).requester ?? r.user
                 return (
                   <PersonCard
@@ -192,11 +214,11 @@ export default function FriendsPage() {
           <>
             {sent.isPending && <CardSkeleton />}
             {sent.isError && <ErrorBox error={sent.error} onRetry={() => sent.refetch()} />}
-            {sent.isSuccess && sent.data.items.length === 0 && (
+            {sent.isSuccess && sent.items.length === 0 && (
               <EmptyState icon={<Send size={32} />}>Bạn chưa gửi lời mời nào.</EmptyState>
             )}
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
-              {sent.data?.items.map((r) => {
+              {sent.items.map((r) => {
                 const u = (r as any).receiver ?? r.user
                 return (
                   <PersonCard
@@ -225,11 +247,11 @@ export default function FriendsPage() {
           <>
             {following.isPending && <CardSkeleton />}
             {following.isError && <ErrorBox error={following.error} onRetry={() => following.refetch()} />}
-            {following.isSuccess && following.data.items.length === 0 && (
+            {following.isSuccess && following.items.length === 0 && (
               <EmptyState icon={<UserCheck size={32} />}>Bạn chưa theo dõi ai.</EmptyState>
             )}
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
-              {following.data?.items.map((u) => (
+              {following.items.map((u) => (
                 <PersonCard
                   key={u.user_id}
                   user={u}
@@ -246,7 +268,14 @@ export default function FriendsPage() {
             </div>
           </>
         )}
+        <div ref={sentinel} className="h-4" />
       </main>
+
+      {unfriendTarget && (
+        <ConfirmModal title="Huỷ kết bạn?" confirmLabel="Huỷ kết bạn" pending={unfriend.isPending} error={unfriend.error} onConfirm={() => unfriend.mutate(unfriendTarget.user_id)} onClose={() => setUnfriendTarget(null)}>
+          <p><b>{unfriendTarget.full_name}</b> sẽ không còn trong danh sách bạn bè. Muốn kết bạn lại phải gửi lời mời mới.</p>
+        </ConfirmModal>
+      )}
 
       {/* Modal xác nhận chặn */}
       <Modal open={blockTarget !== null} onClose={() => setBlockTarget(null)} title="Chặn người dùng?">

@@ -1,12 +1,15 @@
 import { useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { ImagePlus, Send, Trash2, X } from 'lucide-react'
 import { commentApi } from '@/api/endpoints'
 import type { Comment } from '@/api/types'
 import { useAuthStore } from '@/store/auth'
 import { applyEmotes } from '@/lib/emote'
-import { uploadImages, validateImages } from '@/lib/upload'
-import { Avatar, ErrorBox, resolveMediaUrl, Spinner, timeAgo } from '@/components/ui'
+import { previewUrl, uploadImages, validateImages } from '@/lib/upload'
+import { useSingleFlight } from '@/lib/singleFlight'
+import { validateComment } from '@/lib/validation'
+import { toast } from '@/lib/toast'
+import { Avatar, ConfirmModal, ErrorBox, resolveMediaUrl, Spinner, timeAgo } from '@/components/ui'
 
 function CommentRow({
   c,
@@ -60,13 +63,16 @@ export default function CommentThread({
   const [file, setFile] = useState<File | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
-  const list = useQuery({
+  const [deleting, setDeleting] = useState<number | null>(null)
+  const list = useInfiniteQuery({
     queryKey: ['comments', targetType, targetId],
-    queryFn: () => commentApi.list(targetType, targetId),
+    queryFn: ({ pageParam }) => commentApi.list(targetType, targetId, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => (last.pagination?.has_next ? (last.pagination.after as string | null) : undefined),
   })
   const invalidate = () => qc.invalidateQueries({ queryKey: ['comments', targetType, targetId] })
   const add = useMutation({
-    mutationFn: async () => {
+    mutationFn: useSingleFlight(async () => {
       const urls = file ? await uploadImages([file], 'COMMENT') : undefined
       return commentApi.create({
         target_type: targetType,
@@ -74,7 +80,7 @@ export default function CommentThread({
         content: applyEmotes(text.trim()),
         media_url: urls?.[0],
       })
-    },
+    }),
     onSuccess: () => {
       setText('')
       setFile(null)
@@ -83,10 +89,23 @@ export default function CommentThread({
     },
     onError: (e: Error) => setErr(e.message),
   })
-  const del = useMutation({ mutationFn: (id: number) => commentApi.remove(id), onSuccess: invalidate })
+  const del = useMutation({
+    mutationFn: (id: number) => commentApi.remove(id),
+    onSuccess: () => {
+      setDeleting(null)
+      toast('Đã xoá bình luận', 'success')
+      invalidate()
+    },
+  })
+  function submit() {
+    if ((!text.trim() && !file) || add.isPending) return
+    const msg = text.trim() ? validateComment(text) : null
+    if (msg) return setErr(msg)
+    add.mutate()
+  }
   // Lọc hẳn comment đã xoá/ẩn (backend soft-delete: author null, content bị thay thế) — khỏi UI như Facebook
   const visible = (c: Comment) => !c.hidden && !c.deleted && !!c.author
-  const items = (list.data?.items ?? []).filter(visible)
+  const items = (list.data?.pages.flatMap((p) => p.items) ?? []).filter(visible)
 
   return (
     <div className="border-t border-border pt-3 space-y-2">
@@ -99,7 +118,7 @@ export default function CommentThread({
             c={c}
             mine={c.author?.user_id === me?.user_id}
             busy={del.isPending}
-            onDelete={() => del.mutate(c.comment_id)}
+            onDelete={() => { del.reset(); setDeleting(c.comment_id) }}
           />
           {c.replies?.filter(visible).map((r) => (
             <div key={r.comment_id} className="ml-8">
@@ -107,15 +126,25 @@ export default function CommentThread({
                 c={r}
                 mine={r.author?.user_id === me?.user_id}
                 busy={del.isPending}
-                onDelete={() => del.mutate(r.comment_id)}
+                onDelete={() => { del.reset(); setDeleting(r.comment_id) }}
               />
             </div>
           ))}
         </div>
       ))}
+      {list.hasNextPage && (
+        <button className="text-sm font-semibold text-textMuted hover:underline" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
+          {list.isFetchingNextPage ? 'Đang tải...' : 'Xem thêm bình luận'}
+        </button>
+      )}
+      {deleting !== null && (
+        <ConfirmModal title="Xoá bình luận?" confirmLabel="Xoá" pending={del.isPending} error={del.error} onConfirm={() => del.mutate(deleting)} onClose={() => setDeleting(null)}>
+          <p className="text-textMuted">Bình luận đã xoá không khôi phục được.</p>
+        </ConfirmModal>
+      )}
       {file && (
         <div className="relative inline-block">
-          <img src={URL.createObjectURL(file)} alt="" className="h-16 rounded" />
+          <img src={previewUrl(file)} alt="" className="h-16 rounded" />
           <button
             className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-surface border border-border text-textMuted flex items-center justify-center"
             onClick={() => setFile(null)}
@@ -148,12 +177,12 @@ export default function CommentThread({
           placeholder="Viết bình luận..."
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && (text.trim() || file) && add.mutate()}
+          onKeyDown={(e) => e.key === 'Enter' && submit()}
         />
         <button
           className="btn-primary !px-3"
           disabled={(!text.trim() && !file) || add.isPending}
-          onClick={() => add.mutate()}
+          onClick={submit}
           aria-label="Gửi"
         >
           <Send size={15} />

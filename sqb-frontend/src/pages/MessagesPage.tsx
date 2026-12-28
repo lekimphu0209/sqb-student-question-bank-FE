@@ -274,7 +274,7 @@ export default function MessagesPage() {
               </div>
               </button>
               <button
-                className="p-2 rounded-full text-textMuted hover:bg-secondaryBtn shrink-0 lg:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                className="p-2 rounded-full text-textMuted hover:bg-secondaryBtn shrink-0 lg:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 focus-visible:opacity-100"
                 title="Ẩn vào kho bí mật"
                 aria-label={`Ẩn cuộc trò chuyện với ${c.display_name ?? ''}`}
                 onClick={() => hide.mutate(c.conversation_id)}

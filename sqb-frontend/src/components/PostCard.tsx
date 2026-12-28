@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Post } from '@/api/types'
 import { postApi, reactApi } from '@/api/endpoints'
 import { useAuthStore } from '@/store/auth'
 import { countWords, LIMITS, validatePostContent } from '@/lib/validation'
-import { uploadImages, validatePostMedia } from '@/lib/upload'
+import { previewUrl, uploadImages, validatePostMedia } from '@/lib/upload'
 import { Avatar, Badge, mediaType, mediaUrl, Modal, resolveMediaUrl, timeAgo } from './ui'
 import ReportModal from './ReportModal'
 import RichText from './RichText'
@@ -15,6 +15,16 @@ import { FileText, Flag, ImagePlus, Link2, MessageCircle, MoreHorizontal, Pencil
 import { toast } from '@/lib/toast'
 
 const COLLAPSE_CHARS = 300
+
+// Tên tệp có dấu % không hợp lệ làm decodeURIComponent ném lỗi và sập cả trang
+function fileName(url: string): string {
+  const name = url.split('/').pop() || 'tai-lieu'
+  try {
+    return decodeURIComponent(name)
+  } catch {
+    return name
+  }
+}
 
 // Badge nhỏ theo loại bài (phi chức năng đặc thù SQB)
 function postTypeLabel(t?: string): string | null {
@@ -29,6 +39,8 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
   const me = useAuthStore((s) => s.user)
   const isOwner = me?.user_id === post.author?.user_id
   const isLecturer = me?.role === 'LECTURER' || me?.role === 'ADMIN'
+  const navigate = useNavigate()
+  const onDetailPage = useLocation().pathname === `/posts/${post.post_id}`
   const [expanded, setExpanded] = useState(false)
   const [liked, setLiked] = useState(post.reacted_by_me)
   const [count, setCount] = useState(post.react_count)
@@ -76,10 +88,22 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
       setCount(post.react_count)
     },
     onSuccess: (d) => {
+      setLiked(d.my_reaction != null)
       setCount(d.total_count)
       qc.invalidateQueries({ queryKey: ['post', post.post_id] })
+      // Trang cá nhân lấy bài từ danh sách khác: đánh dấu cũ để lần mở sau thấy đúng lượt thích
+      qc.invalidateQueries({ queryKey: ['my-posts'], refetchType: 'none' })
     },
   })
+
+  // Số liệu mới từ máy chủ (tải lại, thích ở trang khác) phải thay số đang hiện
+  const liking = like.isPending
+  useEffect(() => {
+    if (liking) return
+    setLiked(post.reacted_by_me)
+    setCount(post.react_count)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [post.reacted_by_me, post.react_count])
 
   const update = useMutation({
     mutationFn: async () => {
@@ -110,7 +134,12 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
     mutationFn: () => postApi.remove(post.post_id),
     onSuccess: () => {
       setDeleteOpen(false)
-      invalidatePosts()
+      toast('Đã xoá bài viết', 'success')
+      // Ở trang chi tiết mà tải lại thì chỉ còn "không tìm thấy bài viết"
+      if (onDetailPage) navigate('/', { replace: true })
+      else qc.invalidateQueries({ queryKey: ['post', post.post_id] })
+      qc.invalidateQueries({ queryKey: ['feed'] })
+      qc.invalidateQueries({ queryKey: ['my-posts'] })
     },
   })
 
@@ -119,7 +148,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
     mutationFn: () => postApi.lecturerNotes(post.post_id, noteText.trim()),
     onSuccess: () => {
       setNoteOpen(false)
-      setNoteText('')
+      invalidatePosts()
       toast('Đã lưu ghi chú chuyên môn', 'success')
     },
     onError: (e: Error) => toast(e.message, 'error'),
@@ -144,8 +173,9 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
     setEditFiles(next)
   }
 
-  const long = post.content.length > COLLAPSE_CHARS
-  const text = long && !expanded ? post.content.slice(0, COLLAPSE_CHARS) + '…' : post.content
+  const content = post.content ?? ''
+  const long = content.length > COLLAPSE_CHARS
+  const text = long && !expanded ? content.slice(0, COLLAPSE_CHARS) + '…' : content
   const imageUrls = post.media_urls?.filter((m) => mediaType(m) === 'IMAGE').map((m) => resolveMediaUrl(mediaUrl(m)) ?? mediaUrl(m)) ?? []
   // Video bài giảng/video đính kèm — trước đây bị lọc bỏ nên post LEARNING_VIDEO trông như trống nội dung
   const videoUrls = post.media_urls?.filter((m) => mediaType(m) === 'VIDEO').map((m) => resolveMediaUrl(mediaUrl(m)) ?? mediaUrl(m)) ?? []
@@ -220,11 +250,12 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
                 </>
               ) : (
                 <>
-                {isLecturer && (
+                {isLecturer && post.can_edit_lecturer_note && (
                   <button
                     className="dropdown-item w-full text-sm"
                     onClick={() => {
                       setMenuOpen(false)
+                      setNoteText(post.lecturer_note ?? '')
                       setNoteOpen(true)
                     }}
                   >
@@ -271,7 +302,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
                     <img src={resolveMediaUrl(m.url) ?? m.url} alt="" className="aspect-square w-full rounded-md object-cover bg-bg" />
                   )}
                   <button
-                    className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100"
+                    className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                     onClick={() => setEditMedia((ms) => ms.filter((_, idx) => idx !== i))}
                     aria-label="Gỡ media khỏi bài viết"
                   >
@@ -282,12 +313,12 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
               {editFiles.map((f, i) => (
                 <div key={`new-${i}`} className="relative group">
                   {f.type.startsWith('video/') ? (
-                    <video src={URL.createObjectURL(f)} className="aspect-square w-full rounded-md object-cover bg-black" />
+                    <video src={previewUrl(f)} className="aspect-square w-full rounded-md object-cover bg-black" />
                   ) : (
-                    <img src={URL.createObjectURL(f)} alt={f.name} className="aspect-square w-full rounded-md object-cover bg-bg" />
+                    <img src={previewUrl(f)} alt={f.name} className="aspect-square w-full rounded-md object-cover bg-bg" />
                   )}
                   <button
-                    className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100"
+                    className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                     onClick={() => setEditFiles((fs) => fs.filter((_, idx) => idx !== i))}
                     aria-label="Bỏ ảnh mới chọn"
                   >
@@ -346,6 +377,16 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
         )
       )}
 
+      {post.lecturer_note && (
+        <div className="rounded-lg bg-primary/5 border border-primary/20 px-3 py-2.5 text-sm">
+          <div className="font-semibold text-primary flex items-center gap-1.5">
+            <StickyNote size={14} className="shrink-0" />
+            {post.noted_lecturer?.full_name ? `Lời nhắn của ${post.noted_lecturer.full_name}` : 'Lời nhắn của giảng viên'}
+          </div>
+          <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{post.lecturer_note}</p>
+        </div>
+      )}
+
       {videoUrls.map((u) => (
         <video
           key={u}
@@ -365,7 +406,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
           className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-primary hover:bg-hoverBg"
         >
           <FileText size={18} className="shrink-0" />
-          <span className="truncate">{decodeURIComponent(u.split('/').pop() ?? 'tai-lieu')}</span>
+          <span className="truncate">{fileName(u)}</span>
         </a>
       ))}
 

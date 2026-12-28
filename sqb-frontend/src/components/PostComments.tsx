@@ -4,10 +4,11 @@ import { commentApi } from '@/api/endpoints'
 import type { Comment } from '@/api/types'
 import EmoteButton from '@/components/EmoteButton'
 import ReportModal from '@/components/ReportModal'
-import { Avatar, EmptyState, ErrorBox, resolveMediaUrl, Spinner, timeAgo } from '@/components/ui'
+import { Avatar, ConfirmModal, EmptyState, ErrorBox, resolveMediaUrl, Spinner, timeAgo } from '@/components/ui'
 import { validateComment } from '@/lib/validation'
 import { applyEmotes, insertAtCursor } from '@/lib/emote'
-import { uploadImages, validateImages } from '@/lib/upload'
+import { previewUrl, uploadImages, validateImages } from '@/lib/upload'
+import { useSingleFlight } from '@/lib/singleFlight'
 import { useAuthStore } from '@/store/auth'
 import { ImagePlus, Send, X } from 'lucide-react'
 
@@ -20,10 +21,13 @@ function CommentItem({
 }: {
   c: Comment
   postId: number
-  onDelete: (id: number) => void
+  onDelete: (id: number, onDone?: () => void) => void
   onReport: (id: number) => void
-  onEdit: (id: number, content: string) => void
+  onEdit: (id: number, content: string) => Promise<unknown>
 }) {
+  const qc = useQueryClient()
+  const [editErr, setEditErr] = useState<string | null>(null)
+  const [savingEdit, setSavingEdit] = useState(false)
   const me = useAuthStore((s) => s.user)
   const [editing, setEditing] = useState(false)
   const [editText, setEditText] = useState(c.content ?? '')
@@ -38,7 +42,7 @@ function CommentItem({
   const replyFileRef = useRef<HTMLInputElement>(null)
 
   const reply = useMutation({
-    mutationFn: async () => {
+    mutationFn: useSingleFlight<Comment>(async () => {
       const urls = replyFile ? await uploadImages([replyFile], 'COMMENT') : undefined
       return commentApi.create({
         target_type: 'POST',
@@ -47,10 +51,12 @@ function CommentItem({
         parent_comment_id: c.comment_id,
         media_url: urls?.[0],
       })
-    },
+    }),
     onSuccess: (created) => {
       // chèn reply mới vào đầu danh sách ngay (backend xếp mới nhất trước) — khỏi chờ refetch
-      setChildren((prev) => [created, ...(prev ?? c.replies ?? [])])
+      setChildren((prev) => [created, ...(prev ?? c.replies ?? []).filter((r) => r.comment_id !== created.comment_id)])
+      qc.invalidateQueries({ queryKey: ['post', postId] })
+      qc.invalidateQueries({ queryKey: ['feed'] })
       setReplyText('')
       setReplyFile(null)
       setReplyErr(null)
@@ -59,6 +65,17 @@ function CommentItem({
     },
     onError: (e: Error) => setReplyErr(e.message),
   })
+
+  // Danh sách phản hồi đã mở rộng nằm ở đây chứ không ở cache, nên sửa/xoá xong phải cập nhật tại chỗ
+  const deleteReply = (id: number, onDone?: () => void) =>
+    onDelete(id, () => {
+      setChildren((prev) => prev && prev.filter((r) => r.comment_id !== id))
+      onDone?.()
+    })
+  const editReply = async (id: number, content: string) => {
+    await onEdit(id, content)
+    setChildren((prev) => prev && prev.map((r) => (r.comment_id === id ? { ...r, content } : r)))
+  }
 
   const shown = children ?? c.replies ?? []
   const total = c.reply_count ?? shown.length
@@ -72,7 +89,7 @@ function CommentItem({
     return (
       <>
         {shown.map((r) => (
-          <CommentItem key={r.comment_id} c={r} postId={postId} onDelete={onDelete} onReport={onReport} onEdit={onEdit} />
+          <CommentItem key={r.comment_id} c={r} postId={postId} onDelete={deleteReply} onReport={onReport} onEdit={editReply} />
         ))}
         {canExpand && (
           <button
@@ -111,15 +128,27 @@ function CommentItem({
     }
   }
 
-  function saveEdit() {
+  async function saveEdit() {
     const content = applyEmotes(editText.trim())
-    if (!content) return
-    onEdit(c.comment_id, content)
-    setEditing(false)
+    if (!content || savingEdit) return
+    const err = validateComment(content)
+    if (err) return setEditErr(err)
+    setSavingEdit(true)
+    setEditErr(null)
+    try {
+      await onEdit(c.comment_id, content)
+      setEditing(false)
+    } catch (e) {
+      setEditErr((e as Error).message) // giữ ô sửa mở để không mất chữ vừa gõ
+    } finally {
+      setSavingEdit(false)
+    }
   }
 
   function sendReply() {
     if ((!replyText.trim() && !replyFile) || reply.isPending) return
+    const err = replyText.trim() ? validateComment(replyText) : null
+    if (err) return setReplyErr(err)
     reply.mutate()
   }
 
@@ -141,13 +170,14 @@ function CommentItem({
                   if (e.key === 'Escape') setEditing(false)
                 }}
               />
-              <button className="btn-primary !py-1 !px-2 text-xs" onClick={saveEdit}>Lưu</button>
+              <button className="btn-primary !py-1 !px-2 text-xs" onClick={saveEdit} disabled={savingEdit}>{savingEdit ? 'Đang lưu...' : 'Lưu'}</button>
               <button className="btn-ghost !py-1 !px-2 text-xs" onClick={() => setEditing(false)}>Huỷ</button>
             </div>
           ) : (
             // comment chỉ có ảnh → content rỗng, không render khối text trống
             !!c.content && <div className="text-sm whitespace-pre-wrap break-words">{c.content}</div>
           )}
+          {editing && editErr && <p className="error-text">{editErr}</p>}
           {c.media_url && <img src={resolveMediaUrl(c.media_url) ?? ''} alt="" className="mt-1 max-h-48 rounded" />}
         </div>
         <div className="text-xs text-textMuted pl-3 mt-0.5 flex items-center gap-2 font-medium">
@@ -157,16 +187,16 @@ function CommentItem({
           <span>{timeAgo(c.created_at)}</span>
           {mine ? (
             <>
-              <button className="hover:underline opacity-0 group-hover:opacity-100" onClick={() => { setEditing(true); setEditText(c.content ?? '') }}>
+              <button className="hover:underline opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" onClick={() => { setEditing(true); setEditErr(null); setEditText(c.content ?? '') }}>
                 Sửa
               </button>
               {/* Chủ bình luận được xoá comment của mình (chủ bài viết KHÔNG được xoá) */}
-              <button className="hover:underline text-danger opacity-0 group-hover:opacity-100" onClick={() => onDelete(c.comment_id)}>
+              <button className="hover:underline text-danger opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" onClick={() => onDelete(c.comment_id)}>
                 Xoá
               </button>
             </>
           ) : (
-            <button className="hover:underline opacity-0 group-hover:opacity-100" onClick={() => onReport(c.comment_id)}>
+            <button className="hover:underline opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" onClick={() => onReport(c.comment_id)}>
               Báo cáo
             </button>
           )}
@@ -175,7 +205,7 @@ function CommentItem({
           <div className="mt-2 space-y-2">
             {replyFile && (
               <div className="relative inline-block">
-                <img src={URL.createObjectURL(replyFile)} alt="" className="h-16 rounded" />
+                <img src={previewUrl(replyFile)} alt="" className="h-16 rounded" />
                 <button
                   className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-surface border border-border text-textMuted flex items-center justify-center"
                   onClick={() => setReplyFile(null)}
@@ -239,7 +269,7 @@ function CommentItem({
         {shown.length > 0 && (
           <div className="mt-2 space-y-2 pl-4 border-l border-border">
             {shown.map((r) => (
-              <CommentItem key={r.comment_id} c={r} postId={postId} onDelete={onDelete} onReport={onReport} onEdit={onEdit} />
+              <CommentItem key={r.comment_id} c={r} postId={postId} onDelete={deleteReply} onReport={onReport} onEdit={editReply} />
             ))}
           </div>
         )}
@@ -299,14 +329,18 @@ export default function PostComments({
     qc.invalidateQueries({ queryKey: ['feed'] })
   }
 
+  const [deleting, setDeleting] = useState<{ id: number; onDone?: () => void } | null>(null)
   const del = useMutation({
-    mutationFn: (id: number) => commentApi.remove(id),
-    onSuccess: invalidate,
-    onError: (e: Error) => setError(e.message),
+    mutationFn: (v: { id: number; onDone?: () => void }) => commentApi.remove(v.id),
+    onSuccess: (_, v) => {
+      v.onDone?.()
+      setDeleting(null)
+      invalidate()
+    },
   })
 
   const add = useMutation({
-    mutationFn: async () => {
+    mutationFn: useSingleFlight(async () => {
       const urls = file ? await uploadImages([file], 'COMMENT') : undefined
       return commentApi.create({
         target_type: 'POST',
@@ -314,7 +348,7 @@ export default function PostComments({
         content: applyEmotes(text.trim()),
         media_url: urls?.[0],
       })
-    },
+    }),
     onSuccess: () => {
       setText('')
       setFile(null)
@@ -327,7 +361,6 @@ export default function PostComments({
   const edit = useMutation({
     mutationFn: ({ id, content }: { id: number; content: string }) => commentApi.update(id, { content }),
     onSuccess: invalidate,
-    onError: (e: Error) => setError(e.message),
   })
 
   const fetched = comments.data?.pages.flatMap((p) => p.items) ?? []
@@ -338,7 +371,7 @@ export default function PostComments({
 
   function submit() {
     // Cho phép gửi comment chỉ có ảnh không cần text — backend chấp nhận content rỗng + media_url (verified)
-    if (!text.trim() && !file) return
+    if ((!text.trim() && !file) || add.isPending) return
     if (text.trim()) {
       const err = validateComment(text)
       if (err) return setError(err)
@@ -350,7 +383,7 @@ export default function PostComments({
     <div className="space-y-2">
       {file && (
         <div className="relative inline-block">
-          <img src={URL.createObjectURL(file)} alt="" className="h-20 rounded" />
+          <img src={previewUrl(file)} alt="" className="h-20 rounded" />
           <button
             className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-surface border border-border text-textMuted flex items-center justify-center"
             onClick={() => setFile(null)}
@@ -425,9 +458,9 @@ export default function PostComments({
             key={c.comment_id}
             c={c}
             postId={postId}
-            onDelete={(id) => del.mutate(id)}
+            onDelete={(id, onDone) => { del.reset(); setDeleting({ id, onDone }) }}
             onReport={setReportId}
-            onEdit={(id, content) => edit.mutate({ id, content })}
+            onEdit={(id, content) => edit.mutateAsync({ id, content })}
           />
         ))}
       </div>
@@ -456,6 +489,12 @@ export default function PostComments({
 
       {/* input ở cuối như Facebook */}
       {inputRow}
+
+      {deleting && (
+        <ConfirmModal title="Xoá bình luận?" confirmLabel="Xoá" pending={del.isPending} error={del.error} onConfirm={() => del.mutate(deleting)} onClose={() => setDeleting(null)}>
+          <p className="text-textMuted">Bình luận đã xoá không khôi phục được.</p>
+        </ConfirmModal>
+      )}
 
       {reportId !== null && (
         <ReportModal open onClose={() => setReportId(null)} targetType="COMMENT" targetId={reportId} />

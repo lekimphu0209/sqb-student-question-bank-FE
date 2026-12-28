@@ -1,15 +1,29 @@
 import { Link } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban } from 'lucide-react'
 import { blockApi } from '@/api/endpoints'
+import { useInfiniteScroll } from '@/lib/infiniteScroll'
+import { toast } from '@/lib/toast'
 import { Avatar, CardSkeleton, EmptyState, ErrorBox, timeAgo, PageHeader } from '@/components/ui'
 
 export default function BlockedPage() {
   const qc = useQueryClient()
-  const q = useQuery({ queryKey: ['blocked'], queryFn: () => blockApi.list(null, 50) })
+  const q = useInfiniteQuery({
+    queryKey: ['blocked'],
+    queryFn: ({ pageParam }) => blockApi.list(pageParam, 50),
+    initialPageParam: null as string | number | null,
+    getNextPageParam: (last) => (last.pagination?.has_next ? last.pagination.after : undefined),
+  })
+  const sentinel = useInfiniteScroll(q)
+  const items = q.data?.pages.flatMap((p) => p.items) ?? []
   const unblock = useMutation({
     mutationFn: (id: number) => blockApi.unblock(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['blocked'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['blocked'] })
+      qc.invalidateQueries({ queryKey: ['rel-stats'] })
+      toast('Đã bỏ chặn', 'success')
+    },
+    onError: (e: Error) => toast(e.message, 'error'),
   })
 
   return (
@@ -18,9 +32,9 @@ export default function BlockedPage() {
 
       {q.isPending && <CardSkeleton />}
       {q.isError && <ErrorBox error={q.error} onRetry={() => q.refetch()} />}
-      {q.isSuccess && q.data.items.length === 0 && <EmptyState icon={<Ban size={32} />}>Bạn chưa chặn ai.</EmptyState>}
+      {q.isSuccess && items.length === 0 && <EmptyState icon={<Ban size={32} />}>Bạn chưa chặn ai.</EmptyState>}
 
-      {q.data?.items.map((u) => (
+      {items.map((u) => (
         <div key={u.user_id} className="card flex items-center gap-3">
           <Link to={`/users/${u.user_id}`}>
             <Avatar src={u.avatar_url} frame={u.frame_url} name={u.full_name} />
@@ -34,6 +48,7 @@ export default function BlockedPage() {
           </button>
         </div>
       ))}
+      <div ref={sentinel} />
     </>
   )
 }

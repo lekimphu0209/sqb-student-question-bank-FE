@@ -24,7 +24,11 @@ export default function DevicesPage() {
   const q = useQuery({ queryKey: ['devices'], queryFn: deviceApi.list })
   const logoutDevice = useMutation({
     mutationFn: (id: number) => deviceApi.logoutDevice(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['devices'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['devices'] })
+      toast('Đã đăng xuất thiết bị', 'success')
+    },
+    onError: (e: Error) => toast(e.message, 'error'),
   })
   const remove = useMutation({
     mutationFn: (id: number) => deviceApi.remove(id),

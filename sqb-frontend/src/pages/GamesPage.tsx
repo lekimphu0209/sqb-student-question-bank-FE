@@ -28,6 +28,19 @@ const TABS = [
   { key: 'badges', label: 'Huy hiệu' },
 ]
 
+const TIER_LABELS: Record<string, string> = { BRONZE: 'Đồng', SILVER: 'Bạc', GOLD: 'Vàng', PLATINUM: 'Bạch kim' }
+const GAME_LABELS: Record<string, string> = {
+  GAME_1_PARTICIPANTS: 'Đoán số bạn nộp bài',
+  GAME_2_APPROVED_QUESTIONS: 'Đoán số câu được duyệt',
+  GAME_3_AUTHOR_CONFIDENCE: 'Độ tự tin của tác giả',
+  GAME_4_SUBJECT_BANK_SIZE: 'Đoán quy mô ngân hàng',
+  GAME_5_REPORT_ERROR: 'Thợ săn lỗi',
+  GAME_6_LLM_IDENTIFICATION: 'Tìm câu do AI tạo',
+}
+const TARGET_LABELS: Record<string, string> = { COURSE_CLASS: 'Lớp học phần', SESSION: 'Phiên câu hỏi', SUBJECT: 'Môn học', GAME6_SESSION: 'Phiên minigame' }
+// Dự đoán là số đếm: chỉ nhận số nguyên không âm
+const isCount = (v: string) => /^\d+$/.test(v.trim())
+
 // Khung chung cho 1 game đặt dự đoán
 function GameCard({
   title,
@@ -125,7 +138,7 @@ function PlayTab() {
         desc="Đoán số sinh viên sẽ nộp phiên đề xuất ngày mai trong lớp"
         pending={g1.isPending}
         error={err.g1}
-        disabled={!classId || !cnt1 || Number(cnt1) < 0}
+        disabled={!classId || !isCount(cnt1)}
         onSubmit={() => g1.mutate()}
       >
         <select className="input" value={classId} onChange={(e) => setClassId(Number(e.target.value) || '')}>
@@ -147,7 +160,7 @@ function PlayTab() {
         desc="Đoán số câu hỏi LLM và con người được duyệt trong một phiên"
         pending={g2.isPending}
         error={err.g2}
-        disabled={!sessId}
+        disabled={!sessId || (!llm && !human) || (!!llm && !isCount(llm)) || (!!human && !isCount(human))}
         onSubmit={() => g2.mutate()}
       >
         <select className="input" value={sessId} onChange={(e) => setSessId(Number(e.target.value) || '')}>
@@ -169,7 +182,7 @@ function PlayTab() {
         desc="Đoán tổng số câu hỏi trong ngân hàng môn học cuối kỳ"
         pending={g4.isPending}
         error={err.g4}
-        disabled={!subId || !bank || Number(bank) < 0}
+        disabled={!subId || !isCount(bank)}
         onSubmit={() => g4.mutate()}
       >
         <select className="input" value={subId} onChange={(e) => setSubId(Number(e.target.value) || '')}>
@@ -349,9 +362,9 @@ function PredictionsTab() {
       {list.map((p) => (
         <div key={p.prediction_id} className="card flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="font-semibold text-sm">{p.game_type.replace(/_/g, ' ')}</div>
+            <div className="font-semibold text-sm">{GAME_LABELS[p.game_type] ?? 'Minigame'}</div>
             <div className="text-xs text-textMuted">
-              {p.target_type} #{p.target_id} · {timeAgo(p.created_at)}
+              {TARGET_LABELS[p.target_type] ?? 'Mục'} số {p.target_id} · {timeAgo(p.created_at)}
             </div>
           </div>
           <Badge tone={p.status === 'PENDING' ? 'muted' : p.is_correct ? 'success' : 'danger'}>
@@ -382,7 +395,7 @@ function BadgesTab() {
             {b.icon_url ? <img src={resolveMediaUrl(b.icon_url) ?? ''} alt="" className="w-14 h-14 mx-auto" /> : <Medal size={56} className="mx-auto text-primary" />}
             <div className="font-semibold text-sm">{b.name}</div>
             <Badge tone={got ? (TIER_TONE[b.badge_tier] ?? 'muted') : 'muted'}>
-              {got ? b.badge_tier : 'Chưa đạt'}
+              {got ? TIER_LABELS[b.badge_tier] ?? b.badge_tier : 'Chưa đạt'}
             </Badge>
             <div className="text-xs text-textMuted">{b.description}</div>
             {b.holders_count != null && <div className="text-[11px] text-textMuted">{b.holders_count} người đạt</div>}
@@ -405,7 +418,14 @@ export default function GamesPage() {
   const checkInStatus = useQuery({ queryKey: ['checkin'], queryFn: gameApi.checkInStatus })
   const checkIn = useMutation({
     mutationFn: gameApi.checkIn,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['checkin'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['checkin'] })
+      qc.invalidateQueries({ queryKey: ['shop'] })
+    },
+    onError: (e: Error) => {
+      toast(e.message, 'error')
+      qc.invalidateQueries({ queryKey: ['checkin'] })
+    },
   })
 
   return (

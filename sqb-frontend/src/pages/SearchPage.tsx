@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { searchApi } from '@/api/endpoints'
 import type { SearchResultItem, SearchType } from '@/api/types'
 import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, Tabs, timeAgo, StatusBadge, difficultyLabel, PageHeader, ROLE_LABELS } from '@/components/ui'
+import { toast } from '@/lib/toast'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { MessageCircle, Star, ThumbsUp, X } from 'lucide-react'
 
@@ -94,6 +95,8 @@ export default function SearchPage() {
   const query = params.get('query') ?? ''
   const type = (params.get('type') as SearchType) || 'ALL'
   const [input, setInput] = useState(query)
+  // Tìm từ ô trên cùng hoặc bấm Quay lại khi đang ở trang này
+  useEffect(() => setInput(query), [query])
   const qc = useQueryClient()
 
   const saved = useQuery({ queryKey: ['search-saved'], queryFn: searchApi.saved })
@@ -110,6 +113,7 @@ export default function SearchPage() {
   const removeSaved = useMutation({
     mutationFn: (id: number) => searchApi.removeSaved(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['search-saved'] }),
+    onError: (e: Error) => toast(e.message, 'error'),
   })
 
   function doSearch(q: string, t: SearchType = type) {

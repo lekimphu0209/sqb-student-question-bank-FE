@@ -1,3 +1,4 @@
+import { openNotiTarget } from '@/lib/notiTarget'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -54,7 +55,7 @@ export default function NotiBell() {
   function clickItem(n: NotificationItem) {
     if (!n.read_at) read.mutate(n.notification_id)
     setOpen(false)
-    if (n.target?.url) navigate(n.target.url)
+    openNotiTarget(n.target?.url, navigate)
   }
 
   function Row({ n }: { n: NotificationItem }) {

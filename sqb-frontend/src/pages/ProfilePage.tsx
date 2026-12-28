@@ -7,12 +7,24 @@ import { useAuthStore } from '@/store/auth'
 import PostCard from '@/components/PostCard'
 import PostComposer from '@/components/PostComposer'
 import ReportModal from '@/components/ReportModal'
-import { Avatar, EmptyState, ErrorBox, Modal, Spinner, timeAgo , resolveMediaUrl, ROLE_LABELS } from '@/components/ui'
+import { Avatar, ConfirmModal, EmptyState, ErrorBox, Modal, Spinner, timeAgo , resolveMediaUrl, ROLE_LABELS } from '@/components/ui'
 import { openDirectChat } from '@/lib/directChat'
-import { uploadImages } from '@/lib/upload'
+import { previewUrl, uploadImages, validateImages } from '@/lib/upload'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { toast } from '@/lib/toast'
 import { Award, FileText, ImagePlus, MessageCircle, Pencil } from 'lucide-react'
+
+// Lời mời đang chờ không cho biết ai gửi: có trong danh sách nhận được thì là họ mời mình
+async function invitedMe(userId: number): Promise<boolean> {
+  let after: string | number | null = null
+  for (let i = 0; i < 5; i++) {
+    const page = await friendApi.received(after, 50)
+    if (page.items.some((r) => ((r as unknown as { requester?: { user_id: number } }).requester ?? r.user)?.user_id === userId)) return true
+    if (!page.pagination?.has_next || page.pagination.after == null) return false
+    after = page.pagination.after
+  }
+  return false
+}
 
 // Nút hành động quan hệ trên profile người khác (BF-07)
 function RelationActions({ userId }: { userId: number }) {
@@ -24,16 +36,25 @@ function RelationActions({ userId }: { userId: number }) {
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['rel-stats', userId] })
     qc.invalidateQueries({ queryKey: ['profile'] })
+    for (const k of ['friends', 'friend-req', 'following', 'blocked']) qc.invalidateQueries({ queryKey: [k] })
   }
+  const onError = (e: Error) => {
+    toast(e.message, 'error')
+    invalidate()
+  }
+  const [asking, setAsking] = useState<'unfriend' | 'block' | null>(null)
+  const pending = stats.data?.relationship_with_me.friend_request_status === 'PENDING' && !stats.data.relationship_with_me.friend
+  const incoming = useQuery({ queryKey: ['friend-req', 'from', userId], queryFn: () => invitedMe(userId), enabled: pending })
 
-  const sendReq = useMutation({ mutationFn: () => friendApi.request(userId), onSuccess: invalidate })
-  const acceptReq = useMutation({ mutationFn: () => friendApi.accept(userId), onSuccess: invalidate })
-  const declineReq = useMutation({ mutationFn: () => friendApi.decline(userId), onSuccess: invalidate })
-  const unfriend = useMutation({ mutationFn: () => friendApi.unfriend(userId), onSuccess: invalidate })
-  const follow = useMutation({ mutationFn: () => followApi.follow(userId), onSuccess: invalidate })
-  const unfollow = useMutation({ mutationFn: () => followApi.unfollow(userId), onSuccess: invalidate })
-  const block = useMutation({ mutationFn: () => blockApi.block(userId), onSuccess: invalidate })
-  const unblock = useMutation({ mutationFn: () => blockApi.unblock(userId), onSuccess: invalidate })
+  const sendReq = useMutation({ mutationFn: () => friendApi.request(userId), onSuccess: invalidate, onError })
+  const acceptReq = useMutation({ mutationFn: () => friendApi.accept(userId), onSuccess: invalidate, onError })
+  const declineReq = useMutation({ mutationFn: () => friendApi.decline(userId), onSuccess: invalidate, onError })
+  const unfriend = useMutation({ mutationFn: () => friendApi.unfriend(userId), onSuccess: () => { setAsking(null); invalidate() } })
+  const cancelReq = useMutation({ mutationFn: () => friendApi.cancelRequest(userId), onSuccess: invalidate, onError })
+  const follow = useMutation({ mutationFn: () => followApi.follow(userId), onSuccess: invalidate, onError })
+  const unfollow = useMutation({ mutationFn: () => followApi.unfollow(userId), onSuccess: invalidate, onError })
+  const block = useMutation({ mutationFn: () => blockApi.block(userId), onSuccess: () => { setAsking(null); invalidate() } })
+  const unblock = useMutation({ mutationFn: () => blockApi.unblock(userId), onSuccess: invalidate, onError })
   const chat = useMutation({
     mutationFn: () => openDirectChat(userId),
     onSuccess: (conversationId) => navigate(`/messages/${conversationId}`),
@@ -43,19 +64,24 @@ function RelationActions({ userId }: { userId: number }) {
   const r = stats.data.relationship_with_me
   const busy =
     sendReq.isPending || acceptReq.isPending || unfriend.isPending || follow.isPending ||
-    unfollow.isPending || block.isPending || unblock.isPending || chat.isPending || declineReq.isPending
+    unfollow.isPending || block.isPending || unblock.isPending || chat.isPending || declineReq.isPending || cancelReq.isPending
 
   return (
-    <div className="mt-3 space-y-2">
+    <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
         {r.friend ? (
-          <button className="btn-ghost" disabled={busy} onClick={() => unfriend.mutate()}>Huỷ kết bạn</button>
-        ) : r.friend_request_status === 'PENDING' ? (
-          <button className="btn-ghost" disabled={busy} onClick={() => declineReq.mutate()}>Huỷ lời mời</button>
-        ) : r.friend_request_status === 'NONE' || r.friend_request_status === 'DECLINED' ? (
+          <button className="btn-ghost" disabled={busy} onClick={() => { unfriend.reset(); setAsking('unfriend') }}>Huỷ kết bạn</button>
+        ) : !pending ? (
           <button className="btn-primary" disabled={busy} onClick={() => sendReq.mutate()}>+ Kết bạn</button>
+        ) : incoming.isPending ? (
+          <button className="btn-ghost" disabled>Đang tải lời mời...</button>
+        ) : incoming.data ? (
+          <>
+            <button className="btn-primary" disabled={busy} onClick={() => acceptReq.mutate()}>Chấp nhận kết bạn</button>
+            <button className="btn-ghost" disabled={busy} onClick={() => declineReq.mutate()}>Từ chối</button>
+          </>
         ) : (
-          <button className="btn-primary" disabled={busy} onClick={() => acceptReq.mutate()}>Chấp nhận kết bạn</button>
+          <button className="btn-ghost" disabled={busy} onClick={() => cancelReq.mutate()}>Thu hồi lời mời</button>
         )}
 
         {r.following ? (
@@ -69,11 +95,27 @@ function RelationActions({ userId }: { userId: number }) {
         {r.blocked ? (
           <button className="btn-ghost text-danger" disabled={busy} onClick={() => unblock.mutate()}>Bỏ chặn</button>
         ) : (
-          <button className="btn-ghost text-danger" disabled={busy} onClick={() => block.mutate()}>Chặn</button>
+          <button className="btn-ghost text-danger" disabled={busy} onClick={() => { block.reset(); setAsking('block') }}>Chặn</button>
         )}
         <button className="btn-ghost" onClick={() => setReportOpen(true)}>Báo cáo</button>
       </div>
       {chat.isError && <p className="error-text">{(chat.error as Error).message}</p>}
+      {asking && (
+        <ConfirmModal
+          title={asking === 'block' ? 'Chặn người dùng?' : 'Huỷ kết bạn?'}
+          confirmLabel={asking === 'block' ? 'Chặn' : 'Huỷ kết bạn'}
+          pending={block.isPending || unfriend.isPending}
+          error={asking === 'block' ? block.error : unfriend.error}
+          onConfirm={() => (asking === 'block' ? block.mutate() : unfriend.mutate())}
+          onClose={() => setAsking(null)}
+        >
+          <p className="text-textMuted">
+            {asking === 'block'
+              ? 'Hai người sẽ không thấy nhau: bài viết, tin nhắn và lời mời đều bị ẩn hai chiều.'
+              : 'Muốn kết bạn lại phải gửi lời mời mới.'}
+          </p>
+        </ConfirmModal>
+      )}
       <ReportModal open={reportOpen} onClose={() => setReportOpen(false)} targetType="USER" targetId={userId} />
     </div>
   )
@@ -139,6 +181,16 @@ function EditProfileModal({ profile, open, onClose }: { profile: Profile; open: 
   const avatarRef = useRef<HTMLInputElement>(null)
   const coverRef = useRef<HTMLInputElement>(null)
 
+  // Chặn tệp sai loại hoặc quá lớn ngay khi chọn, thay vì tải lên rồi mới hỏng
+  function pick(e: React.ChangeEvent<HTMLInputElement>, set: (f: File) => void) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    const msg = validateImages([f], 1)
+    setError(msg)
+    if (!msg) set(f)
+  }
+
   async function save() {
     if (!fullName.trim()) return setError('Vui lòng nhập họ tên.')
     setSaving(true)
@@ -154,7 +206,7 @@ function EditProfileModal({ profile, open, onClose }: { profile: Profile; open: 
       // Đồng bộ avatar vào auth store -> header cập nhật ngay
       const s = useAuthStore.getState()
       if (s.user && s.accessToken) {
-        s.setAuth({ ...s.user, avatar_url: updated.avatar_url ?? s.user.avatar_url }, s.accessToken, s.refreshToken)
+        s.setAuth({ ...s.user, avatar_url: updated.avatar_url ?? s.user.avatar_url, cover_url: updated.cover_url ?? s.user.cover_url }, s.accessToken, s.refreshToken)
       }
       qc.invalidateQueries({ queryKey: ['profile'] })
       toast('Đã cập nhật hồ sơ', 'success')
@@ -166,15 +218,15 @@ function EditProfileModal({ profile, open, onClose }: { profile: Profile; open: 
     }
   }
 
-  const avatarPreview = avatarFile ? URL.createObjectURL(avatarFile) : profile.avatar_url
-  const coverPreview = coverFile ? URL.createObjectURL(coverFile) : profile.cover_url
+  const avatarPreview = avatarFile ? previewUrl(avatarFile) : profile.avatar_url
+  const coverPreview = coverFile ? previewUrl(coverFile) : resolveMediaUrl(profile.cover_url)
 
   return (
     <Modal open={open} onClose={onClose} title="Chỉnh sửa hồ sơ">
       <div className="space-y-4">
         <div
           className="h-24 rounded-md bg-primary/20 bg-cover bg-center relative"
-          style={coverPreview ? { backgroundImage: `url(${coverPreview})` } : {}}
+          style={coverPreview ? { backgroundImage: `url("${coverPreview}")` } : {}}
         >
           <button
             className="absolute bottom-2 right-2 btn-ghost text-xs !py-1 !px-2 bg-surface/80"
@@ -189,8 +241,8 @@ function EditProfileModal({ profile, open, onClose }: { profile: Profile; open: 
             <ImagePlus size={14} className="inline mr-1 -mt-0.5" />Đổi ảnh đại diện
           </button>
         </div>
-        <input ref={avatarRef} type="file" accept="image/*" hidden onChange={(e) => setAvatarFile(e.target.files?.[0] ?? null)} />
-        <input ref={coverRef} type="file" accept="image/*" hidden onChange={(e) => setCoverFile(e.target.files?.[0] ?? null)} />
+        <input ref={avatarRef} type="file" accept="image/*" hidden onChange={(e) => pick(e, setAvatarFile)} />
+        <input ref={coverRef} type="file" accept="image/*" hidden onChange={(e) => pick(e, setCoverFile)} />
         <div>
           <label className="label">Họ tên *</label>
           <input className="input" value={fullName} onChange={(e) => setFullName(e.target.value)} />
@@ -262,8 +314,13 @@ function ProfileSessions({ userId }: { userId: number }) {
   )
 }
 
+// Mỗi người một bản riêng: chuyển từ trang người này sang người khác không giữ lại tab và hộp thoại cũ
 export default function ProfilePage() {
   const { userId } = useParams()
+  return <ProfileView key={userId ?? 'me'} userId={userId} />
+}
+
+function ProfileView({ userId }: { userId?: string }) {
   const me = useAuthStore((s) => s.user)
   const isMe = !userId || Number(userId) === me?.user_id
 
@@ -321,10 +378,10 @@ export default function ProfilePage() {
        <div className="mx-auto max-w-[1095px]">
         <div
           className="aspect-[16/6] max-h-[400px] w-full lg:rounded-b-lg bg-secondaryBtn bg-cover bg-center"
-          style={p.cover_url ? { backgroundImage: `url(${p.cover_url})` } : {}}
+          style={p.cover_url ? { backgroundImage: `url("${resolveMediaUrl(p.cover_url)}")` } : {}}
         />
         <div className="px-4 sm:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-4 -mt-12 sm:-mt-9 pb-4 border-b border-border">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3 sm:gap-4 -mt-12 sm:-mt-9 pb-4 border-b border-border">
             <div className={`rounded-full ring-4 ring-surface w-fit ${p.frame_url ? 'mx-3 mb-3 sm:mr-5' : ''}`}>
               <Avatar src={p.avatar_url} frame={p.frame_url} name={p.full_name} size={168} />
             </div>
@@ -355,7 +412,7 @@ export default function ProfilePage() {
                 {p.school_faculty ? ` · ${p.school_faculty}` : ''}
               </p>
             </div>
-            <div className="shrink-0 sm:pb-1">
+            <div className={isMe ? 'shrink-0 sm:pb-1' : 'w-full'}>
               {isMe ? (
                 <button className="btn-secondary" onClick={() => setEditOpen(true)}>
                   <Pencil size={14} className="inline mr-1.5 -mt-0.5" />Chỉnh sửa trang cá nhân
@@ -466,7 +523,7 @@ export default function ProfilePage() {
                     )}
                     <div>
                       <div className="text-xs font-semibold">{b.name}</div>
-                      <div className="text-[10px] uppercase text-textMuted">{b.badge_tier}</div>
+                      <div className="text-[10px] text-textMuted">{{ BRONZE: 'Đồng', SILVER: 'Bạc', GOLD: 'Vàng', PLATINUM: 'Bạch kim' }[b.badge_tier] ?? b.badge_tier}</div>
                     </div>
                   </div>
                 ))}
@@ -499,12 +556,13 @@ export default function ProfilePage() {
               </Link>
             ))}
           </div>
+          {friends.data?.pagination?.has_next && <Link to="/friends" className="btn-ghost w-full mt-3">Xem tất cả bạn bè</Link>}
         </div>
       )}
 
       </div>
 
-      {isMe && <EditProfileModal profile={p} open={editOpen} onClose={() => setEditOpen(false)} />}
+      {isMe && editOpen && <EditProfileModal profile={p} open={editOpen} onClose={() => setEditOpen(false)} />}
       {isMe && followTab && <FollowListModal tab={followTab} onClose={() => setFollowTab(null)} />}
     </div>
   )

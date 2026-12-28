@@ -30,7 +30,10 @@ function ClassStudents({ cls }: { cls: CourseClass }) {
         student_codes: codes.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean),
       }),
     onSuccess: (r) => {
-      setCodes('')
+      // Giữ lại mã không tìm thấy trong ô để sửa rồi gán lại
+      setCodes((r?.not_found_codes ?? []).join(', '))
+      qc.invalidateQueries({ queryKey: ['lecturer-classes'] })
+      qc.invalidateQueries({ queryKey: ['my-classes'] })
       qc.invalidateQueries({ queryKey: ['class-students', cls.course_class_id] })
       if (r?.not_found_count) toast(`Không tìm thấy MSSV: ${(r.not_found_codes ?? []).join(', ')}`, 'error')
       else toast('Đã gán sinh viên vào lớp', 'success')

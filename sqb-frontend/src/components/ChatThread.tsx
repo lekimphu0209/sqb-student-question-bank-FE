@@ -715,7 +715,7 @@ export default function ChatThread({
                   {!m.local && !m.revoked && (
                     <div className={`relative self-center shrink-0 ${mine ? '-order-1' : ''}`}>
                       <button
-                        className={`w-8 h-8 rounded-full text-textMuted hover:bg-hoverBg flex items-center justify-center transition-opacity focus-visible:opacity-100 group-hover:opacity-100 ${
+                        className={`w-8 h-8 rounded-full text-textMuted hover:bg-hoverBg flex items-center justify-center transition-opacity focus-visible:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 ${
                           menuFor === m.message_id ? '' : 'lg:opacity-0'
                         }`}
                         onClick={() => setMenuFor(menuFor === m.message_id ? null : m.message_id)}

@@ -3,7 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { postApi } from '@/api/endpoints'
 import { useAuthStore } from '@/store/auth'
 import { countWords, LIMITS, validatePostContent } from '@/lib/validation'
-import { uploadImages, validatePostMedia } from '@/lib/upload'
+import { previewUrl, uploadImages, validatePostMedia } from '@/lib/upload'
+import { useSingleFlight } from '@/lib/singleFlight'
 import { applyEmotes, insertAtCursor } from '@/lib/emote'
 import { useMyName } from '@/lib/me'
 import EmoteButton from './EmoteButton'
@@ -25,7 +26,7 @@ export default function PostComposer() {
   const qc = useQueryClient()
 
   const create = useMutation({
-    mutationFn: async () => {
+    mutationFn: useSingleFlight(async () => {
       // Upload ảnh trước (presign -> PUT R2 -> verify), fallback /medias/upload
       const urls = files.length ? await uploadImages(files, 'POST') : undefined
       // Backend yêu cầu media_urls là object MediaItem (probe live: mảng string trần -> lỗi 1003 JSON không đúng định dạng)
@@ -36,7 +37,7 @@ export default function PostComposer() {
         size: files[i].size,
       }))
       return postApi.create({ content: applyEmotes(content.trim()), media_urls, visibility: 'PUBLIC', post_type: 'SOCIAL_POST' })
-    },
+    }),
     onSuccess: () => {
       setContent('')
       setFiles([])
@@ -123,19 +124,19 @@ export default function PostComposer() {
             <div key={i} className="relative group">
               {f.type.startsWith('video/') ? (
                 <video
-                  src={URL.createObjectURL(f)}
+                  src={previewUrl(f)}
                   controls
                   className="aspect-square w-full rounded-md object-cover bg-black"
                 />
               ) : (
                 <img
-                  src={URL.createObjectURL(f)}
+                  src={previewUrl(f)}
                   alt={f.name}
                   className="aspect-square w-full rounded-md object-cover bg-bg"
                 />
               )}
               <button
-                className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-5 h-5 text-xs opacity-0 group-hover:opacity-100"
+                className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-5 h-5 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                 onClick={() => setFiles((fs) => fs.filter((_, idx) => idx !== i))}
                 aria-label="Xoá ảnh"
               >

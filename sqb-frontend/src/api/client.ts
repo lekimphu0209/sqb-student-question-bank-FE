@@ -201,15 +201,18 @@ api.interceptors.response.use(
   },
   async (err: AxiosError<Envelope<unknown>>) => {
     const cfgNet = err.config as (InternalAxiosRequestConfig & { _netRetried?: boolean }) | undefined
-    // Không có response (timeout/ECONNREFUSED/cold start): retry đúng 1 lần sau 1.5s
-    if (!err.response && cfgNet && !cfgNet._netRetried) {
+    // Không có response (timeout/ECONNREFUSED/cold start): thử lại đúng 1 lần sau 1.5s, chỉ với yêu cầu gửi lại
+    // không gây tác dụng phụ. Yêu cầu ghi có thể đã chạy xong ở máy chủ, tự gửi lại sẽ tạo hai bài, hai phiên...
+    const safeToRepeat = cfgNet?.method === 'get' || cfgNet?.url === '/auth/login'
+    if (!err.response && cfgNet && safeToRepeat && !cfgNet._netRetried) {
       cfgNet._netRetried = true
       await new Promise((r) => setTimeout(r, 1500))
       return api.request(cfgNet)
     }
     if (!err.response) {
       reportNetFail()
-      throw new ApiError('CLIENT_NETWORK', MESSAGES.connectionError)
+      const maybeDone = !safeToRepeat && navigator.onLine
+      throw new ApiError('CLIENT_NETWORK', maybeDone ? MESSAGES.outcomeUnknown : MESSAGES.connectionError)
     }
     const body = err.response.data
     const cfg = err.config as RetriedConfig | undefined
@@ -234,9 +237,18 @@ export async function get<T>(url: string, params?: Record<string, unknown>): Pro
   const res = await api.get<Envelope<T>>(url, { params })
   return res.data.data
 }
+// Hai yêu cầu POST giống hệt nhau khi yêu cầu đầu chưa xong là do bấm đúp: dùng chung một kết quả.
+// Trừ /react vì đó là nút bật/tắt, lần hai có nghĩa là gỡ.
+const inFlight = new Map<string, Promise<unknown>>()
 export async function post<T>(url: string, body?: unknown): Promise<T> {
-  const res = await api.post<Envelope<T>>(url, body)
-  return res.data.data
+  const send = async () => (await api.post<Envelope<T>>(url, body)).data.data
+  if (url === '/react') return send()
+  const key = `${url} ${JSON.stringify(body) ?? ''}`
+  const running = inFlight.get(key) as Promise<T> | undefined
+  if (running) return running
+  const p = send().finally(() => inFlight.delete(key))
+  inFlight.set(key, p)
+  return p
 }
 export async function put<T>(url: string, body?: unknown): Promise<T> {
   const res = await api.put<Envelope<T>>(url, body)

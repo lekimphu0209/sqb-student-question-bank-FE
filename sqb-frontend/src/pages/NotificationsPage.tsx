@@ -4,6 +4,8 @@ import { notiApi } from '@/api/endpoints'
 import type { NotificationItem } from '@/api/types'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, timeAgo, PageHeader } from '@/components/ui'
+import { openNotiTarget } from '@/lib/notiTarget'
+import { toast } from '@/lib/toast'
 import { BellOff } from 'lucide-react'
 import NotificationIcon from '@/components/NotificationIcon'
 
@@ -28,6 +30,7 @@ export default function NotificationsPage() {
   })
   const readAll = useMutation({
     mutationFn: () => notiApi.readAll(),
+    onError: (e: Error) => toast(e.message, 'error'),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['notifications'] })
       qc.invalidateQueries({ queryKey: ['noti-unread'] })
@@ -39,8 +42,7 @@ export default function NotificationsPage() {
 
   function open(n: NotificationItem) {
     if (!n.read_at) read.mutate(n.notification_id)
-    const url = n.target?.url
-    if (url) navigate(url.startsWith('/') ? url : `/${url}`)
+    openNotiTarget(n.target?.url, navigate)
   }
 
   return (

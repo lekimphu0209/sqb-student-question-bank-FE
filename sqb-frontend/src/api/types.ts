@@ -500,7 +500,14 @@ export interface PracticeQuestion {
   source: 'LLM' | 'HOMO_SAPIENS'
   created_at: string
   updated_at: string
-  my_interaction: { answered: boolean; rated: boolean }
+  my_interaction: {
+    answered: boolean
+    rated: boolean
+    my_reaction?: string | null
+    my_rating?: number | null
+    can_report?: boolean
+    reported?: boolean
+  }
   hidden_fields: { correct_answer?: string; explanation?: string } | null
   react_count: number
   comment_count: number

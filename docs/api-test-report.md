@@ -322,3 +322,50 @@ Các nút chat, biểu mẫu mới của sinh viên và phần giảng viên m�
 - Danh sách đoạn chat không có khung vì API không trả `frame_url` ở đó. Thẻ ảnh vuông ở trang Bạn bè cũng không vẽ khung.
 - Bong bóng chat trang bị được nhưng không hiện trong đoạn chat: API tin nhắn và hồ sơ không trả kiểu bong bóng.
 - Chưa mua hay trang bị trên máy chủ thật, và chưa xem ảnh khung thật. Khung được vẽ rộng 124% ảnh đại diện, có thể phải chỉnh nếu ảnh khung thật có lề khác.
+
+## Kiểm lại toàn hệ thống, đi sâu vào các luồng phụ (28/12/2026, lần 9)
+
+**Cách làm:** đọc lại mã từng trang, viết 38 tình huống khó cho những luồng các lần trước chỉ bấm nút chứ chưa thử kỹ (mất mạng, bấm đúp, máy chủ lỗi, danh sách dài, dữ liệu cũ, tệp lạ), chạy trên bản đang dùng rồi mới sửa. Tất cả chạy trên backend giả lập dựng từ Swagger.
+
+| Bộ kiểm thử | Bản cũ | Bản mới |
+|---|---|---|
+| 38 tình huống khó (mới) | 2/38 | 38/38 |
+| Luồng đề xuất và duyệt | 26/26 | 26/26 |
+| Bản nháp | 3/3 | 3/3 |
+| Luồng chính | 20/20 | 20/20 |
+| Ca lần 5, icon, khung và mua | 21/21, 7/7, 34/34 | 21/21, 7/7, 34/34 |
+| Bấm mọi nút, mọi trang (sinh viên, giảng viên, quản trị) | 1.458 lượt, không có lỗi JavaScript | 1.103 lượt, không có lỗi JavaScript |
+| Tràn ngang, 6 trang ở 6 cỡ màn hình | trang cá nhân bị tràn | không tràn |
+
+Hai lượt bấm dùng hai bộ dữ liệu giả khác nhau nên số lượt khác nhau. So 7 trang trên cùng một dữ liệu thì không mất nút nào, trừ nút "Báo lỗi" được ẩn khi câu đã báo. Lượt bấm mới chạy trước khi đưa hàng nút trang cá nhân xuống dòng; các bộ kiểm thử còn lại đều chạy trên bản cuối.
+
+**Lỗi đã sửa**
+
+| Nơi | Lỗi | Cách sửa |
+|---|---|---|
+| Toàn hệ thống | Mất phản hồi thì web tự gửi lại cả yêu cầu ghi, có thể tạo hai bài hoặc hai phiên | Chỉ tự gửi lại yêu cầu đọc và đăng nhập; yêu cầu ghi thì báo để người dùng kiểm tra |
+| Toàn hệ thống | Bấm đúp hoặc nhấn Enter liên tiếp tạo hai bài, hai bình luận | Yêu cầu giống hệt đang chạy thì dùng chung một kết quả |
+| Bài viết | Lời khen, ghi chú của giảng viên không hiện ở đâu cả | Hiện khung "Lời nhắn của ..." trong bài |
+| Bài viết | Giảng viên mở ghi chú thấy ô trống; người không có quyền vẫn thấy mục này | Nạp nội dung cũ; ẩn khi không có quyền |
+| Bài viết | Tên tệp có dấu `%` làm sập trang | Đọc tên tệp an toàn |
+| Bài viết | Xoá bài ở trang chi tiết thì kẹt ở trang lỗi | Về trang chủ và báo đã xoá |
+| Bài viết, bình luận | Ảnh xem trước tải lại sau mỗi chữ gõ | Mỗi tệp dùng một địa chỉ cố định |
+| Bình luận | Sửa hoặc xoá phản hồi đã mở rộng nhưng màn hình không đổi | Cập nhật ngay tại chỗ |
+| Bình luận | Sửa bị lỗi thì mất chữ vừa gõ; xoá không hỏi lại | Giữ ô sửa kèm lỗi; hỏi lại trước khi xoá |
+| Bình luận câu hỏi | Chỉ xem được trang đầu | Thêm "Xem thêm bình luận" |
+| Điện thoại | Nút Sửa, Xoá, gỡ ảnh chỉ hiện khi rê chuột nên không thấy | Luôn hiện trên màn hình cảm ứng |
+| Luyện tập | Lượt thích và báo lỗi cũ không được nhớ khi mở lại; ảnh có đường dẫn tương đối không hiện | Đọc trạng thái từ máy chủ; sửa đường dẫn |
+| Bạn bè, người bị chặn | Chỉ xem được 50 người đầu | Cuộn để tải tiếp |
+| Trang cá nhân | "Huỷ lời mời" gọi nhầm API từ chối; người khác mời mình thì không có nút chấp nhận | Phân biệt ai gửi: "Thu hồi lời mời", hoặc "Chấp nhận" và "Từ chối" |
+| Trang cá nhân | Chặn, huỷ kết bạn chạy ngay không hỏi | Hỏi lại trước |
+| Trang cá nhân | Hàng nút ép tên thành hai dòng, đè lên ảnh bìa | Đưa nút xuống hàng riêng |
+| Trang cá nhân | Chọn tệp không phải ảnh vẫn tải lên | Chặn ngay khi chọn |
+| Tạo đề thi | Đề mới chưa hiện trong danh sách; lỗi tải lớp bị ghi thành "không phụ trách lớp nào"; nhận số câu lẻ | Tải lại danh sách; báo đúng lỗi; chỉ nhận số nguyên |
+| Lớp học phần | Gán xong sĩ số không đổi, mã không tìm thấy bị xoá mất | Cập nhật sĩ số; giữ mã để sửa |
+| Minigame | Hiện mã kỹ thuật như `GAME 1 PARTICIPANTS`; nhận dự đoán số lẻ | Tên tiếng Việt; chỉ nhận số nguyên |
+| Thông báo | Liên kết đầy đủ mở sai trang | Mở đúng trang |
+| Tìm kiếm | Tìm từ ô trên cùng thì ô trong trang vẫn giữ từ cũ | Đồng bộ hai ô |
+| Cài đặt thông báo | Bật giờ yên tĩnh lần đầu thì gửi giờ rỗng | Gửi đúng giờ đang hiện |
+| Nhiều trang | Lỗi khi điểm danh, chấp nhận lời mời, đăng xuất thiết bị, bỏ chặn... không báo gì | Hiện thông báo lỗi |
+
+**Chưa kiểm:** các trang cần đăng nhập trên máy chủ thật, vì trình duyệt kiểm thử đang ở trạng thái đăng xuất.

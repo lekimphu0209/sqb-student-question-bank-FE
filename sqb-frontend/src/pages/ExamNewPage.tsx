@@ -1,21 +1,24 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Shuffle, KeyRound, Users } from 'lucide-react'
 import { classApi, examApi, subjectApi } from '@/api/endpoints'
+import { toast } from '@/lib/toast'
 import { CardSkeleton, ErrorBox } from '@/components/ui'
 
 export default function ExamNewPage() {
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const subjects = useQuery({ queryKey: ['subjects'], queryFn: subjectApi.all })
   const classes = useQuery({ queryKey: ['my-classes'], queryFn: classApi.myClasses })
 
   const [subjectId, setSubjectId] = useState<number | ''>('')
   const [title, setTitle] = useState('')
   const [count, setCount] = useState(20)
-  const [easy, setEasy] = useState(0.4)
-  const [medium, setMedium] = useState(0.4)
-  const [hard, setHard] = useState(0.2)
+  // Giữ phần trăm nguyên, chỉ chia 100 lúc gửi: cộng số lẻ kiểu 0.1 + 0.7 + 0.2 không ra đúng 1
+  const [easy, setEasy] = useState(40)
+  const [medium, setMedium] = useState(40)
+  const [hard, setHard] = useState(20)
   const [shuffle, setShuffle] = useState(true)
   const [answerKey, setAnswerKey] = useState(true)
   const [classIds, setClassIds] = useState<Set<number>>(new Set())
@@ -27,18 +30,22 @@ export default function ExamNewPage() {
         subject_id: Number(subjectId),
         title: title.trim() || undefined,
         question_count: count,
-        difficulty_distribution: { easy, medium, hard, unclassified: Math.max(0, 1 - easy - medium - hard) },
+        difficulty_distribution: { easy: easy / 100, medium: medium / 100, hard: hard / 100, unclassified: unclassified / 100 },
         shuffle_options: shuffle,
         include_answer_key: answerKey,
         class_ids: [...classIds],
       }),
-    onSuccess: () => navigate('/lecturer/exams'),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['my-exams'] })
+      toast('Đã tạo đề thi', 'success')
+      navigate('/lecturer/exams')
+    },
     onError: (e: Error) => setError(e.message),
   })
 
   const bank = useQuery({ queryKey: ['bank-summary', subjectId], queryFn: () => examApi.bankSummary(Number(subjectId)), enabled: !!subjectId, retry: false })
   const distSum = easy + medium + hard
-  const unclassified = Math.max(0, 1 - distSum)
+  const unclassified = Math.max(0, 100 - distSum)
   const classForSubject = classes.data?.filter((c) => c.subject_id === subjectId) ?? []
 
   function toggleClass(id: number) {
@@ -53,14 +60,15 @@ export default function ExamNewPage() {
   function submit() {
     if (!subjectId) return setError('Vui lòng chọn môn học.')
     if (classIds.size === 0) return setError('Vui lòng chọn ít nhất 1 lớp.')
-    if (count < 1) return setError('Số câu hỏi phải ≥ 1.')
-    if (distSum > 1) return setError('Tổng tỉ lệ độ khó không được vượt quá 1.')
+    if (!Number.isInteger(count) || count < 1) return setError('Số câu hỏi phải là số nguyên từ 1 trở lên.')
+    if (distSum > 100) return setError('Tổng tỉ lệ độ khó không được vượt quá 100%.')
     setError(null)
     generate.mutate()
   }
 
   if (subjects.isPending || classes.isPending) return <CardSkeleton />
   if (subjects.isError) return <ErrorBox error={subjects.error} onRetry={() => subjects.refetch()} />
+  if (classes.isError) return <ErrorBox error={classes.error} onRetry={() => classes.refetch()} />
 
   return (
     <>
@@ -118,21 +126,22 @@ export default function ExamNewPage() {
                     className="w-full accent-primary"
                     type="range"
                     min={0}
-                    max={1}
-                    step={0.05}
+                    max={100}
+                    step={5}
+                    aria-label={`Tỉ lệ câu ${label.toLowerCase()}`}
                     value={val}
                     onChange={(e) => set(Number(e.target.value))}
                   />
-                  <b className="text-sm w-10 text-right">{Math.round(val * 100)}%</b>
+                  <b className="text-sm w-10 text-right">{val}%</b>
                 </div>
               </div>
             ))}
           </div>
-          <p className={`text-xs mt-1.5 ${distSum > 1 ? 'text-danger font-medium' : 'text-textMuted'}`}>
-            {distSum > 1
-              ? `Tổng ${Math.round(distSum * 100)}% — vượt quá 100%, hãy giảm bớt.`
+          <p className={`text-xs mt-1.5 ${distSum > 100 ? 'text-danger font-medium' : 'text-textMuted'}`}>
+            {distSum > 100
+              ? `Tổng ${distSum}% — vượt quá 100%, hãy giảm bớt.`
               : unclassified > 0
-                ? `Còn lại ${Math.round(unclassified * 100)}% sẽ lấy câu chưa phân loại độ khó.`
+                ? `Còn lại ${unclassified}% sẽ lấy câu chưa phân loại độ khó.`
                 : 'Tổng 100% — phân bố hợp lệ.'}
           </p>
         </div>

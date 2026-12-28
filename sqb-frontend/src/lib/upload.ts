@@ -4,6 +4,17 @@ import type { MediaPurpose } from '@/api/types'
 import { MESSAGES } from '@/i18n/messages'
 import { LIMITS } from './validation'
 
+// Mỗi file một địa chỉ xem trước cố định: tạo lại ở mỗi lần vẽ làm ảnh/video nháy và tải lại khi đang gõ chữ
+const previews = new WeakMap<File, string>()
+export function previewUrl(file: File): string {
+  let url = previews.get(file)
+  if (!url) {
+    url = URL.createObjectURL(file)
+    previews.set(file, url)
+  }
+  return url
+}
+
 const PROXY_MAX_BYTES = 4.4 * 1024 * 1024
 
 // Validate file ảnh phía client TRƯỚC khi upload (rule: ≤4 ảnh, ≤4MB, không gif)

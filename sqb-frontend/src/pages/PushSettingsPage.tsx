@@ -102,7 +102,15 @@ export default function PushSettingsPage() {
               type="checkbox"
               className="w-4 h-4 accent-primary"
               checked={form.quiet_hours?.enabled}
-              onChange={(e) => patch({ quiet_hours: { ...form.quiet_hours, enabled: e.target.checked } })}
+              onChange={(e) => patch({
+                  quiet_hours: {
+                    ...form.quiet_hours,
+                    enabled: e.target.checked,
+                    // Ô giờ hiện sẵn 22:00-07:00 nên phải gửi đúng như vậy khi chưa từng đặt
+                    start_time: form.quiet_hours?.start_time || '22:00',
+                    end_time: form.quiet_hours?.end_time || '07:00',
+                  },
+                })}
             />
           </label>
           {form.quiet_hours?.enabled && (

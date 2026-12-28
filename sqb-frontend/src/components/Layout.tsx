@@ -1,3 +1,4 @@
+import { toast } from '@/lib/toast'
 import { useEffect, useState } from 'react'
 import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -116,7 +117,14 @@ function CheckInWidget() {
   const q = useQuery({ queryKey: ['checkin'], queryFn: gameApi.checkInStatus })
   const checkIn = useMutation({
     mutationFn: gameApi.checkIn,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['checkin'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['checkin'] })
+      qc.invalidateQueries({ queryKey: ['shop'] })
+    },
+    onError: (e: Error) => {
+      toast(e.message, 'error')
+      qc.invalidateQueries({ queryKey: ['checkin'] })
+    },
   })
   if (q.isPending || q.isError || !q.data) return null
   return (
