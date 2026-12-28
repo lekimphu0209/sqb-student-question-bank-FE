@@ -437,7 +437,7 @@ Soát 33 trang ở 320 px và 1366 px, header của trang chính thức, thư vi
 | Liên kết `https://<trang này>//trang-lạ.com` được coi là nội bộ nhưng dẫn ra ngoài | Gộp dấu `/` thừa ở đầu đường dẫn |
 | Mở liên kết khi chưa đăng nhập, đăng nhập xong về trang chủ | Quay lại đúng trang; tự đăng xuất hoặc đổi người thì về trang chủ |
 | Sau khi deploy, thẻ đang mở bấm sang trang chưa tải thì báo lỗi | Tự nạp bản mới một lần; mất mạng thì báo mất mạng |
-| Tệp JS, CSS bị hỏi lại máy chủ ở mỗi lần vào | Cho trình duyệt lưu một năm (tên tệp đổi theo nội dung) |
+| Tệp JS, CSS bị hỏi lại máy chủ ở mỗi lần vào | Cho trình duyệt lưu 7 ngày. Không để một năm vì Vercel áp cùng thời hạn cho cả lỗi 404 |
 | Thiếu header bảo mật | Thêm chống nhúng khung, chống đoán kiểu tệp, giới hạn referrer và quyền thiết bị |
 | axios và follow-redirects có lỗ hổng đã công bố | Nâng lên 1.23.0 và 1.16.3 |
 | Hộp thoại: phím Tab chạy ra trang phía sau, đóng xong mất vị trí | Giữ con trỏ trong hộp, đóng thì trả về nút đã mở |
