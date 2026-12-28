@@ -369,3 +369,60 @@ Hai lượt bấm dùng hai bộ dữ liệu giả khác nhau nên số lượt 
 | Nhiều trang | Lỗi khi điểm danh, chấp nhận lời mời, đăng xuất thiết bị, bỏ chặn... không báo gì | Hiện thông báo lỗi |
 
 **Chưa kiểm:** các trang cần đăng nhập trên máy chủ thật, vì trình duyệt kiểm thử đang ở trạng thái đăng xuất.
+
+## Gửi tin, tệp, ảnh, icon và mọi thao tác thêm, sửa, xoá (28/12/2026, lần 10)
+
+**Cách làm:** dựng máy chủ giả lập có lưu trạng thái cho hai người (Minh và Phú) chat với nhau qua SockJS, một bên gửi, kiểm tra bên kia nhận đúng. Phần thêm, sửa, xoá kiểm tra cả dữ liệu gửi đi lẫn màn hình sau khi làm.
+
+| Bộ kiểm thử | Kết quả |
+|---|---|
+| Chat: chữ, 24 icon, ảnh, nhiều ảnh, video, GIF, 5 loại tệp, dán, kéo thả, trả lời, thu hồi, xoá, nhóm, kho ẩn, rớt tin, điện thoại, ảnh lớn | 44/44 |
+| Thêm, sửa, xoá: bài viết, bình luận, luyện tập, hồ sơ, bạn bè, tìm kiếm, thông báo, thiết bị, PIN, chủ đề, câu hỏi, lời khen, đề thi, học kỳ, huy hiệu, môn học | 25/25 |
+| Các bộ cũ (6 bộ và 38 tình huống khó) | 111/111 và 38/38 |
+| Bấm mọi nút trên 11 trang chính của ba vai trò (trước phần tối ưu tốc độ) | 1.457 lượt bấm, không có lỗi JavaScript |
+
+**Bổ sung**
+
+- Chat gửi được tối đa 4 tệp mỗi lần: ảnh, video MP4/WebM, GIF, PDF, Word, Excel, PowerPoint, TXT; chọn, dán hoặc kéo thả.
+- API tin nhắn không có loại tin cho tài liệu, nên tài liệu đi dưới dạng tin chữ gồm tên tệp và liên kết; web vẽ thành thẻ tải về.
+- Liên kết trong tin nhắn bấm được.
+- Bình luận dưới câu hỏi có nút Sửa và bảng icon.
+- Phó nhóm xoá được thành viên thường, đúng quyền ghi trong Swagger.
+
+**Lỗi đã sửa**
+
+| Nơi | Lỗi | Cách sửa |
+|---|---|---|
+| Chat | Chữ gõ trong lúc ảnh đang tải lên bị xoá mất | Giữ lại cho tin sau |
+| Chat | Chuyển đoạn chat khi ảnh đang tải lên thì ảnh nằm chờ, không gửi | Gửi nốt qua kết nối chung |
+| Chat | Thu hồi, xoá tin, rời nhóm, xoá thành viên chạy ngay không hỏi | Hỏi lại trước |
+| Chat | Chèn icon vào giữa câu thì con trỏ nhảy về cuối | Giữ đúng vị trí |
+| Danh sách đoạn chat | Tin đã thu hồi hiện "Đã gửi ảnh" | Ghi "Tin nhắn đã được thu hồi" |
+| Bảo mật | Cho đặt PIN 4–8 số trong khi máy chủ chỉ nhận đúng 6 số | Chỉ nhận 6 số |
+| Bài viết | Chọn quá 4 ảnh thì âm thầm bỏ bớt | Báo cho người dùng |
+| Bài viết | Gõ `:)` khi sửa bài không đổi thành icon | Đổi giống lúc đăng |
+
+**Giới hạn của backend:** không có API sửa tin nhắn và thả cảm xúc vào tin nhắn.
+
+**Chưa kiểm trên máy chủ thật** (trình duyệt kiểm thử chưa đăng nhập): máy chủ có nhận tải lên PDF, Office, GIF hay không. Nếu bị từ chối, web báo lỗi và giữ nguyên tệp, chữ. Trên trang chính thức tệp vẫn phải dưới khoảng 4,5 MB vì kho lưu trữ chưa cho phép tải thẳng.
+
+### Tốc độ gửi
+
+**Trang chính thức, đo không đăng nhập:** một gói chat đi về mất 159 ms ở mức giữa (32 lần, 148–449 ms), không gói nào hỏng.
+
+**Từng loại tin:** đo trên máy chủ giả lập, thêm độ trễ 155 ms và băng thông tải lên khoảng 2,6 MB/s như đo được ở trang chính thức, kho lưu trữ chặn như hiện nay. Số là mức giữa của 3–8 lần, tính từ lúc bấm gửi tới lúc người nhận thấy tin.
+
+| Loại tin | Trước | Sau |
+|---|---|---|
+| Chữ | 212 ms | 213 ms |
+| Icon | 210 ms | 214 ms |
+| Ảnh 0,2 MB | 707 ms | 504 ms |
+| Ảnh chụp 3,7 MB | 2.112 ms | 836 ms |
+| GIF 1 MB | 1.031 ms | 814 ms |
+| PDF 1 MB | 1.004 ms | 814 ms |
+| Video 3 MB | 1.780 ms | 1.591 ms |
+
+Chữ và icon hiện ở bên gửi sau khoảng 25 ms; phần còn lại là thời gian đường truyền.
+
+- Ảnh từ 600 KB được thu về cạnh dài 2048 px trước khi tải lên, nên nhận được ảnh gốc tới 20 MB. Người nhận không nhận được ảnh gốc đủ độ phân giải.
+- Sau lần đầu bị kho lưu trữ chặn, web dùng thẳng đường vòng cho tệp nhỏ thay vì thử lại mỗi lần.

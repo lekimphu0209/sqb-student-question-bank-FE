@@ -1,3 +1,4 @@
+import { applyEmotes } from '@/lib/emote'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -116,7 +117,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
         size: editFiles[i].size,
       }))
       return postApi.update(post.post_id, {
-        content: editText.trim(),
+        content: applyEmotes(editText.trim()),
         media_urls: [...editMedia, ...newItems],
         // Backend bắt buộc visibility mọi PUT — giữ nguyên của bài, fallback PUBLIC nếu response thiếu
         visibility: post.visibility ?? 'PUBLIC',
@@ -166,10 +167,11 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
   function onPickEditMedia(list: FileList | null) {
     if (!list) return
     const room = Math.max(0, LIMITS.maxImages - editMedia.length)
-    const next = [...editFiles, ...Array.from(list)].slice(0, room)
+    const picked = [...editFiles, ...Array.from(list)]
+    const next = picked.slice(0, room)
     const err = validatePostMedia(next, room)
     if (err) return setEditErr(err)
-    setEditErr(null)
+    setEditErr(picked.length > room ? `Mỗi bài tối đa ${LIMITS.maxImages} ảnh/video, phần chọn thừa đã được bỏ.` : null)
     setEditFiles(next)
   }
 

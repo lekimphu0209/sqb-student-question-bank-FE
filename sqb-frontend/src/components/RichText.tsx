@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { internalPath } from '@/lib/gameInvite'
 
 // Hiện chữ thường, riêng http(s) thành liên kết bấm được
-export default function RichText({ text }: { text: string }) {
+export default function RichText({ text, linkClass = 'text-primary hover:underline' }: { text: string; linkClass?: string }) {
   return (
     <>
       {text.split(/(https?:\/\/[^\s<>"]+)/g).map((part, i) => {
@@ -12,9 +12,9 @@ export default function RichText({ text }: { text: string }) {
         return (
           <span key={i}>
             {path ? (
-              <Link to={path} className="text-primary hover:underline">{url}</Link>
+              <Link to={path} className={linkClass}>{url}</Link>
             ) : (
-              <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="text-primary hover:underline">{url}</a>
+              <a href={url} target="_blank" rel="noopener noreferrer nofollow" className={linkClass}>{url}</a>
             )}
             {part.slice(url.length)}
           </span>

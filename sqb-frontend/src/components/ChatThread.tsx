@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Client } from '@stomp/stompjs'
 import {
-  AlertCircle, ArrowDown, ArrowLeft, CornerUpLeft, EyeOff, FileText, ImageOff, ImagePlus, LogOut, Maximize2, Minus,
-  MoreHorizontal, Pencil, PictureInPicture2, SendHorizontal, Trash2, Undo2, Users, X,
+  AlertCircle, ArrowDown, ArrowLeft, CornerUpLeft, EyeOff, FileText, ImageOff, LogOut, Maximize2, Minus,
+  MoreHorizontal, Paperclip, Pencil, PictureInPicture2, SendHorizontal, Trash2, Undo2, Users, X,
 } from 'lucide-react'
 import { convApi } from '@/api/endpoints'
 import type { ChatMessage, MediaItem, MessageList } from '@/api/types'
@@ -16,12 +16,17 @@ import { useAuthStore } from '@/store/auth'
 import { useChatDock } from '@/store/chatDock'
 import { useChatOutbox, type OutboxItem } from '@/store/chatOutbox'
 import { applyEmotes, insertAtCursor } from '@/lib/emote'
-import { uploadImages, validateImages } from '@/lib/upload'
+import {
+  CHAT_ACCEPT, chatFileKind, chatPurpose, docMessage, MAX_CHAT_FILES, messageSummary, parseDocMessage, validateChatFile, withType,
+} from '@/lib/chatFiles'
+import { previewUrl, shrinkImage, uploadImages } from '@/lib/upload'
 import { toast } from '@/lib/toast'
-import { Avatar, ErrorBox, mediaType, mediaUrl, Modal, resolveMediaUrl, Spinner } from '@/components/ui'
+import { LIMITS } from '@/lib/validation'
+import { Avatar, ConfirmModal, ErrorBox, mediaType, mediaUrl, Modal, resolveMediaUrl, Spinner } from '@/components/ui'
 import ChatMembersModal from '@/components/ChatMembersModal'
 import EmoteButton from '@/components/EmoteButton'
 import Lightbox from '@/components/Lightbox'
+import RichText from '@/components/RichText'
 
 const PAGE_SIZE = 50
 const ACK_TIMEOUT = 10_000
@@ -65,6 +70,30 @@ function IconBtn({ label, onClick, children }: { label: string; onClick: () => v
   )
 }
 
+async function uploadOne(f: File): Promise<string[]> {
+  const kind = chatFileKind(f)!
+  const file = await shrinkImage(f)
+  if (kind === 'IMAGE' && file.size > LIMITS.maxImageBytes) throw new Error(`Ảnh "${f.name}" vượt quá 4MB và không thu nhỏ được.`)
+  return uploadImages([file], chatPurpose(kind))
+}
+
+function DocCard({ name, url, note }: { name: string; url: string; note: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer nofollow"
+      className="flex items-center gap-3 max-w-full rounded-2xl border border-border bg-secondaryBtn text-text px-3 py-2.5 text-sm hover:bg-secondaryBtnHover"
+    >
+      <span className="w-10 h-10 shrink-0 rounded-full bg-surface text-primary flex items-center justify-center"><FileText size={18} /></span>
+      <span className="min-w-0 text-left leading-tight">
+        <span className="block font-semibold line-clamp-2 [overflow-wrap:anywhere]">{name}</span>
+        <span className="block text-xs text-textMuted truncate">{note}</span>
+      </span>
+    </a>
+  )
+}
+
 function MessageMedia({ media, onOpen }: { media: MediaItem | string; onOpen: (url: string) => void }) {
   const url = resolveMediaUrl(mediaUrl(media)) ?? ''
   const type = mediaType(media)
@@ -73,11 +102,7 @@ function MessageMedia({ media, onOpen }: { media: MediaItem | string; onOpen: (u
     return <video src={url} controls preload="metadata" className="max-h-72 max-w-full rounded-2xl bg-black" />
   }
   if (type === 'DOCUMENT') {
-    return (
-      <a href={url} target="_blank" rel="noreferrer" className="bubble-in px-3 py-2 text-sm flex items-center gap-2 hover:underline">
-        <FileText size={16} /> Tệp đính kèm
-      </a>
-    )
+    return <DocCard name="Tệp đính kèm" url={url} note="Bấm để mở" />
   }
   if (broken)
     return (
@@ -124,7 +149,9 @@ export default function ChatThread({
   const [peerTyping, setPeerTyping] = useState(false)
   const [menuFor, setMenuFor] = useState<number | null>(null)
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
-  const [imgFile, setImgFile] = useState<File | null>(null)
+  const [files, setFiles] = useState<File[]>([])
+  const [dragging, setDragging] = useState(false)
+  const [asking, setAsking] = useState<'leave' | { id: number; scope: 'ME' | 'EVERYONE' } | null>(null)
   const [uploading, setUploading] = useState(false)
   const [lightbox, setLightbox] = useState<string | null>(null)
   const [atBottom, setAtBottom] = useState(true)
@@ -132,7 +159,14 @@ export default function ChatThread({
 
   const clientRef = useRef<Client | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
-  const imgInputRef = useRef<HTMLInputElement>(null)
+  // Bản mới nhất của files, để dán và thả tệp sát nhau không ghi đè lên nhau
+  const filesRef = useRef<File[]>([])
+  const updateFiles = (list: File[]) => {
+    filesRef.current = list
+    setFiles(list)
+  }
+  const sendLock = useRef(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const atBottomRef = useRef(true)
   const lastTop = useRef(0)
@@ -163,8 +197,9 @@ export default function ChatThread({
   }, [conversationId, myId, patchMessages])
 
   // Đẩy các tin đang chờ của hội thoại này lên server
-  const flush = useCallback(() => {
-    const c = clientRef.current
+  // client truyền vào khi khung chat đã đóng trong lúc đang tải tệp lên: vẫn gửi nốt qua kết nối chung
+  const flush = useCallback((client?: Client | null) => {
+    const c = clientRef.current ?? client
     if (!c?.connected) return
     const box = useChatOutbox.getState()
     for (const it of box.items) {
@@ -173,7 +208,7 @@ export default function ChatThread({
         chatSend(c, {
           conversation_id: conversationId,
           content: it.content,
-          message_type: it.mediaUrls.length ? 'IMAGE' : 'TEXT',
+          message_type: it.type,
           ...(it.mediaUrls.length ? { media_urls: it.mediaUrls, mediaUrls: it.mediaUrls } : {}),
           ...(it.replyTo ? { reply_to_message_id: it.replyTo.message_id } : {}),
         })
@@ -305,8 +340,8 @@ export default function ChatThread({
         avatar_url: '',
         frame_url: '',
         content: it.content,
-        message_type: it.mediaUrls.length ? ('IMAGE' as const) : ('TEXT' as const),
-        media_urls: it.mediaUrls as unknown as MediaItem[],
+        message_type: it.type,
+        media_urls: it.mediaUrls.map((url) => ({ key: '', url, type: it.type === 'VIDEO' ? ('VIDEO' as const) : ('IMAGE' as const) })),
         reply_to_message: it.replyTo,
         created_at: it.createdAt,
         edited: false,
@@ -391,9 +426,6 @@ export default function ChatThread({
     el.style.height = `${Math.min(el.scrollHeight, 120)}px`
   }, [text])
 
-  const imgPreview = useMemo(() => (imgFile ? URL.createObjectURL(imgFile) : null), [imgFile])
-  useEffect(() => () => void (imgPreview && URL.revokeObjectURL(imgPreview)), [imgPreview])
-
   const conversations = useConversations()
   const conv = conversations.data?.pages.flatMap((p) => p.items).find((c) => c.conversation_id === conversationId)
   const isGroup = (conv?.type ?? history.data?.conversation_type) === 'GROUP'
@@ -420,6 +452,7 @@ export default function ChatThread({
   const leaveConv = useMutation({
     mutationFn: () => convApi.leave(conversationId),
     onSuccess: () => {
+      setAsking(null)
       toast('Đã rời nhóm', 'success')
       afterLeave()
     },
@@ -438,6 +471,8 @@ export default function ChatThread({
   const delMsg = useMutation({
     mutationFn: ({ id, scope }: { id: number; scope: 'ME' | 'EVERYONE' }) => convApi.deleteMessage(id, scope),
     onSuccess: (_, { id, scope }) => {
+      setAsking(null)
+      if (replyTo?.message_id === id) setReplyTo(null)
       patchMessages((old) =>
         scope === 'ME'
           ? old.filter((m) => m.message_id !== id)
@@ -475,46 +510,71 @@ export default function ChatThread({
   }
 
   async function send() {
-    const content = applyEmotes(text.trim()).trim()
-    if ((!content && !imgFile) || uploading) return
-    let mediaUrls: string[] = []
-    if (imgFile) {
+    const typed = text
+    const content = applyEmotes(typed.trim()).trim()
+    const sent = files
+    if ((!content && sent.length === 0) || uploading || sendLock.current) return
+    // Các phím Enter dồn cùng một nhịp đều thấy chữ cũ: chỉ nhận lần đầu, mở khoá ở nhịp sau
+    sendLock.current = true
+    setTimeout(() => (sendLock.current = false), 0)
+    const client = clientRef.current
+    let urls: string[] = []
+    if (sent.length) {
       setUploading(true)
       try {
-        mediaUrls = await uploadImages([imgFile], 'CHAT')
+        // Tải xong hết mới gửi: một tệp hỏng thì chưa có gì gửi đi, chữ và tệp vẫn còn nguyên để thử lại
+        urls = (await Promise.all(sent.map(uploadOne))).map((u) => u[0])
       } catch (e) {
-        toast(e instanceof Error ? e.message : 'Không gửi được ảnh', 'error')
+        toast(e instanceof Error ? e.message : 'Không gửi được tệp', 'error')
         return
       } finally {
         setUploading(false)
       }
     }
-    useChatOutbox.getState().add({
-      localId: crypto.randomUUID(),
-      userId: myId,
-      conversationId,
-      content,
-      mediaUrls,
-      replyTo: replyTo && {
-        message_id: replyTo.message_id,
-        sender_id: replyTo.sender_id ?? 0,
-        sender_name: replyTo.sender_name,
-        content_preview: replyTo.content || 'Ảnh',
-      },
-      createdAt: new Date().toISOString(),
-      afterId: lastId,
-      status: 'queued',
-      sentAt: 0,
-    })
-    setText('')
-    setImgFile(null)
+    // Ảnh đi chung một tin, mỗi video/GIF/tài liệu một tin riêng vì backend chỉ có một loại cho cả tin
+    const of = (kind: string) => sent.map((f, i) => ({ f, url: urls[i] })).filter((x) => chatFileKind(x.f) === kind)
+    const images = of('IMAGE')
+    const parts: Pick<OutboxItem, 'type' | 'content' | 'mediaUrls'>[] = [
+      ...(images.length ? [{ type: 'IMAGE' as const, content: '', mediaUrls: images.map((x) => x.url) }] : []),
+      ...of('VIDEO').map((x) => ({ type: 'VIDEO' as const, content: '', mediaUrls: [x.url] })),
+      ...of('GIF').map((x) => ({ type: 'GIF' as const, content: '', mediaUrls: [x.url] })),
+    ]
+    if (content) {
+      if (parts.length) parts[0].content = content
+      else parts.push({ type: 'TEXT', content, mediaUrls: [] })
+    }
+    parts.push(...of('DOCUMENT').map((x) => ({ type: 'TEXT' as const, content: docMessage(x.f.name, x.url), mediaUrls: [] })))
+    parts.forEach((part, i) =>
+      useChatOutbox.getState().add({
+        ...part,
+        localId: crypto.randomUUID(),
+        userId: myId,
+        conversationId,
+        replyTo:
+          i === 0 && replyTo
+            ? {
+                message_id: replyTo.message_id,
+                sender_id: replyTo.sender_id ?? 0,
+                sender_name: replyTo.sender_name,
+                content_preview: messageSummary(replyTo),
+              }
+            : null,
+        createdAt: new Date().toISOString(),
+        afterId: lastId,
+        status: 'queued',
+        sentAt: 0,
+      }),
+    )
+    // Chữ gõ thêm hoặc tệp chọn thêm trong lúc đang tải lên là của tin sau, không được xoá
+    setText((t) => (t === typed ? '' : t))
+    updateFiles(filesRef.current.filter((f) => !sent.includes(f)))
     setReplyTo(null)
     // Không gửi "ngừng gõ": nó sẽ chiếm lượt trước tin nhắn, còn bên nhận tự tắt khi tin tới
     clearTimeout(myTypingTimer.current)
     lastTypingSent.current = 0
     atBottomRef.current = true
     setAtBottom(true)
-    flush()
+    flush(client)
     inputRef.current?.focus()
   }
 
@@ -523,11 +583,17 @@ export default function ChatThread({
     flush()
   }
 
-  function pickImage(f: File | undefined) {
-    if (!f) return
-    const msg = validateImages([f], 1)
-    if (msg) toast(msg, 'error')
-    else setImgFile(f)
+  function addFiles(list: FileList | File[]) {
+    const good: File[] = []
+    for (const f of [...list]) {
+      const msg = validateChatFile(f)
+      if (msg) toast(msg, 'error')
+      else good.push(withType(f))
+    }
+    const room = MAX_CHAT_FILES - filesRef.current.length
+    if (good.length > room) toast(`Mỗi lần gửi tối đa ${MAX_CHAT_FILES} tệp.`, 'error')
+    if (good.length) updateFiles([...filesRef.current, ...good.slice(0, Math.max(0, room))])
+    inputRef.current?.focus()
   }
 
   const menuItem = (icon: ReactNode, label: string, run: () => void, danger = false) => (
@@ -555,11 +621,30 @@ export default function ChatThread({
         : online.has(conversationId)
           ? 'Đang hoạt động'
           : 'Trò chuyện trực tiếp'
-  const canSend = !uploading && (!!text.trim() || !!imgFile)
+  const canSend = !uploading && (!!text.trim() || files.length > 0)
   const lastOwnIdx = rows.reduce((acc, m, i) => (m.sender_id === myId && !m.revoked ? i : acc), -1)
 
   return (
-    <div className="flex flex-col h-full min-h-0 bg-surface">
+    <div
+      className="relative flex flex-col h-full min-h-0 bg-surface"
+      onDragOver={(e) => {
+        if (![...e.dataTransfer.types].includes('Files')) return
+        e.preventDefault()
+        setDragging(true)
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDragging(false)}
+      onDrop={(e) => {
+        setDragging(false)
+        if (!e.dataTransfer.files.length) return
+        e.preventDefault()
+        addFiles(e.dataTransfer.files)
+      }}
+    >
+      {dragging && (
+        <div className="absolute inset-2 z-30 rounded-lg border-2 border-dashed border-primary bg-surface/90 flex items-center justify-center font-semibold text-primary pointer-events-none">
+          Thả tệp vào đây để gửi
+        </div>
+      )}
       <header className={`border-b border-border flex items-center gap-2 shrink-0 ${dock ? 'px-2 py-1.5' : 'px-3 sm:px-4 py-2.5'}`}>
         {!dock && (
           <div className="lg:hidden -ml-1">
@@ -601,7 +686,7 @@ export default function ChatThread({
                     setRenameOpen(true)
                   })}
                 {menuItem(<EyeOff size={15} />, 'Ẩn vào kho bí mật', () => hideConv.mutate())}
-                {isGroup && menuItem(<LogOut size={15} />, 'Rời nhóm', () => leaveConv.mutate(), true)}
+                {isGroup && menuItem(<LogOut size={15} />, 'Rời nhóm', () => { leaveConv.reset(); setAsking('leave') }, true)}
               </div>
             </>
           )}
@@ -646,6 +731,7 @@ export default function ChatThread({
               : `${prevSame ? 'rounded-tl-md' : ''} ${nextSame ? 'rounded-bl-md' : ''}`
             const menuUp = i > 2 && i >= rows.length - 3
             const reply = m.reply_to_message
+            const doc = parseDocMessage(m.content)
 
             const day = newDay && (
               <div className="text-center text-xs font-medium text-textMuted py-3 first-letter:uppercase">{dayLabel(m.created_at)}</div>
@@ -676,17 +762,22 @@ export default function ChatThread({
                         {reply && (
                           <div className="max-w-full rounded-2xl bg-hoverBg text-textMuted text-xs px-3 pt-1.5 pb-3 -mb-2">
                             <div className="font-semibold truncate">{reply.sender_id === myId ? 'Bạn' : reply.sender_name}</div>
-                            <div className="truncate">{reply.content_preview}</div>
+                            <div className="truncate">{messageSummary({ content: reply.content_preview })}</div>
                           </div>
                         )}
-                        {m.content && (
+                        {doc && (
+                          <div className={`max-w-full ${m.local ? 'opacity-70' : ''}`}>
+                            <DocCard name={doc.name} url={doc.url} note={`Bấm để mở · ${doc.host}`} />
+                          </div>
+                        )}
+                        {m.content && !doc && (
                           <div
                             className={`${mine ? 'bubble-out' : 'bubble-in'} ${corner} relative max-w-full px-3 py-2 leading-snug whitespace-pre-wrap [overflow-wrap:anywhere] ${
                               m.local && m.local.status !== 'sending' ? 'opacity-70' : ''
                             }`}
                             title={time(m.created_at)}
                           >
-                            {m.content}
+                            <RichText text={m.content} linkClass={mine ? 'underline' : 'text-primary underline'} />
                           </div>
                         )}
                         {(m.media_urls ?? []).map((media, k) => (
@@ -731,8 +822,8 @@ export default function ChatThread({
                               setReplyTo(m)
                               inputRef.current?.focus()
                             })}
-                            {mine && menuItem(<Undo2 size={15} />, 'Thu hồi', () => delMsg.mutate({ id: m.message_id, scope: 'EVERYONE' }))}
-                            {menuItem(<Trash2 size={15} />, 'Xoá với tôi', () => delMsg.mutate({ id: m.message_id, scope: 'ME' }), true)}
+                            {mine && menuItem(<Undo2 size={15} />, 'Thu hồi', () => { delMsg.reset(); setAsking({ id: m.message_id, scope: 'EVERYONE' }) })}
+                            {menuItem(<Trash2 size={15} />, 'Xoá với tôi', () => { delMsg.reset(); setAsking({ id: m.message_id, scope: 'ME' }) }, true)}
                           </div>
                         </>
                       )}
@@ -773,36 +864,55 @@ export default function ChatThread({
               <div className="font-semibold text-xs truncate">
                 Đang trả lời {replyTo.sender_id === myId ? 'chính bạn' : replyTo.sender_name}
               </div>
-              <div className="truncate text-xs text-textMuted">{replyTo.content || 'Ảnh'}</div>
+              <div className="truncate text-xs text-textMuted">{messageSummary(replyTo)}</div>
             </div>
             <IconBtn label="Huỷ trả lời" onClick={() => setReplyTo(null)}><X size={16} /></IconBtn>
           </div>
         )}
-        {imgPreview && (
-          <div className="relative inline-block mb-2">
-            <img src={imgPreview} alt="Ảnh sắp gửi" className={`h-20 rounded-lg border border-border ${uploading ? 'opacity-50' : ''}`} />
-            <button
-              className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-surface border border-border text-text flex items-center justify-center"
-              onClick={() => setImgFile(null)}
-              disabled={uploading}
-              aria-label="Bỏ ảnh"
-            >
-              <X size={13} />
-            </button>
+        {files.length > 0 && (
+          <div className="flex flex-wrap gap-3 pb-2 pt-1">
+            {files.map((f, i) => {
+              const kind = chatFileKind(f)
+              return (
+                <div key={i} className={`relative ${uploading ? 'opacity-50' : ''}`}>
+                  {kind === 'DOCUMENT' ? (
+                    <div className="h-16 max-w-[200px] rounded-lg border border-border bg-secondaryBtn px-3 flex items-center gap-2 text-sm">
+                      <FileText size={18} className="shrink-0 text-primary" />
+                      <span className="line-clamp-2 [overflow-wrap:anywhere] leading-tight">{f.name}</span>
+                    </div>
+                  ) : kind === 'VIDEO' ? (
+                    <video src={previewUrl(f)} muted className="h-16 rounded-lg border border-border bg-black" aria-label={f.name} />
+                  ) : (
+                    <img src={previewUrl(f)} alt={f.name} className="h-16 min-w-10 rounded-lg border border-border object-cover" />
+                  )}
+                  <button
+                    className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-surface border border-border text-text flex items-center justify-center"
+                    onClick={() => updateFiles(files.filter((x) => x !== f))}
+                    disabled={uploading}
+                    aria-label={`Bỏ ${f.name}`}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              )
+            })}
+            {uploading && <span className="self-center text-xs text-textMuted" role="status">Đang tải lên...</span>}
           </div>
         )}
         <div className="flex items-end gap-1">
           <input
-            ref={imgInputRef}
+            ref={fileInputRef}
             type="file"
-            accept="image/*"
+            multiple
+            accept={CHAT_ACCEPT}
+            aria-label="Chọn tệp để gửi"
             className="hidden"
             onChange={(e) => {
-              pickImage(e.target.files?.[0])
+              if (e.target.files?.length) addFiles(e.target.files)
               e.target.value = ''
             }}
           />
-          <IconBtn label="Gửi ảnh" onClick={() => imgInputRef.current?.click()}><ImagePlus size={20} /></IconBtn>
+          <IconBtn label="Gửi ảnh, video hoặc tệp" onClick={() => fileInputRef.current?.click()}><Paperclip size={20} /></IconBtn>
           <div className="flex-1 min-w-0 flex items-end rounded-[20px] bg-secondaryBtn focus-within:ring-1 focus-within:ring-primary">
             <textarea
               ref={inputRef}
@@ -813,10 +923,10 @@ export default function ChatThread({
               value={text}
               onChange={(e) => onType(e.target.value)}
               onPaste={(e) => {
-                const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'))
-                if (f) {
+                // Chép từ Word/Excel có kèm cả ảnh chụp lẫn chữ: khi đó người dùng muốn dán chữ
+                if (e.clipboardData.files.length && !e.clipboardData.getData('text/plain')) {
                   e.preventDefault()
-                  pickImage(f)
+                  addFiles(e.clipboardData.files)
                 }
               }}
               onKeyDown={(e) => {
@@ -862,6 +972,23 @@ export default function ChatThread({
           </button>
         </div>
       </Modal>
+      {asking && (
+        <ConfirmModal
+          title={asking === 'leave' ? 'Rời nhóm?' : asking.scope === 'EVERYONE' ? 'Thu hồi tin nhắn?' : 'Xoá tin nhắn với tôi?'}
+          confirmLabel={asking === 'leave' ? 'Rời nhóm' : asking.scope === 'EVERYONE' ? 'Thu hồi' : 'Xoá'}
+          pending={leaveConv.isPending || delMsg.isPending}
+          onConfirm={() => (asking === 'leave' ? leaveConv.mutate() : delMsg.mutate(asking))}
+          onClose={() => setAsking(null)}
+        >
+          <p className="text-textMuted">
+            {asking === 'leave'
+              ? 'Bạn sẽ không nhận được tin nhắn mới của nhóm. Muốn vào lại phải có người thêm hoặc mời.'
+              : asking.scope === 'EVERYONE'
+                ? 'Mọi người trong đoạn chat sẽ không đọc được tin này nữa.'
+                : 'Tin chỉ biến mất ở phía bạn, người khác vẫn thấy.'}
+          </p>
+        </ConfirmModal>
+      )}
       {lightbox && <Lightbox images={[lightbox]} index={0} onClose={() => setLightbox(null)} onNavigate={() => {}} />}
     </div>
   )

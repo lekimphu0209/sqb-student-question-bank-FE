@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { ImagePlus, Send, Trash2, X } from 'lucide-react'
+import { ImagePlus, Pencil, Send, Trash2, X } from 'lucide-react'
 import { commentApi } from '@/api/endpoints'
 import type { Comment } from '@/api/types'
 import { useAuthStore } from '@/store/auth'
-import { applyEmotes } from '@/lib/emote'
+import { applyEmotes, insertAtCursor } from '@/lib/emote'
+import EmoteButton from '@/components/EmoteButton'
 import { previewUrl, uploadImages, validateImages } from '@/lib/upload'
 import { useSingleFlight } from '@/lib/singleFlight'
 import { validateComment } from '@/lib/validation'
@@ -16,12 +17,33 @@ function CommentRow({
   mine,
   busy,
   onDelete,
+  onEdit,
 }: {
   c: Comment
   mine: boolean
   busy: boolean
   onDelete: () => void
+  onEdit: (content: string) => Promise<unknown>
 }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  async function save() {
+    const content = applyEmotes((draft ?? '').trim())
+    if (!content || saving) return
+    const msg = validateComment(content)
+    if (msg) return setErr(msg)
+    setSaving(true)
+    setErr(null)
+    try {
+      await onEdit(content)
+      setDraft(null)
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
   return (
     <div className="flex gap-2">
       <Avatar src={c.author?.avatar_url} frame={c.author?.frame_url} name={c.author?.full_name ?? ''} size={26} />
@@ -32,9 +54,25 @@ function CommentRow({
         </div>
         {/* content rỗng là hợp lệ (comment chỉ có ảnh) — chỉ render khi có text */
         /* comment xoá/ẩn đã được lọc hẳn ở tầng list, không hiện placeholder ma nữa */}
-        {c.content && <div className="text-sm break-words">{c.content}</div>}
+        {draft !== null ? (
+          <div className="mt-1 space-y-1">
+            <div className="flex gap-2">
+              <input className="input !py-1.5 text-sm" autoFocus aria-label="Nội dung sửa" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) void save(); if (e.key === 'Escape') setDraft(null) }} />
+              <button className="btn-primary !px-3 text-sm shrink-0" disabled={!draft.trim() || saving} onClick={() => void save()}>{saving ? 'Đang lưu...' : 'Lưu'}</button>
+              <button className="btn-ghost !px-3 text-sm shrink-0" disabled={saving} onClick={() => setDraft(null)}>Huỷ</button>
+            </div>
+            {err && <p className="error-text">{err}</p>}
+          </div>
+        ) : (
+          c.content && <div className="text-sm break-words">{c.content}</div>
+        )}
         {c.media_url && <img src={resolveMediaUrl(c.media_url) ?? ''} alt="" className="mt-1 max-h-40 rounded" />}
       </div>
+      {mine && draft === null && (
+        <button className="btn-ghost !p-1 text-textMuted self-start" onClick={() => { setErr(null); setDraft(c.content ?? '') }} aria-label="Sửa bình luận">
+          <Pencil size={13} />
+        </button>
+      )}
       {mine && (
         <button
           className="btn-ghost !p-1 text-danger self-start"
@@ -89,6 +127,11 @@ export default function CommentThread({
     },
     onError: (e: Error) => setErr(e.message),
   })
+  const edit = async (id: number, content: string) => {
+    await commentApi.update(id, { content })
+    invalidate()
+  }
+  const inputRef = useRef<HTMLInputElement>(null)
   const del = useMutation({
     mutationFn: (id: number) => commentApi.remove(id),
     onSuccess: () => {
@@ -119,6 +162,7 @@ export default function CommentThread({
             mine={c.author?.user_id === me?.user_id}
             busy={del.isPending}
             onDelete={() => { del.reset(); setDeleting(c.comment_id) }}
+            onEdit={(content) => edit(c.comment_id, content)}
           />
           {c.replies?.filter(visible).map((r) => (
             <div key={r.comment_id} className="ml-8">
@@ -127,6 +171,7 @@ export default function CommentThread({
                 mine={r.author?.user_id === me?.user_id}
                 busy={del.isPending}
                 onDelete={() => { del.reset(); setDeleting(r.comment_id) }}
+                onEdit={(content) => edit(r.comment_id, content)}
               />
             </div>
           ))}
@@ -172,12 +217,14 @@ export default function CommentThread({
         <button className="btn-ghost !p-2 text-textMuted" onClick={() => fileRef.current?.click()} aria-label="Đính kèm ảnh">
           <ImagePlus size={17} />
         </button>
+        <EmoteButton className="btn-ghost !p-2 text-textMuted" onPick={(emoji) => { setText((t) => insertAtCursor(inputRef.current, t, emoji)); inputRef.current?.focus() }} />
         <input
+          ref={inputRef}
           className="input !py-1.5 text-sm"
           placeholder="Viết bình luận..."
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && submit()}
+          onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && submit()}
         />
         <button
           className="btn-primary !px-3"

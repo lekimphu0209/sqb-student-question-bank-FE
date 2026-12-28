@@ -166,7 +166,7 @@ function CommentItem({
                 autoFocus
                 onChange={(e) => setEditText(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') saveEdit()
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) saveEdit()
                   if (e.key === 'Escape') setEditing(false)
                 }}
               />
@@ -240,7 +240,7 @@ function CommentItem({
                   autoFocus
                   onChange={(e) => setReplyText(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') sendReply()
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) sendReply()
                     if (e.key === 'Escape') setReplyOpen(false)
                   }}
                 />
@@ -417,7 +417,7 @@ export default function PostComments({
             placeholder="Viết bình luận..."
             value={text}
             onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && submit()}
+            onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && submit()}
           />
           <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center">
             <button

@@ -57,5 +57,8 @@ export function insertAtCursor(el: HTMLTextAreaElement | HTMLInputElement | null
   if (!el) return current + insert
   const start = el.selectionStart ?? current.length
   const end = el.selectionEnd ?? start
+  // Đổi nội dung bằng code làm con trỏ nhảy về cuối: trả nó về ngay sau emoji vừa chèn
+  const caret = start + insert.length
+  requestAnimationFrame(() => el.setSelectionRange(caret, caret))
   return current.slice(0, start) + insert + current.slice(end)
 }

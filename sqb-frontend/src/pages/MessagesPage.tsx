@@ -14,6 +14,7 @@ import GroupInvites from '@/components/GroupInvites'
 import { joinChat } from '@/lib/chatSocket'
 import { usePresence } from '@/lib/presence'
 import { toast } from '@/lib/toast'
+import { messageSummary } from '@/lib/chatFiles'
 
 // Modal tạo nhóm chat: tên nhóm + chọn thành viên từ danh sách bạn bè
 function CreateGroupModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -28,6 +29,9 @@ function CreateGroupModal({ open, onClose }: { open: boolean; onClose: () => voi
     onSuccess: (c) => {
       qc.invalidateQueries({ queryKey: ['conversations'] })
       toast('Đã tạo nhóm chat', 'success')
+      setName('')
+      setPicked([])
+      setErr(null)
       onClose()
       navigate(`/messages/${c.conversation_id}`)
     },
@@ -129,17 +133,17 @@ function HiddenChats() {
       <Modal open={pinOpen} onClose={() => setPinOpen(false)} title="Mở kho trò chuyện ẩn">
         <p className="text-xs text-textMuted">Nhập mã PIN đã đặt trong Cài đặt → Bảo mật.</p>
         <input
-          type="password" inputMode="numeric" className="input" maxLength={8} autoFocus
-          placeholder="PIN (4-8 chữ số)"
+          type="password" inputMode="numeric" className="input" maxLength={6} autoFocus
+          placeholder="PIN 6 chữ số"
           value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-          onKeyDown={(e) => e.key === 'Enter' && pin.length >= 4 && unlock.mutate()}
+          onKeyDown={(e) => e.key === 'Enter' && pin.length === 6 && !unlock.isPending && unlock.mutate()}
         />
         {err && <p className="error-text">{err}</p>}
         <div className="flex gap-2 justify-end">
           <button className="btn-ghost" onClick={() => setPinOpen(false)}>Huỷ</button>
           <button
             className="btn-primary"
-            disabled={pin.length < 4 || unlock.isPending}
+            disabled={pin.length !== 6 || unlock.isPending}
             onClick={() => unlock.mutate()}
           >
             {unlock.isPending ? 'Đang mở...' : 'Mở khoá'}
@@ -267,7 +271,7 @@ export default function MessagesPage() {
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className={`text-sm truncate flex-1 ${c.unread_count > 0 ? 'text-text font-semibold' : 'text-textMuted'}`}>
-                    {c.last_message ? c.last_message.content || (c.last_message.message_type === 'VIDEO' ? 'Đã gửi video' : 'Đã gửi ảnh') : 'Chưa có tin nhắn'}
+                    {c.last_message ? c.last_message.revoked ? 'Tin nhắn đã được thu hồi' : messageSummary(c.last_message) : 'Chưa có tin nhắn'}
                   </span>
                   {c.unread_count > 0 && <span className="w-2.5 h-2.5 rounded-full bg-primary shrink-0" />}
                 </div>

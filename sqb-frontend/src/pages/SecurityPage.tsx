@@ -76,8 +76,8 @@ function VerifyEmailCard() {
       <p className="text-sm text-textMuted">Email {me.data.email} chưa được xác thực.</p>
       <button className="btn-ghost" disabled={ask.isPending} onClick={() => ask.mutate()}>{ask.isPending ? 'Đang gửi...' : 'Gửi mã xác thực'}</button>
       <div className="flex gap-2">
-        <input className="input" inputMode="numeric" autoComplete="one-time-code" placeholder="Mã trong email" aria-label="Mã xác thực email" value={code} onChange={(e) => setCode(e.target.value)} />
-        <button className="btn-primary shrink-0" disabled={!code.trim() || confirm.isPending} onClick={() => confirm.mutate()}>Xác nhận</button>
+        <input className="input" inputMode="numeric" autoComplete="one-time-code" placeholder="Mã trong email" aria-label="Mã xác thực email" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+        <button className="btn-primary shrink-0" disabled={code.length !== 6 || confirm.isPending} onClick={() => confirm.mutate()}>Xác nhận</button>
       </div>
     </div>
   )
@@ -98,7 +98,8 @@ function HiddenPinCard() {
   })
 
   function submit() {
-    if (!/^\d{4,8}$/.test(pin)) return setErr('PIN phải gồm 4-8 chữ số')
+    if (!/^\d{6}$/.test(pin)) return setErr('PIN phải gồm đúng 6 chữ số')
+    if (oldPin && oldPin.length !== 6) return setErr('PIN cũ phải gồm đúng 6 chữ số')
     setErr(null)
     save.mutate()
   }
@@ -112,14 +113,14 @@ function HiddenPinCard() {
       <div>
         <label className="label">PIN cũ (để trống nếu đặt lần đầu)</label>
         <input
-          type="password" inputMode="numeric" className="input" maxLength={8}
+          type="password" inputMode="numeric" className="input" maxLength={6}
           value={oldPin} onChange={(e) => setOldPin(e.target.value.replace(/\D/g, ''))}
         />
       </div>
       <div>
-        <label className="label">PIN mới (4-8 chữ số)</label>
+        <label className="label">PIN mới (6 chữ số)</label>
         <input
-          type="password" inputMode="numeric" className="input" maxLength={8}
+          type="password" inputMode="numeric" className="input" maxLength={6}
           value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
         />
       </div>

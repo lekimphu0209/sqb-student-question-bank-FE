@@ -51,13 +51,14 @@ export default function PostComposer() {
 
   function onPickImages(list: FileList | null) {
     if (!list) return
-    const next = [...files, ...Array.from(list)].slice(0, LIMITS.maxImages)
+    const picked = [...files, ...Array.from(list)]
+    const next = picked.slice(0, LIMITS.maxImages)
     const err = validatePostMedia(next)
     if (err) {
       setError(err)
       return
     }
-    setError(null)
+    setError(picked.length > next.length ? `Mỗi bài tối đa ${LIMITS.maxImages} ảnh/video, phần chọn thừa đã được bỏ.` : null)
     setFiles(next)
   }
 

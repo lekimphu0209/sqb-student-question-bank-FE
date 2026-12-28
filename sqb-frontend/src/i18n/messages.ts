@@ -15,7 +15,7 @@ export const MESSAGES = {
   accessDenied: 'Bạn không có quyền thực hiện thao tác này.',
   empty: 'Chưa có dữ liệu.',
   sessionExpired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-  uploadFailed: 'Tải ảnh lên thất bại. Vui lòng thử lại.',
+  uploadFailed: 'Tải tệp lên thất bại. Vui lòng thử lại.',
   gifNotAllowed: 'Không hỗ trợ ảnh GIF.',
   imageOnly: 'Chỉ hỗ trợ đính kèm ảnh.',
   saved: 'Đã lưu.',

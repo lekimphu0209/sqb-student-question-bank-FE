@@ -11,6 +11,7 @@ export interface OutboxItem {
   userId: number
   conversationId: number
   content: string
+  type: 'TEXT' | 'IMAGE' | 'VIDEO' | 'GIF'
   mediaUrls: string[]
   replyTo: ReplyPreview | null
   createdAt: string

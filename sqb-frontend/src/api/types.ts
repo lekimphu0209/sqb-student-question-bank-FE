@@ -327,7 +327,8 @@ export interface NotificationList {
 export interface LastMessage {
   message_id: number
   content: string
-  message_type: string
+  message_type: ChatMessage['message_type']
+  revoked?: boolean
   created_at: string
 }
 
