@@ -67,6 +67,13 @@ export default function SubmissionDetailPage() {
       setLikeCount((c) => (c ?? 0) + (liked ? 1 : -1))
     },
   })
+  // Sửa/rút hỏng thường do giảng viên vừa mở phiên: tải lại để thấy trạng thái mới
+  function refreshAfterError(e: Error) {
+    toast(e.message, 'error')
+    qc.invalidateQueries({ queryKey: ['submission', sessionId] })
+    qc.invalidateQueries({ queryKey: ['my-submissions'] })
+  }
+
   // Sửa phiên đề xuất của mình (PUT /sessions/my-submissions/{id})
   const update = useMutation({
     mutationFn: () =>
@@ -95,7 +102,7 @@ export default function SubmissionDetailPage() {
       qc.invalidateQueries({ queryKey: ['my-submissions'] })
       toast('Đã cập nhật phiên đề xuất', 'success')
     },
-    onError: (e: Error) => toast(e.message, 'error'),
+    onError: refreshAfterError,
   })
 
   const withdraw = useMutation({
@@ -105,7 +112,7 @@ export default function SubmissionDetailPage() {
       toast('Đã rút phiên đề xuất', 'success')
       navigate('/questions/my-submissions')
     },
-    onError: (e: Error) => toast(e.message, 'error'),
+    onError: refreshAfterError,
   })
 
   if (q.isPending) return <Spinner />
@@ -195,7 +202,7 @@ export default function SubmissionDetailPage() {
           </div>
         )}
 
-        {resolved && (
+        {resolved && s.questions?.some((x) => !x.status || x.status === 'APPROVED') && (
           <Link
             to={`/sessions/${s.session_id}/practice`}
             className="btn-primary !py-2.5 text-[15px] flex items-center justify-center gap-2"

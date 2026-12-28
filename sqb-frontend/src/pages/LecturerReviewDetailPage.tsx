@@ -397,6 +397,19 @@ export default function LecturerReviewDetailPage() {
     },
   })
 
+  // Mỗi thao tác mới xoá thông báo cũ của các thao tác trước
+  const clearMessages = () => {
+    setDone(null)
+    approve.reset()
+    reject.reset()
+    complete.reset()
+  }
+  const closeReject = () => {
+    setRejectIds([])
+    setReason('')
+    reject.reset()
+  }
+
   const invalidate = () => qc.invalidateQueries({ queryKey: ['review-session', sessionId] })
 
   const approve = useMutation({
@@ -406,16 +419,17 @@ export default function LecturerReviewDetailPage() {
       invalidate()
       setDone('Đã phê duyệt.')
     },
+    onError: () => invalidate(),
   })
   const reject = useMutation({
     mutationFn: ({ ids, reason }: { ids: number[]; reason: string }) => reviewApi.reject(ids, reason),
     onSuccess: () => {
       setSelected(new Set())
-      setRejectIds([])
-      setReason('')
+      closeReject()
       invalidate()
       setDone('Đã từ chối.')
     },
+    onError: () => invalidate(),
   })
   const complete = useMutation({
     mutationFn: () => reviewApi.completeReview(sessionId!),
@@ -423,6 +437,7 @@ export default function LecturerReviewDetailPage() {
       setConfirmOpen(false)
       setSelected(new Set())
       qc.invalidateQueries({ queryKey: ['pending-sessions'] })
+      qc.invalidateQueries({ queryKey: ['practice-catalog'] })
       qc.invalidateQueries({ queryKey: ['subject-points'] })
       await invalidate()
       const ids = approvedItems.map((i) => i.question_id).filter((id) => grades[id]?.stars)
@@ -458,15 +473,15 @@ export default function LecturerReviewDetailPage() {
       <div className="flex items-center justify-between">
         <Link to="/lecturer/review" className="text-sm text-textMuted hover:text-primary inline-flex items-center gap-1"><ArrowLeft size={14} /> Danh sách chờ duyệt</Link>
         {!locked && (
-          <button className="btn-primary" onClick={() => setConfirmOpen(true)} disabled={busy || items.length === 0 || pendingItems.length > 0}>
+          <button className="btn-primary" onClick={() => { clearMessages(); setConfirmOpen(true) }} disabled={busy || items.length === 0 || pendingItems.length > 0}>
             Hoàn tất duyệt
           </button>
         )}
       </div>
 
       {done && <div className="card text-sm text-success">{done}</div>}
-      {(approve.isError || reject.isError || complete.isError) && (
-        <ErrorBox error={(approve.error ?? reject.error ?? complete.error) as Error} />
+      {(approve.isError || complete.isError) && (
+        <ErrorBox error={(approve.error ?? complete.error) as Error} />
       )}
       {locked && (
         <div className="card text-sm flex gap-3">
@@ -503,10 +518,10 @@ export default function LecturerReviewDetailPage() {
         <div className="card sticky top-16 z-10 flex items-center justify-between border-primary">
           <span className="text-sm font-semibold">Đã chọn {ids.length} câu</span>
           <div className="flex gap-2">
-            <button className="btn-primary" disabled={approve.isPending} onClick={() => approve.mutate(ids)}>
+            <button className="btn-primary" disabled={approve.isPending} onClick={() => { clearMessages(); approve.mutate(ids) }}>
               <Check size={15} className="mr-1" />Duyệt
             </button>
-            <button className="btn-ghost text-danger" onClick={() => setRejectIds(ids)}>
+            <button className="btn-ghost text-danger" onClick={() => { clearMessages(); setRejectIds(ids) }}>
               <X size={15} className="mr-1" />Từ chối
             </button>
           </div>
@@ -520,11 +535,11 @@ export default function LecturerReviewDetailPage() {
             className="btn-ghost text-sm"
             onClick={() =>
               setSelected((s) =>
-                s.size === pendingItems.length ? new Set() : new Set(pendingItems.map((p) => p.question_id)),
+                pendingItems.every((p) => s.has(p.question_id)) ? new Set() : new Set(pendingItems.map((p) => p.question_id)),
               )
             }
           >
-            {selected.size === pendingItems.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
+            {pendingItems.every((p) => selected.has(p.question_id)) ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
           </button>
         )}
       </div>
@@ -540,8 +555,8 @@ export default function LecturerReviewDetailPage() {
           grade={grades[item.question_id]}
           onGrade={(g) => setGrade(item.question_id, g)}
           onSendGrade={() => send.mutate([item.question_id])}
-          onApprove={() => approve.mutate([item.question_id])}
-          onReject={() => setRejectIds([item.question_id])}
+          onApprove={() => { clearMessages(); approve.mutate([item.question_id]) }}
+          onReject={() => { clearMessages(); setRejectIds([item.question_id]) }}
           onToggle={() => toggle(item.question_id)}
           onEdit={() => setEditQ(item)}
           onChanged={invalidate}
@@ -562,18 +577,18 @@ export default function LecturerReviewDetailPage() {
 
       <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} title="Chốt phiên duyệt?">
         <ul className="text-sm space-y-1">
-          <li><b>{approvedItems.length}</b> câu vào ngân hàng đề, tác giả được cộng điểm thưởng.</li>
+          <li><b>{approvedItems.length}</b> câu vào ngân hàng đề{approvedItems.length > 0 && ', tác giả được cộng điểm thưởng'}.</li>
           <li><b>{items.length - approvedItems.length}</b> câu bị từ chối.</li>
-          <li><b>{gradedCount}</b>/{approvedItems.length} câu được duyệt đã chấm sao, điểm sẽ gửi ngay sau khi chốt.</li>
+          {approvedItems.length > 0 && <li><b>{gradedCount}</b>/{approvedItems.length} câu được duyệt đã chấm sao, điểm sẽ gửi ngay sau khi chốt.</li>}
         </ul>
         <p className="text-sm text-textMuted">Sau khi chốt không thể đổi quyết định.</p>
         <div className="flex justify-end gap-2">
           <button className="btn-ghost" onClick={() => setConfirmOpen(false)}>Xem lại</button>
-          <button className="btn-primary" disabled={complete.isPending} onClick={() => complete.mutate()}>{complete.isPending ? 'Đang chốt...' : 'Chốt và thưởng điểm'}</button>
+          <button className="btn-primary" disabled={complete.isPending} onClick={() => complete.mutate()}>{complete.isPending ? 'Đang chốt...' : approvedItems.length > 0 ? 'Chốt và thưởng điểm' : 'Chốt phiên'}</button>
         </div>
       </Modal>
 
-      <Modal open={rejectIds.length > 0} onClose={() => setRejectIds([])} title={`Từ chối ${rejectIds.length} câu hỏi`}>
+      <Modal open={rejectIds.length > 0} onClose={closeReject} title={`Từ chối ${rejectIds.length} câu hỏi`}>
         <textarea
           className="input min-h-[80px]"
           placeholder="Lý do từ chối (bắt buộc)..."
@@ -581,6 +596,7 @@ export default function LecturerReviewDetailPage() {
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
+        {reject.isError && <p className="error-text" role="alert">{(reject.error as Error).message}</p>}
         <button
           className="btn-primary w-full !bg-dangerSolid"
           disabled={!reason.trim() || reject.isPending}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { sessionApi } from '@/api/endpoints'
 import type { Submission } from '@/api/types'
 import { ErrorBox, Spinner, StatusBadge, timeAgo, PageHeader } from '@/components/ui'
@@ -27,12 +28,18 @@ const FILTER_ORDER = ['ALL', 'PENDING', 'IN_REVIEW', 'APPROVED', 'REJECTED']
 // tương tác được (link/button) — icon trang trí thuần (react/comment count trước đây)
 // bị loại bỏ vì user không click được vào chúng.
 export default function MySubmissionsPage() {
-  const q = useQuery({ queryKey: ['my-submissions'], queryFn: () => sessionApi.mySubmissions(null, 20) })
+  const q = useInfiniteQuery({
+    queryKey: ['my-submissions'],
+    queryFn: ({ pageParam }) => sessionApi.mySubmissions(pageParam, 20),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => (last.pagination?.has_next && last.pagination.after != null ? String(last.pagination.after) : undefined),
+  })
+  const sentinel = useInfiniteScroll(q)
   const [filter, setFilter] = useState('ALL')
 
   // Backend trả key 'contents' (số nhiều) — verified live; content/items là fallback phòng thủ
   const items: Submission[] = useMemo(
-    () => (q.data ? q.data.contents ?? q.data.content ?? q.data.items ?? [] : []),
+    () => q.data?.pages.flatMap((p) => p.contents ?? p.content ?? p.items ?? []) ?? [],
     [q.data],
   )
 
@@ -90,13 +97,13 @@ export default function MySubmissionsPage() {
                       : 'bg-surface border border-border text-textMuted hover:bg-hoverBg'
                   }`}
                 >
-                  {FILTER_LABELS[k]} ({k === 'ALL' ? counts.ALL : counts[k]})
+                  {FILTER_LABELS[k]} ({counts[k]}{q.hasNextPage && '+'})
                 </button>
               ))}
             </div>
           )}
 
-          {filtered.length === 0 && (
+          {filtered.length === 0 && !q.hasNextPage && (
             <p className="text-sm text-textMuted text-center py-8">Không có phiên nào ở trạng thái này.</p>
           )}
 
@@ -137,6 +144,7 @@ export default function MySubmissionsPage() {
               )
             })}
           </div>
+          <div ref={sentinel} className="py-2 flex justify-center">{q.isFetchingNextPage && <Spinner label="" />}</div>
         </>
       )}
     </div>

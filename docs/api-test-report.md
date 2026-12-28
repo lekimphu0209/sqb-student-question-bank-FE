@@ -271,3 +271,30 @@ Các nút chat, biểu mẫu mới của sinh viên và phần giảng viên m�
 | Giá cũ dính vào giá mới ở Cửa hàng | Thêm khoảng cách |
 
 **Còn lại:** nhãn lọc "Tất cả" đang chọn ở Cửa hàng có tương phản 3,8:1, dưới mức khuyến nghị 4,5:1. Script chỉ báo chữ dưới 4:1. Chưa kiểm bằng tài khoản thật.
+
+## Kiểm sâu luồng đề xuất câu hỏi (28/12/2026, lần 7)
+
+**Cách làm:** chạy 26 tình huống khó giữa sinh viên và giảng viên trên backend giả lập có lưu trạng thái: máy chủ lỗi, bấm đúp, tải lại trang giữa chừng, sửa, rút phiên, từ chối hết, đổi quyết định, chốt lỗi rồi chốt lại, giảng viên lớp khác.
+
+| Lần chạy | Kết quả |
+|---|---|
+| Bản trước khi sửa | 16/26, 10 ca hỏng do lỗi thật |
+| Bản sau khi sửa | 26/26, chạy 3 lần đều đạt |
+| Bản nháp (giữ và xoá) | 3/3 |
+| Chạy lại các ca cũ | luồng chính 20/20, ca lần 5 21/21, icon 7/7 |
+| Bấm lại các nút ở những trang vừa sửa | 219 lượt, không có lỗi JavaScript hay trang sập |
+
+| Lỗi | Cách sửa |
+|---|---|
+| "Phiên của tôi" chỉ tải 20 phiên đầu | Cuộn xuống để tải tiếp |
+| Gửi đề xuất xong, danh sách có thể chưa hiện phiên mới trong 30 giây | Tải lại danh sách ngay sau khi gửi |
+| Tải lại trang là mất hết câu đang soạn | Tự lưu nháp trên máy theo tài khoản, có nút "Xoá nháp" |
+| Bỏ trống phương án B thì đáp án bị nhảy chữ A, C | Đánh lại chữ cái liên tục |
+| Gửi được câu có hai phương án giống nhau | Chặn và báo câu nào bị trùng |
+| Sửa phiên khi giảng viên vừa mở duyệt: trang vẫn hiện trạng thái cũ | Báo lỗi và tải lại trạng thái |
+| Phiên không có câu nào được duyệt vẫn hiện nút Luyện tập | Ẩn nút |
+| Từ chối bị lỗi nhưng thông báo nằm khuất sau hộp thoại | Báo ngay trong hộp thoại |
+| Lý do từ chối của câu trước còn dính sang câu sau | Xoá khi đóng hộp thoại |
+| Từ chối hết vẫn ghi "Chốt và thưởng điểm" | Ghi "Chốt phiên" |
+
+**Chưa kiểm:** giảng viên duyệt và chốt phiên trên máy chủ thật, vì cần đăng nhập tài khoản giảng viên.

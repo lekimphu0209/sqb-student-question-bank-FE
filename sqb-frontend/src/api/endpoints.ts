@@ -214,7 +214,7 @@ export const sessionApi = {
     get<{ contents: PracticeCatalogItem[]; pagination: Pagination }>('/sessions/practice-catalog', { after, limit }),
   // Backend trả key 'contents' (số nhiều — verified live) khác với các endpoint items thông thường
   mySubmissions: (after?: string | null, limit = 10) =>
-    get<{ contents?: Submission[]; content?: Submission[]; items?: Submission[]; pagination: unknown }>('/sessions/my-submissions', { after, limit }),
+    get<{ contents?: Submission[]; content?: Submission[]; items?: Submission[]; pagination?: Pagination }>('/sessions/my-submissions', { after, limit }),
 }
 
 // Lớp học phần sinh viên đã đăng ký — shape thô từ /sessions/my-enrolled-course-classes

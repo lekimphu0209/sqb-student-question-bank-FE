@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { classApi, enrolledApi, sessionApi, topicApi } from '@/api/endpoints'
 import type { Difficulty, ProposeQuestion } from '@/api/types'
 import { ErrorBox, Spinner, PageHeader } from '@/components/ui'
 import { toast } from '@/lib/toast'
+import { loadDraft, saveDraft } from '@/lib/proposeDraft'
+import { useAuthStore } from '@/store/auth'
 
 const KEYS = ['A', 'B', 'C', 'D']
 
@@ -20,6 +22,10 @@ function emptyQuestion(): ProposeQuestion {
 
 export default function ProposePage() {
   const navigate = useNavigate()
+  const qc = useQueryClient()
+  const myId = useAuthStore((s) => s.user?.user_id ?? 0)
+  const [draft] = useState(() => loadDraft(myId))
+  const [restored, setRestored] = useState(!!draft)
   // Verified live 2026-12-27: propose BẮT BUỘC course_class_id (không có -> 400) — không có
   // đường đề xuất theo môn thuần. Nguồn lớp hợp lệ gồm: lớp sinh viên đã đăng ký
   // (/sessions/my-enrolled-course-classes) + lớp giảng viên phụ trách (probe: GV propose
@@ -51,13 +57,27 @@ export default function ProposePage() {
     return [...map.values()]
   })()
   const hasClasses = classes.length > 0
-  const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
-  const [subjectId, setSubjectId] = useState<number | ''>('')
-  const [courseClassId, setCourseClassId] = useState<number | ''>('')
+  const [title, setTitle] = useState(draft?.title ?? '')
+  const [content, setContent] = useState(draft?.content ?? '')
+  const [subjectId, setSubjectId] = useState<number | ''>(draft?.subjectId ?? '')
+  const [courseClassId, setCourseClassId] = useState<number | ''>(draft?.courseClassId ?? '')
   // Backend yêu cầu tối thiểu 3 câu hỏi mỗi phiên
-  const [questions, setQuestions] = useState<ProposeQuestion[]>([emptyQuestion(), emptyQuestion(), emptyQuestion()])
+  const [questions, setQuestions] = useState<ProposeQuestion[]>(() => draft?.questions ?? [emptyQuestion(), emptyQuestion(), emptyQuestion()])
   const [error, setError] = useState<string | null>(null)
+  const sent = useRef(false)
+  useEffect(() => {
+    if (!sent.current) saveDraft(myId, { title, content, subjectId, courseClassId, questions })
+  }, [myId, title, content, subjectId, courseClassId, questions])
+
+  function clearDraft() {
+    setTitle('')
+    setContent('')
+    setSubjectId('')
+    setCourseClassId('')
+    setQuestions([emptyQuestion(), emptyQuestion(), emptyQuestion()])
+    setError(null)
+    setRestored(false)
+  }
   const topics = useQuery({ queryKey: ['topics', subjectId], queryFn: () => topicApi.list(Number(subjectId)), enabled: !!subjectId })
 
   const propose = useMutation({
@@ -68,9 +88,16 @@ export default function ProposePage() {
         subject_id: Number(subjectId),
         course_class_id: courseClassId === '' ? undefined : Number(courseClassId),
         // Bỏ phương án để trống: backend lưu nguyên thì người luyện tập thấy ô rỗng
-        questions: questions.map((q) => ({ ...q, options: q.options.filter((o) => o.text.trim()) })),
+        // và đánh lại A, B, C... để không bị nhảy chữ cái
+        questions: questions.map((q) => ({
+          ...q,
+          options: q.options.filter((o) => o.text.trim()).map((o, i) => ({ ...o, key: KEYS[i], text: o.text.trim() })),
+        })),
       }),
     onSuccess: (d) => {
+      sent.current = true
+      saveDraft(myId, null)
+      qc.invalidateQueries({ queryKey: ['my-submissions'] })
       toast(`Đã gửi ${d.question_count ?? questions.length} câu hỏi, chờ giảng viên duyệt`, 'success')
       navigate('/questions/my-submissions')
     },
@@ -83,12 +110,13 @@ export default function ProposePage() {
 
   function validate(): string | null {
     if (!title.trim()) return 'Vui lòng nhập tiêu đề phiên.'
-    if (!courseClassId || !subjectId) return 'Vui lòng chọn lớp học phần.'
+    if (!subjectId || !classes.some((c) => c.course_class_id === courseClassId)) return 'Vui lòng chọn lớp học phần.'
     if (questions.length < 3) return 'Mỗi phiên cần ít nhất 3 câu hỏi.'
     for (const [i, q] of questions.entries()) {
       if (!q.content.trim()) return `Câu ${i + 1}: thiếu nội dung.`
       const filled = q.options.filter((o) => o.text.trim())
       if (filled.length < 2) return `Câu ${i + 1}: cần ít nhất 2 phương án.`
+      if (new Set(filled.map((o) => o.text.trim().toLowerCase())).size < filled.length) return `Câu ${i + 1}: có hai phương án trùng nhau.`
       if (!q.options.some((o) => o.is_correct && o.text.trim())) return `Câu ${i + 1}: chưa chọn đáp án đúng.`
       if (q.confidence !== undefined && (q.confidence < 0 || q.confidence > 4)) return `Câu ${i + 1}: confidence phải trong [0;4].`
     }
@@ -110,6 +138,12 @@ export default function ProposePage() {
   return (
     <>
       <PageHeader title="Đề xuất câu hỏi" desc="Mỗi phiên cần ít nhất 3 câu. Giảng viên duyệt xong, câu hỏi sẽ vào ngân hàng để cả lớp luyện tập." />
+      {restored && (
+        <div className="card flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>Đã mở lại bản nháp bạn soạn trước đó.</span>
+          <button className="btn-ghost text-danger" onClick={clearDraft}>Xoá nháp</button>
+        </div>
+      )}
       {!hasClasses && (
         <p className="text-xs text-danger">
           Bạn không đăng ký hay phụ trách lớp học phần nào — backend bắt buộc đề xuất gắn với một lớp nên hiện không thể gửi đề xuất.
