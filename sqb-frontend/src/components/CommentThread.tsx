@@ -21,7 +21,7 @@ function CommentRow({
 }) {
   return (
     <div className="flex gap-2">
-      <Avatar src={c.author?.avatar_url} name={c.author?.full_name ?? ''} size={26} />
+      <Avatar src={c.author?.avatar_url} frame={c.author?.frame_url} name={c.author?.full_name ?? ''} size={26} />
       <div className="flex-1 min-w-0">
         <div className="text-xs">
           <span className="font-semibold">{c.author?.full_name ?? 'Người dùng'}</span>

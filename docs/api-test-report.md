@@ -298,3 +298,27 @@ Các nút chat, biểu mẫu mới của sinh viên và phần giảng viên m�
 | Từ chối hết vẫn ghi "Chốt và thưởng điểm" | Ghi "Chốt phiên" |
 
 **Chưa kiểm:** giảng viên duyệt và chốt phiên trên máy chủ thật, vì cần đăng nhập tài khoản giảng viên.
+
+## Khung ảnh đại diện và xác nhận mua (28/12/2026, lần 8)
+
+**Đã làm**
+
+- Khung (`frame_url`) hiện quanh ảnh đại diện ở bảng tin, bình luận, video, trang cá nhân, bạn bè, trong đoạn chat, bảng xếp hạng, thông báo, tìm kiếm, trang duyệt của giảng viên và thanh trên cùng. Ảnh khung hỏng thì tự ẩn.
+- Bấm "Mua" sẽ hỏi lại, có xem trước khung trên ảnh của mình, giá và số xu còn lại.
+- Trang bị hoặc tháo khung thì thanh trên cùng đổi ngay.
+
+**Lỗi tự tìm ra khi kiểm thử và đã sửa trước khi deploy:** bấm đúp nút xác nhận gửi hai lệnh mua; khung bị kéo giãn ở bình luận; khung bị cắt ở nút tài khoản; khung chạm vào tên ở trang cá nhân.
+
+| Kiểm thử (backend giả lập) | Kết quả |
+|---|---|
+| Khung và mua, trang bị, tháo gỡ, trên cỡ máy tính và điện thoại | 34/34 |
+| Luồng đề xuất và duyệt | 26/26 |
+| Luồng chính | 20/20 |
+| Ca lần 5 và icon | 21/21 và 7/7 |
+| Bấm các nút ở Cửa hàng, trang cá nhân, xếp hạng, chat, trang duyệt | 289 lượt, không có lỗi JavaScript. Lượt đầu tab trang cá nhân bị sập khi chạy nhiều bài cùng lúc; chạy riêng lại thì đủ và không sập |
+
+**Chưa có hoặc chưa kiểm**
+
+- Danh sách đoạn chat không có khung vì API không trả `frame_url` ở đó. Thẻ ảnh vuông ở trang Bạn bè cũng không vẽ khung.
+- Bong bóng chat trang bị được nhưng không hiện trong đoạn chat: API tin nhắn và hồ sơ không trả kiểu bong bóng.
+- Chưa mua hay trang bị trên máy chủ thật, và chưa xem ảnh khung thật. Khung được vẽ rộng 124% ảnh đại diện, có thể phải chỉnh nếu ảnh khung thật có lề khác.

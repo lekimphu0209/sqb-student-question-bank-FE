@@ -53,7 +53,7 @@ export default function ChatMembersModal({ cid, open, onClose }: { cid: number; 
       <div className="max-h-56 overflow-y-auto space-y-1">
         {members.data?.items.map((m) => (
           <div key={m.user_id} className="flex items-center gap-2.5 rounded-md px-2 py-1.5">
-            <Avatar src={m.avatar_url} name={m.full_name} size={30} />
+            <Avatar src={m.avatar_url} frame={m.frame_url} name={m.full_name} size={30} />
             <span className="text-sm flex-1 truncate">{m.full_name}</span>
             {isChief(m) && <Badge tone="primary">Trưởng nhóm</Badge>}
             {m.role === 'VILLAGE_ELDER' && <Badge tone="primary">Phó nhóm</Badge>}

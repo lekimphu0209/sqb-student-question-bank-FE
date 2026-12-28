@@ -35,7 +35,7 @@ export default function GroupPicker({
         {q.data?.items.map((f) => (
           <label key={f.user_id} className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-hoverBg cursor-pointer">
             <input type="checkbox" checked={picked.includes(f.user_id)} onChange={() => toggle(f.user_id)} />
-            <Avatar src={f.avatar_url} name={f.full_name} size={30} />
+            <Avatar src={f.avatar_url} frame={f.frame_url} name={f.full_name} size={30} />
             <span className="text-sm truncate flex-1">{f.full_name}</span>
             {!f.friend && <span className="text-xs text-textMuted shrink-0">Gửi lời mời</span>}
           </label>

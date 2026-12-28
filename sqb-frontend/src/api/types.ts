@@ -126,6 +126,7 @@ export interface GroupCandidate {
   user_id: number
   full_name: string
   avatar_url: string
+  frame_url?: string | null
   friend: boolean
   following: boolean
   follower: boolean
@@ -236,6 +237,7 @@ export interface PostSearchResult {
   author_id: number
   author_name: string
   author_avatar_url: string
+  author_frame_url?: string | null
   post_type: string
   media_urls: MediaItem[]
   react_count: number
@@ -355,6 +357,7 @@ export interface ConvMember {
   user_id: number
   full_name: string
   avatar_url: string
+  frame_url?: string | null
   role: ConvRole
   joined_at?: string
 }

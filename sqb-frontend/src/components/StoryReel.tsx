@@ -45,7 +45,7 @@ export default function StoryReel() {
               )}
               <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
               <span className="absolute top-2 left-2 rounded-full ring-2 ring-primary bg-surface">
-                <Avatar src={v.author?.avatar_url} name={v.author?.full_name ?? '?'} size={32} />
+                <Avatar src={v.author?.avatar_url} frame={v.author?.frame_url} name={v.author?.full_name ?? '?'} size={32} />
               </span>
               <span className="absolute bottom-2 left-2 right-2 text-left text-xs font-semibold text-white line-clamp-2">
                 {v.author?.full_name}
@@ -158,7 +158,7 @@ function StoryViewer({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2 p-3">
-          <Avatar src={v.author?.avatar_url} name={v.author?.full_name ?? '?'} size={36} />
+          <Avatar src={v.author?.avatar_url} frame={v.author?.frame_url} name={v.author?.full_name ?? '?'} size={36} />
           <div className="text-white">
             <div className="font-semibold text-sm">{v.author?.full_name}</div>
             <div className="text-xs text-white/60">

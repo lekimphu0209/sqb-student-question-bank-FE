@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cosmeticApi } from '@/api/endpoints'
-import type { CosmeticRarity, InventoryItem, ShopItem } from '@/api/types'
+import type { CosmeticRarity, InventoryItem, Profile, ShopItem } from '@/api/types'
 import { useInfiniteScroll } from '@/lib/infiniteScroll'
 import { toast } from '@/lib/toast'
-import { Avatar, CardSkeleton, EmptyState, ErrorBox, Spinner, Tabs , resolveMediaUrl, PageHeader } from '@/components/ui'
+import { useAuthStore } from '@/store/auth'
+import { Avatar, CardSkeleton, ConfirmModal, EmptyState, ErrorBox, Spinner, Tabs , resolveMediaUrl, PageHeader } from '@/components/ui'
 import { Gem } from 'lucide-react'
 
 const RARITY: Record<CosmeticRarity, { label: string; cls: string }> = {
@@ -101,7 +102,9 @@ export default function ShopPage() {
   const [tab, setTab] = useState<'SHOP' | 'BAG'>('SHOP')
   const [type, setType] = useState('')
   const [sortBy, setSortBy] = useState('NEWEST')
-  const [buyingId, setBuyingId] = useState<number | null>(null)
+  const [picked, setPicked] = useState<ShopItem | null>(null)
+  const buyLock = useRef(false) // bấm đúp nhanh hơn một lần vẽ lại thì isPending chưa kịp khoá nút
+  const me = useAuthStore((s) => s.user)
   const [equipId, setEquipId] = useState<number | null>(null)
 
   const shop = useInfiniteQuery({
@@ -129,22 +132,32 @@ export default function ShopPage() {
 
   const buy = useMutation({
     mutationFn: (id: number) => cosmeticApi.buy(id),
-    onMutate: (id) => setBuyingId(id),
-    onSettled: () => setBuyingId(null),
     onSuccess: () => {
-      toast('Mua vật phẩm thành công!', 'success')
+      setPicked(null)
+      toast('Đã mua. Mở Túi đồ của tôi để trang bị.', 'success')
       invalidate()
     },
-    onError: (e: Error) => toast(e.message, 'error'),
+    onSettled: () => {
+      buyLock.current = false
+    },
+    // Giá, số xu hoặc hạn bán có thể vừa đổi: tải lại cửa hàng, lỗi hiện trong hộp thoại
+    onError: () => qc.invalidateQueries({ queryKey: ['shop'] }),
   })
 
   const equip = useMutation({
-    mutationFn: ({ id, on }: { id: number; on: boolean }) => (on ? cosmeticApi.equip(id) : cosmeticApi.unequip(id)),
-    onMutate: ({ id }) => setEquipId(id),
+    mutationFn: ({ item, on }: { item: InventoryItem; on: boolean }) => (on ? cosmeticApi.equip(item.cosmetic_id) : cosmeticApi.unequip(item.cosmetic_id)),
+    onMutate: ({ item }) => setEquipId(item.cosmetic_id),
     onSettled: () => setEquipId(null),
     onSuccess: (_d, v) => {
       toast(v.on ? 'Đã trang bị' : 'Đã tháo gỡ', 'success')
-      invalidate()
+      const user = useAuthStore.getState().user
+      if (user && v.item.type === 'AVATAR_FRAME') {
+        const frame_url = v.on ? v.item.asset_url : ''
+        useAuthStore.setState({ user: { ...user, frame_url } })
+        qc.setQueryData<Profile>(['profile', 'me'], (p) => p && { ...p, frame_url })
+      }
+      // Khung nằm trong bài viết, bình luận, bảng xếp hạng...: đánh dấu cũ tất cả để lần mở sau lấy khung mới
+      qc.invalidateQueries()
     },
     onError: (e: Error) => toast(e.message, 'error'),
   })
@@ -197,7 +210,7 @@ export default function ShopPage() {
           )}
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             {items.map((it) => (
-              <ShopCard key={it.cosmetic_id} item={it} points={points} buying={buyingId === it.cosmetic_id} onBuy={() => buy.mutate(it.cosmetic_id)} />
+              <ShopCard key={it.cosmetic_id} item={it} points={points} buying={buy.isPending && picked?.cosmetic_id === it.cosmetic_id} onBuy={() => { buy.reset(); setPicked(it) }} />
             ))}
           </div>
           <div ref={sentinel} className="py-2 flex justify-center">
@@ -230,7 +243,7 @@ export default function ShopPage() {
                         item={it}
                         equipped={isEquipped}
                         busy={equipId === it.cosmetic_id}
-                        onToggle={() => equip.mutate({ id: it.cosmetic_id, on: !isEquipped })}
+                        onToggle={() => equip.mutate({ item: it, on: !isEquipped })}
                       />
                     )
                   })}
@@ -245,9 +258,37 @@ export default function ShopPage() {
       {tab === 'BAG' && equipped.AVATAR_FRAME && (
         <div className="card flex items-center gap-3 text-sm">
           <span className="text-textMuted">Khung đang dùng:</span>
-          <Avatar src={equipped.AVATAR_FRAME.asset_url} name="" size={44} />
+          <span className="p-1.5"><Avatar src={me?.avatar_url} frame={equipped.AVATAR_FRAME.asset_url} name={me?.username} size={44} /></span>
           <span className="font-semibold">{equipped.AVATAR_FRAME.name}</span>
         </div>
+      )}
+
+      {picked && (
+        <ConfirmModal
+          title="Mua vật phẩm?"
+          confirmLabel={`Mua với ${picked.price} xu`}
+          danger={false}
+          pending={buy.isPending}
+          error={buy.error}
+          onConfirm={() => {
+            if (buyLock.current) return
+            buyLock.current = true
+            buy.mutate(picked.cosmetic_id)
+          }}
+          onClose={() => setPicked(null)}
+        >
+          <div className="flex items-center gap-4">
+            <span className="p-3 shrink-0">
+              {picked.type === 'AVATAR_FRAME'
+                ? <Avatar src={me?.avatar_url} frame={picked.asset_url} name={me?.username} size={64} />
+                : <ItemArt url={picked.asset_url} name={picked.name} />}
+            </span>
+            <div className="space-y-1 min-w-0">
+              <p className="font-semibold">{picked.name}</p>
+              <p>Số dư {points} xu, còn lại <b>{points - picked.price} xu</b> sau khi mua.</p>
+            </div>
+          </div>
+        </ConfirmModal>
       )}
     </>
   )

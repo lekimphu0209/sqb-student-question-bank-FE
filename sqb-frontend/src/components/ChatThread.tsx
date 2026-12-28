@@ -401,6 +401,8 @@ export default function ChatThread({
   const title = conv?.display_name || (!isGroup && peer?.sender_name) || 'Trò chuyện'
   const avatar = conv?.display_avatar_url || (!isGroup ? peer?.avatar_url : undefined)
 
+  const frame = isGroup ? undefined : peer?.frame_url
+
   const afterLeave = () => {
     qc.invalidateQueries({ queryKey: ['conversations'] })
     if (onClose) onClose()
@@ -566,7 +568,7 @@ export default function ChatThread({
             </IconBtn>
           </div>
         )}
-        <Avatar src={avatar} name={title} size={dock ? 34 : 40} />
+        <Avatar src={avatar} frame={frame} name={title} size={dock ? 34 : 40} />
         <div className="flex-1 min-w-0 leading-tight">
           <div className="font-semibold truncate">{title}</div>
           <div className={`text-xs truncate ${peerTyping ? 'text-primary' : 'text-textMuted'}`} aria-live="polite">{subtitle}</div>
@@ -622,7 +624,7 @@ export default function ChatThread({
           )}
           {history.isSuccess && rows.length === 0 && (
             <div className="h-full flex flex-col items-center justify-center gap-2 text-center px-6">
-              <Avatar src={avatar} name={title} size={dock ? 56 : 72} />
+              <Avatar src={avatar} frame={frame} name={title} size={dock ? 56 : 72} />
               <div className="font-semibold">{title}</div>
               <p className="text-sm text-textMuted">Chưa có tin nhắn. Gửi lời chào để bắt đầu.</p>
             </div>
@@ -662,7 +664,7 @@ export default function ChatThread({
               <div key={m.local?.localId ?? m.message_id}>
                 {day}
                 <div className={`flex gap-2 group items-end ${mine ? 'justify-end' : ''} ${prevSame ? 'mt-0.5' : 'mt-3'}`}>
-                  {!mine && (nextSame ? <span className="w-7 shrink-0" /> : <Avatar src={m.avatar_url} name={m.sender_name} size={28} />)}
+                  {!mine && (nextSame ? <span className="w-7 shrink-0" /> : <Avatar src={m.avatar_url} frame={m.frame_url} name={m.sender_name} size={28} />)}
                   <div className={`flex flex-col min-w-0 max-w-[75%] ${dock ? '' : 'lg:max-w-[60%]'} ${mine ? 'items-end' : 'items-start'}`}>
                     {isGroup && !mine && !prevSame && (
                       <span className="text-xs text-textMuted px-3 mb-0.5">{m.sender_name}</span>
@@ -743,7 +745,7 @@ export default function ChatThread({
 
           {peerTyping && (
             <div className="flex gap-2 items-end mt-3">
-              {!isGroup && <Avatar src={avatar} name={title} size={28} />}
+              {!isGroup && <Avatar src={avatar} frame={frame} name={title} size={28} />}
               <div className="bubble-in px-3.5 py-3 flex items-center gap-1" aria-label="Đang soạn tin">
                 <span className="typing-dot" />
                 <span className="typing-dot" />

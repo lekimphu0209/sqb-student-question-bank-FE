@@ -19,7 +19,7 @@ function VideoCard({ v }: { v: VideoPostItem }) {
   return (
     <div className="card space-y-2">
       <div className="flex items-center gap-2">
-        <Avatar src={v.author?.avatar_url} name={v.author?.full_name ?? '?'} size={36} />
+        <Avatar src={v.author?.avatar_url} frame={v.author?.frame_url} name={v.author?.full_name ?? '?'} size={36} />
         <div className="min-w-0">
           <div className="text-sm font-semibold truncate">{v.author?.full_name}</div>
           <div className="text-xs text-textMuted">

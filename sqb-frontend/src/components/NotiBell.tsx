@@ -64,7 +64,7 @@ export default function NotiBell() {
         onClick={() => clickItem(n)}
       >
         <span className="relative shrink-0">
-          <Avatar src={n.actor?.avatar_url} name={n.actor?.full_name ?? '?'} size={40} />
+          <Avatar src={n.actor?.avatar_url} frame={n.actor?.frame_url} name={n.actor?.full_name ?? '?'} size={40} />
           <NotificationIcon type={n.type} />
         </span>
         <span className="flex-1 min-w-0 text-left">

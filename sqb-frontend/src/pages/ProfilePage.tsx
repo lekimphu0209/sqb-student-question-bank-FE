@@ -102,7 +102,7 @@ function FollowListModal({ tab, onClose }: { tab: 'followers' | 'following'; onC
             onClick={onClose}
             className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-hoverBg"
           >
-            <Avatar src={u.avatar_url} name={u.full_name} size={36} />
+            <Avatar src={u.avatar_url} frame={u.frame_url} name={u.full_name} size={36} />
             <div className="min-w-0">
               <div className="text-sm font-semibold truncate">{u.full_name}</div>
               <div className="text-xs text-textMuted truncate">
@@ -325,8 +325,8 @@ export default function ProfilePage() {
         />
         <div className="px-4 sm:px-8">
           <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-4 -mt-12 sm:-mt-9 pb-4 border-b border-border">
-            <div className="rounded-full ring-4 ring-surface w-fit">
-              <Avatar src={p.avatar_url} name={p.full_name} size={168} />
+            <div className={`rounded-full ring-4 ring-surface w-fit ${p.frame_url ? 'mx-3 mb-3 sm:mr-5' : ''}`}>
+              <Avatar src={p.avatar_url} frame={p.frame_url} name={p.full_name} size={168} />
             </div>
             <div className="flex-1 min-w-0 sm:pb-1">
               <h1 className="text-3xl font-bold">{p.full_name}</h1>

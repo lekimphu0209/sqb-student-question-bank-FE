@@ -65,7 +65,7 @@ export default function NotificationsPage() {
             className={`w-full text-left flex gap-3 items-start px-4 sm:px-5 py-3.5 transition-colors hover:bg-hoverBg ${!n.read_at ? 'bg-primary/5' : ''}`}
           >
             <div className="relative shrink-0">
-              <Avatar src={n.actor?.avatar_url} name={n.actor?.full_name ?? 'SQB'} />
+              <Avatar src={n.actor?.avatar_url} frame={n.actor?.frame_url} name={n.actor?.full_name ?? 'SQB'} />
               <NotificationIcon type={n.type} />
             </div>
             <div className="flex-1 min-w-0">

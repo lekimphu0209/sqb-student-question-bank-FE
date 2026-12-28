@@ -20,7 +20,7 @@ function ResultCard({ item }: { item: SearchResultItem }) {
     const u = item.user
     return (
       <Link to={`/users/${u.user_id}`} className="card flex items-center gap-3 hover:bg-hoverBg/50">
-        <Avatar src={u.avatar_url} name={u.full_name} />
+        <Avatar src={u.avatar_url} frame={u.avatar_frame_url} name={u.full_name} />
         <div className="min-w-0">
           <div className="font-semibold truncate">{u.full_name}</div>
           <div className="text-xs text-textMuted">
@@ -35,7 +35,7 @@ function ResultCard({ item }: { item: SearchResultItem }) {
     return (
       <Link to={`/posts/${p.post_id}`} className="card block hover:bg-hoverBg/50 space-y-1">
         <div className="flex items-center gap-2">
-          <Avatar src={p.author_avatar_url} name={p.author_name} size={28} />
+          <Avatar src={p.author_avatar_url} frame={p.author_frame_url} name={p.author_name} size={28} />
           <span className="text-sm font-semibold">{p.author_name}</span>
           <span className="text-xs text-textMuted">{timeAgo(p.created_at)}</span>
         </div>

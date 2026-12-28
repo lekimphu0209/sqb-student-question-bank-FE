@@ -137,7 +137,28 @@ export function mediaDuration(m: AnyMedia): number | undefined {
   return m && typeof m !== 'string' ? m.duration : undefined
 }
 
-export function Avatar({ src, name, size = 40 }: { src?: string | null; name?: string | null; size?: number }) {
+// Ảnh đại diện, kèm khung trang trí mua ở Cửa hàng nếu có. Khung chỉ phủ lên trên, không đổi kích thước bố cục.
+export function Avatar({ frame, ...props }: { src?: string | null; name?: string | null; size?: number; frame?: string | null }) {
+  const url = resolveMediaUrl(frame)
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
+  if (!url || url === brokenUrl) return <AvatarImage {...props} />
+  const size = props.size ?? 40
+  return (
+    // Kích thước cố định để hàng flex không kéo giãn khung theo nội dung bên cạnh
+    <span className="relative block shrink-0 rounded-full" style={{ width: size, height: size }}>
+      <AvatarImage {...props} />
+      <img
+        src={url}
+        alt=""
+        data-frame
+        onError={() => setBrokenUrl(url)}
+        className="absolute left-1/2 top-1/2 w-[124%] h-[124%] max-w-none -translate-x-1/2 -translate-y-1/2 object-contain pointer-events-none"
+      />
+    </span>
+  )
+}
+
+function AvatarImage({ src, name, size = 40 }: { src?: string | null; name?: string | null; size?: number }) {
   // Backend hay trả null (display_name nhóm mới tạo, sender hệ thống...) — phòng thủ null
   // thay vì crash cả trang (bug tạo nhóm xong error boundary, reproduce E2E 2026-12-27)
   const safeName = name ?? ''

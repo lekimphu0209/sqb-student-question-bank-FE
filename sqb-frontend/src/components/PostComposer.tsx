@@ -76,7 +76,7 @@ export default function PostComposer() {
     <div className="card space-y-3">
       {/* Pill collapsed kiểu Facebook: avatar + ô tròn -> mở modal đăng bài */}
       <div className="flex items-center gap-2">
-        <Avatar src={me?.avatar_url} name={myName} size={40} />
+        <Avatar src={me?.avatar_url} frame={me?.frame_url} name={myName} size={40} />
         <button
           className="input-pill !h-10 min-w-0 truncate text-left text-textMuted flex-1 hover:bg-border/50"
           onClick={() => setOpen(true)}
@@ -102,7 +102,7 @@ export default function PostComposer() {
       <Modal open={open} onClose={() => setOpen(false)} title="Tạo bài viết">
       <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <Avatar src={me?.avatar_url} name={myName} size={40} />
+        <Avatar src={me?.avatar_url} frame={me?.frame_url} name={myName} size={40} />
         <div className="leading-tight">
           <div className="font-semibold">{myName}</div>
           <span className="inline-flex items-center gap-1 rounded-md bg-secondaryBtn px-1.5 py-0.5 text-[11px] font-medium">Công khai</span>

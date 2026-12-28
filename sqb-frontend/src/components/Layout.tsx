@@ -9,7 +9,7 @@ import {
 import { useAuthStore } from '@/store/auth'
 import { authApi, friendApi, gameApi } from '@/api/endpoints'
 import { getTheme, toggleTheme } from '@/lib/theme'
-import { useMyName } from '@/lib/me'
+import { useMyName, useSyncMyFrame } from '@/lib/me'
 import { Avatar, Logo } from './ui'
 import HeaderSearch from './HeaderSearch'
 import ChatDock from './ChatDock'
@@ -102,7 +102,7 @@ function LeaderboardWidget() {
           className={`flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-hoverBg ${e.is_current_user ? 'bg-primary/10' : ''}`}
         >
           <span className="w-5 text-center text-xs font-bold text-textMuted">{e.rank}</span>
-          <Avatar src={e.avatar_url} name={e.full_name} size={28} />
+          <Avatar src={e.avatar_url} frame={e.frame_url} name={e.full_name} size={28} />
           <span className="flex-1 truncate text-sm">{e.full_name}</span>
           <span className="text-xs font-semibold text-primary">{e.total_points}</span>
         </Link>
@@ -149,7 +149,7 @@ function ContactsWidget() {
       <h3 className="px-2 pb-1 text-[17px] font-semibold text-textMuted">Người liên hệ</h3>
       {list.map((f) => (
         <Link key={f.user_id} to={`/messages/new?to=${f.user_id}`} className="flex items-center gap-3 rounded-lg px-2 h-[52px] hover:bg-secondaryBtn/70">
-          <Avatar src={f.avatar_url} name={f.full_name} size={36} />
+          <Avatar src={f.avatar_url} frame={f.frame_url} name={f.full_name} size={36} />
           <span className="truncate text-[15px] font-medium">{f.full_name}</span>
         </Link>
       ))}
@@ -162,6 +162,7 @@ export default function Layout() {
   const navigate = useNavigate()
   const location = useLocation()
   const myName = useMyName()
+  useSyncMyFrame()
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuDd, setMenuDd] = useState(false)
   const [avatarDd, setAvatarDd] = useState(false)
@@ -293,14 +294,14 @@ export default function Layout() {
             <NotiBell />
             <div className="relative">
               <button
-                className="w-10 h-10 rounded-full overflow-hidden ring-2 ring-transparent hover:ring-border transition"
+                className="w-10 h-10 rounded-full ring-2 ring-transparent hover:ring-border transition"
                 aria-label="Tài khoản"
                 onClick={() => {
                   setAvatarDd((v) => !v)
                   setMenuDd(false)
                 }}
               >
-                <Avatar src={user?.avatar_url} name={myName} size={40} />
+                <Avatar src={user?.avatar_url} frame={user?.frame_url} name={myName} size={40} />
               </button>
               {avatarDd && (
                 <>
@@ -311,7 +312,7 @@ export default function Layout() {
                       onClick={() => setAvatarDd(false)}
                       className="dropdown-item !py-2.5"
                     >
-                      <Avatar src={user?.avatar_url} name={myName} size={38} />
+                      <Avatar src={user?.avatar_url} frame={user?.frame_url} name={myName} size={38} />
                       <div className="leading-tight">
                         <div className="font-semibold">{myName}</div>
                         <div className="text-xs text-textMuted">Xem trang cá nhân của bạn</div>
@@ -367,7 +368,7 @@ export default function Layout() {
           <aside className="hidden lg:block">
             <nav aria-label="Menu chính" className="sticky top-14 h-[calc(100vh-56px)] overflow-y-auto fb-scroll p-2 pt-4">
               <NavLink to="/me" className="flex items-center gap-3 rounded-lg px-2 h-[52px] text-[15px] font-medium hover:bg-secondaryBtn/70">
-                <Avatar src={user?.avatar_url} name={myName} size={36} />
+                <Avatar src={user?.avatar_url} frame={user?.frame_url} name={myName} size={36} />
                 <span className="truncate">{myName}</span>
               </NavLink>
               {NAV_MAIN.map((n) => <SideLink key={n.to} item={n} />)}
@@ -449,7 +450,7 @@ export default function Layout() {
               </button>
             </div>
             <Link to="/me" className="flex items-center gap-3 rounded-lg p-2 hover:bg-hoverBg">
-              <Avatar src={user?.avatar_url} name={myName} size={40} />
+              <Avatar src={user?.avatar_url} frame={user?.frame_url} name={myName} size={40} />
               <span className="min-w-0">
                 <span className="block font-semibold truncate">{myName}</span>
                 <span className="block text-xs text-textMuted">Xem trang cá nhân của bạn</span>

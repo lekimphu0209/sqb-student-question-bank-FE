@@ -277,7 +277,7 @@ function LeaderboardTab() {
           {q.data.my_rank && !search && (
             <div className="card flex items-center gap-3 border-primary bg-primary/5">
               <span className="w-8 text-center font-bold text-primary">{q.data.my_rank.rank > 0 ? `#${q.data.my_rank.rank}` : '–'}</span>
-              <Avatar src={q.data.my_rank.avatar_url} name={q.data.my_rank.full_name} size={36} />
+              <Avatar src={q.data.my_rank.avatar_url} frame={q.data.my_rank.frame_url} name={q.data.my_rank.full_name} size={36} />
               <div className="flex-1">
                 <div className="font-semibold text-sm">{q.data.my_rank.full_name} (bạn)</div>
                 <div className="text-xs text-textMuted">{q.data.my_rank.rank > 0 ? `Top ${q.data.my_rank.top_percent}% · ${q.data.my_rank.total_participants} người` : 'Chưa có hạng. Trả lời câu hỏi để tích điểm.'}</div>
@@ -295,7 +295,7 @@ function LeaderboardTab() {
                 <span className={`w-8 flex justify-center font-bold ${e.rank <= 3 ? MEDAL_CLASS[e.rank - 1] : 'text-textMuted'}`}>
                   {e.rank <= 3 ? <Medal size={20} /> : `#${e.rank}`}
                 </span>
-                <Avatar src={e.avatar_url} name={e.full_name} size={36} />
+                <Avatar src={e.avatar_url} frame={e.frame_url} name={e.full_name} size={36} />
                 <div className="flex-1 min-w-0">
                   <div className="font-semibold text-sm truncate">{e.full_name}</div>
                   <div className="text-xs text-textMuted">{e.user_code}</div>

@@ -98,7 +98,7 @@ function SessionFeedCard({ item }: { item: FeedItem }) {
       {/* Header giống PostCard: avatar + tên tác giả + thời gian */}
       <div className="flex items-center gap-3">
         <Link to={`/users/${item.actor.user_id}`} className="shrink-0">
-          <Avatar src={item.actor.avatar_url} name={item.actor.full_name} size={40} />
+          <Avatar src={item.actor.avatar_url} frame={item.actor.frame_url} name={item.actor.full_name} size={40} />
         </Link>
         <div className="leading-tight flex-1 min-w-0">
           <Link to={`/users/${item.actor.user_id}`} className="font-semibold hover:underline">
@@ -181,7 +181,7 @@ function ActivityFeedCard({ item }: { item: FeedItem }) {
     <div className="card space-y-3">
       <div className="flex items-center gap-3">
         <Link to={`/users/${item.actor.user_id}`} className="shrink-0">
-          <Avatar src={item.actor.avatar_url} name={item.actor.full_name} size={40} />
+          <Avatar src={item.actor.avatar_url} frame={item.actor.frame_url} name={item.actor.full_name} size={40} />
         </Link>
         <div className="leading-tight">
           <Link to={`/users/${item.actor.user_id}`} className="font-semibold hover:underline">

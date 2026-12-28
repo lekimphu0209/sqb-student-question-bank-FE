@@ -155,7 +155,7 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
   return (
     <article className="card space-y-3">
       <header className="flex items-start gap-3">
-        <Avatar src={post.author?.avatar_url} name={post.author?.full_name ?? '?'} />
+        <Avatar src={post.author?.avatar_url} frame={post.author?.frame_url} name={post.author?.full_name ?? '?'} />
         <div className="leading-tight flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <Link to={`/users/${post.author?.user_id}`} className="font-semibold hover:underline">

@@ -12,7 +12,7 @@ function ResultRow({ item, onPick }: { item: SearchResultItem; onPick: (to: stri
     const u = item.user
     return (
       <button className="dropdown-item w-full text-left" onClick={() => onPick(`/users/${u.user_id}`)}>
-        <Avatar src={u.avatar_url} name={u.full_name} size={34} />
+        <Avatar src={u.avatar_url} frame={u.avatar_frame_url} name={u.full_name} size={34} />
         <span className="flex-1 truncate">{u.full_name}</span>
         <UserIcon size={15} className="text-textMuted" />
       </button>

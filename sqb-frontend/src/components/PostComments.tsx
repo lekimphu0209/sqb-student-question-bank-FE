@@ -125,7 +125,7 @@ function CommentItem({
 
   return (
     <div className="flex gap-2 group">
-      <Avatar src={author.avatar_url} name={author.full_name} size={32} />
+      <Avatar src={author.avatar_url} frame={author.frame_url} name={author.full_name} size={32} />
       <div className="flex-1 min-w-0">
         <div className="bg-secondaryBtn rounded-2xl px-3 py-2 inline-block max-w-full">
           <div className="text-[13px] font-semibold">{author.full_name}</div>
@@ -186,7 +186,7 @@ function CommentItem({
               </div>
             )}
             <div className="flex gap-2 items-start">
-              <Avatar src={me?.avatar_url} name={me?.username ?? '?'} size={28} />
+              <Avatar src={me?.avatar_url} frame={me?.frame_url} name={me?.username ?? '?'} size={28} />
               <div className="relative flex-1">
                 <input
                   ref={replyFileRef}
@@ -362,7 +362,7 @@ export default function PostComments({
       )}
       {/* Ô nhập kiểu FB: avatar + pill chứa icon bên trong */}
       <div className="flex gap-2 items-start">
-        <Avatar src={me?.avatar_url} name={me?.username ?? '?'} size={32} />
+        <Avatar src={me?.avatar_url} frame={me?.frame_url} name={me?.username ?? '?'} size={32} />
         <div className="relative flex-1">
           <input
             ref={fileRef}

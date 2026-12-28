@@ -23,7 +23,7 @@ export default function BlockedPage() {
       {q.data?.items.map((u) => (
         <div key={u.user_id} className="card flex items-center gap-3">
           <Link to={`/users/${u.user_id}`}>
-            <Avatar src={u.avatar_url} name={u.full_name} />
+            <Avatar src={u.avatar_url} frame={u.frame_url} name={u.full_name} />
           </Link>
           <div className="flex-1 min-w-0">
             <div className="font-semibold truncate">{u.full_name}</div>
