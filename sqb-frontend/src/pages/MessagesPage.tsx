@@ -41,8 +41,8 @@ function CreateGroupModal({ open, onClose }: { open: boolean; onClose: () => voi
   return (
     <Modal open={open} onClose={onClose} title="Tạo nhóm chat">
       <div>
-        <label className="label">Tên nhóm</label>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+        <label className="label" htmlFor="messages-page-1">Tên nhóm</label>
+        <input id="messages-page-1" className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
       </div>
       <div>
         <label className="label">Thêm thành viên ({picked.length}/tối thiểu 2)</label>

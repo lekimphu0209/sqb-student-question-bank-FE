@@ -1,3 +1,4 @@
+import { markManualLogout } from '@/lib/returnTo'
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -34,16 +35,16 @@ function ChangePasswordCard() {
     <div className="card space-y-3">
       <h2 className="font-semibold">Đổi mật khẩu</h2>
       <div>
-        <label className="label">Mật khẩu hiện tại</label>
-        <input type="password" className="input" value={oldPw} onChange={(e) => setOldPw(e.target.value)} />
+        <label className="label" htmlFor="security-page-1">Mật khẩu hiện tại</label>
+        <input id="security-page-1" type="password" className="input" value={oldPw} onChange={(e) => setOldPw(e.target.value)} />
       </div>
       <div>
-        <label className="label">Mật khẩu mới (tối thiểu 8 ký tự)</label>
-        <input type="password" className="input" value={newPw} onChange={(e) => setNewPw(e.target.value)} />
+        <label className="label" htmlFor="security-page-2">Mật khẩu mới (tối thiểu 8 ký tự)</label>
+        <input id="security-page-2" type="password" className="input" value={newPw} onChange={(e) => setNewPw(e.target.value)} />
       </div>
       <div>
-        <label className="label">Xác nhận mật khẩu mới</label>
-        <input type="password" className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        <label className="label" htmlFor="security-page-3">Xác nhận mật khẩu mới</label>
+        <input id="security-page-3" type="password" className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
       </div>
       {err && <p className="error-text">{err}</p>}
       <button className="btn-primary" onClick={submit} disabled={change.isPending}>
@@ -111,15 +112,15 @@ function HiddenPinCard() {
         Đặt PIN để mở kho trò chuyện ẩn ở trang Đoạn chat.
       </p>
       <div>
-        <label className="label">PIN cũ (để trống nếu đặt lần đầu)</label>
-        <input
+        <label className="label" htmlFor="security-page-4">PIN cũ (để trống nếu đặt lần đầu)</label>
+        <input id="security-page-4"
           type="password" inputMode="numeric" className="input" maxLength={6}
           value={oldPin} onChange={(e) => setOldPin(e.target.value.replace(/\D/g, ''))}
         />
       </div>
       <div>
-        <label className="label">PIN mới (6 chữ số)</label>
-        <input
+        <label className="label" htmlFor="security-page-5">PIN mới (6 chữ số)</label>
+        <input id="security-page-5"
           type="password" inputMode="numeric" className="input" maxLength={6}
           value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
         />
@@ -142,6 +143,7 @@ function DeleteAccountCard() {
     mutationFn: userApi.deleteMe,
     onSuccess: () => {
       toast('Đã gửi yêu cầu xoá tài khoản', 'success')
+      markManualLogout()
       logout()
       navigate('/login')
     },

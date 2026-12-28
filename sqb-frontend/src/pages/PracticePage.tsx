@@ -173,7 +173,7 @@ function QuestionCard({ q, index }: { q: PracticeQuestion; index: number }) {
           </div>
           <input
             className="input"
-            placeholder="Nhận xét (tuỳ chọn)"
+            placeholder="Nhận xét (tuỳ chọn)" aria-label="Nhận xét"
             maxLength={500}
             value={rateComment}
             onChange={(e) => setRateComment(e.target.value)}

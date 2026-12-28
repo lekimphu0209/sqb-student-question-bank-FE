@@ -136,7 +136,7 @@ export default function SearchPage() {
         }}
         className="card flex gap-2"
       >
-        <input className="input" placeholder="Nhập từ khoá..." maxLength={200} value={input} onChange={(e) => setInput(e.target.value)} />
+        <input className="input" placeholder="Nhập từ khoá..." aria-label="Từ khoá tìm kiếm" maxLength={200} value={input} onChange={(e) => setInput(e.target.value)} />
         <button className="btn-primary" type="submit" disabled={!input.trim()}>Tìm</button>
       </form>
 

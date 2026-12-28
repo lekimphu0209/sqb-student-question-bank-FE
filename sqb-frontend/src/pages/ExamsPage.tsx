@@ -123,7 +123,7 @@ export default function ExamsPage() {
           className="input !py-1.5 text-sm !w-auto max-w-[180px]"
           value={bankSubjectId ?? ''}
           onChange={(e) => setBankSubject(Number(e.target.value))}
-          title="Môn học cần xuất ngân hàng câu hỏi"
+          title="Môn học cần xuất ngân hàng câu hỏi" aria-label="Môn học cần xuất ngân hàng câu hỏi"
         >
           {(subjects.data ?? []).map((s) => (
             <option key={s.subject_id} value={s.subject_id}>{s.name}</option>

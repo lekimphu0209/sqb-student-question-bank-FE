@@ -1,9 +1,11 @@
 import React, { Suspense } from 'react'
 import ReactDOM from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom'
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router-dom'
 import { queryClient } from '@/lib/queryClient'
-import { useAuthStore } from '@/store/auth'
+import { lastUserId, syncAuthAcrossTabs, useAuthStore } from '@/store/auth'
+import { rememberPath } from '@/lib/returnTo'
+import { reloadOnStaleChunk } from '@/lib/appVersion'
 import Layout from '@/components/Layout'
 import LoginPage from '@/pages/LoginPage'
 import HomePage from '@/pages/HomePage'
@@ -48,6 +50,8 @@ import './index.css'
 
 // Áp theme (light/dark) trước khi render
 initTheme()
+syncAuthAcrossTabs()
+reloadOnStaleChunk()
 
 // Bọc trang lazy trong Suspense với spinner giữa màn
 const S = (el: React.ReactElement) => (
@@ -56,7 +60,10 @@ const S = (el: React.ReactElement) => (
 
 function RequireAuth() {
   const token = useAuthStore((s) => s.accessToken)
-  return token ? <Outlet /> : <Navigate to="/login" replace />
+  const { pathname, search } = useLocation()
+  if (token) return <Outlet />
+  rememberPath(pathname + search, lastUserId())
+  return <Navigate to="/login" replace />
 }
 
 function RequireLecturer() {

@@ -279,17 +279,6 @@ export default function HomePage() {
 
   return (
     <>
-      {fresh > 0 && (
-        <div className="sticky top-[60px] z-10 flex justify-center">
-          <button
-            className="btn-primary !rounded-full !px-5 !py-1.5 shadow-lg"
-            onClick={onShowNewPosts}
-          >
-            <ArrowUp size={15} className="inline -mt-0.5 mr-1" /> {fresh} bài viết mới
-          </button>
-        </div>
-      )}
-
       <StoryReel />
 
       <PostComposer />
@@ -325,6 +314,18 @@ export default function HomePage() {
       {q.isFetchingNextPage && <CardSkeleton />}
       {q.isSuccess && !q.hasNextPage && items.length > 0 && (
         <p className="text-center text-xs text-textMuted">{MESSAGES.noMoreData}</p>
+      )}
+      {/* Đặt cuối để không chiếm khoảng cách ở đầu bảng tin */}
+      <h1 className="sr-only">Bảng tin</h1>
+      {fresh > 0 && (
+        <div className="fixed top-[64px] inset-x-0 z-10 flex justify-center pointer-events-none">
+          <button
+            className="btn-primary pointer-events-auto !rounded-full !px-5 !py-1.5 shadow-lg"
+            onClick={onShowNewPosts}
+          >
+            <ArrowUp size={15} className="inline -mt-0.5 mr-1" /> {fresh} bài viết mới
+          </button>
+        </div>
       )}
     </>
   )

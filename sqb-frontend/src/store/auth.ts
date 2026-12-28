@@ -37,6 +37,24 @@ function clearSessionCaches() {
   }
 }
 
+// Người dùng của phiên gần nhất trong thẻ này, còn nhớ sau khi phiên hết hạn
+let lastUser: number | null = null
+export const lastUserId = () => lastUser
+
+// Đăng xuất, đổi tài khoản hoặc làm mới token ở thẻ khác: thẻ này phải theo cùng, nếu không vẫn gửi bài, nhắn tin
+// dưới tên người cũ. Đổi người thì nạp lại để bỏ hết nội dung đang mở của người trước.
+export function syncAuthAcrossTabs() {
+  window.addEventListener('storage', async (e) => {
+    if (e.key !== 'sqb-auth') return
+    const before = useAuthStore.getState().user?.user_id ?? null
+    await useAuthStore.persist.rehydrate()
+    const after = useAuthStore.getState().user?.user_id ?? null
+    if (before === after) return
+    queryClient.clear()
+    if (before !== null && after !== null) window.location.assign('/')
+  })
+}
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
@@ -57,3 +75,8 @@ export const useAuthStore = create<AuthState>()(
     { name: 'sqb-auth' },
   ),
 )
+
+lastUser = useAuthStore.getState().user?.user_id ?? null
+useAuthStore.subscribe((s) => {
+  if (s.user) lastUser = s.user.user_id
+})

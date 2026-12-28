@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Award, X } from 'lucide-react'
 import { ApiError } from '@/api/client'
 import { MESSAGES } from '@/i18n/messages'
@@ -338,6 +338,9 @@ export function Tabs({
   )
 }
 
+// Các hộp thoại đang mở, cái sau cùng nằm trên
+const openModals: HTMLElement[] = []
+
 export function Modal({
   open,
   onClose,
@@ -351,22 +354,50 @@ export function Modal({
 }) {
   // Esc đóng modal (yêu cầu a11y) — hook phải chạy mọi render (rules of hooks),
   // không được return sớm trước hook khi open=false
+  const box = useRef<HTMLDivElement>(null)
+  const close = useRef(onClose)
+  close.current = onClose
+  // Ghi lại nút đã mở hộp thoại ngay lúc render, trước khi autoFocus bên trong chiếm con trỏ
+  const opener = useRef<Element | null>(null)
+  const wasOpen = useRef(false)
+  if (open && !wasOpen.current) opener.current = document.activeElement
+  wasOpen.current = open
   useEffect(() => {
     if (!open) return
+    const el = box.current!
+    const from = opener.current
+    openModals.push(el)
+    if (!el.contains(document.activeElement)) el.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (openModals[openModals.length - 1] !== el) return // chỉ hộp trên cùng nhận phím
+      if (e.key === 'Escape' && !e.isComposing) close.current()
+      if (e.key !== 'Tab') return
+      const items = [...el.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),video[controls],[tabindex="0"]')].filter((x) => x.offsetParent !== null)
+      if (!items.length) return e.preventDefault()
+      const at = document.activeElement
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (!el.contains(at)) { e.preventDefault(); first.focus() }
+      else if (e.shiftKey && (at === first || at === el)) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus() }
     }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      openModals.splice(openModals.indexOf(el), 1)
+      if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true })
+    }
+  }, [open])
   if (!open) return null
   return (
     <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
       <div role="dialog"
+        ref={box}
+        tabIndex={-1}
         aria-modal="true"
         aria-label={title}
-        className="relative card !p-0 w-full max-w-[500px] max-h-[90vh] overflow-y-auto animate-modal-pop shadow-[0_12px_28px_rgba(0,0,0,0.2)]">
+        className="relative card !p-0 w-full max-w-[500px] max-h-[90vh] overflow-y-auto overscroll-contain outline-none animate-modal-pop shadow-[0_12px_28px_rgba(0,0,0,0.2)]">
         {title ? (
           <div className="relative flex items-center justify-center border-b border-border px-14 py-3.5">
             <h3 className="font-bold text-xl text-center">{title}</h3>

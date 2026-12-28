@@ -152,8 +152,8 @@ export default function ProposePage() {
 
       <div className="card space-y-3">
         <div>
-          <label className="label">Lớp học phần *</label>
-          <select
+          <label className="label" htmlFor="propose-page-1">Lớp học phần *</label>
+          <select id="propose-page-1"
             className="input"
             value={courseClassId}
             disabled={!hasClasses}
@@ -175,12 +175,12 @@ export default function ProposePage() {
         </div>
         <p className="text-xs text-textMuted">Chỉ giảng viên phụ trách lớp bạn chọn mới thấy và duyệt được phiên này.</p>
         <div>
-          <label className="label">Tiêu đề phiên</label>
-          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="VD: Ôn tập chương 3" />
+          <label className="label" htmlFor="propose-page-2">Tiêu đề phiên</label>
+          <input id="propose-page-2" className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="VD: Ôn tập chương 3" />
         </div>
         <div>
-          <label className="label">Mô tả (tuỳ chọn)</label>
-          <textarea className="input" value={content} onChange={(e) => setContent(e.target.value)} />
+          <label className="label" htmlFor="propose-page-3">Mô tả (tuỳ chọn)</label>
+          <textarea id="propose-page-3" className="input" value={content} onChange={(e) => setContent(e.target.value)} />
         </div>
       </div>
 
@@ -197,6 +197,7 @@ export default function ProposePage() {
           <textarea
             className="input"
             placeholder="Nội dung câu hỏi"
+            aria-label={`Nội dung câu ${i + 1}`}
             value={q.content}
             onChange={(e) => updateQ(i, { content: e.target.value })}
           />
@@ -211,11 +212,13 @@ export default function ProposePage() {
                     updateQ(i, { options: q.options.map((x, xi) => ({ ...x, is_correct: xi === oi })) })
                   }
                   title="Đáp án đúng"
+                  aria-label={`Câu ${i + 1}: ${o.key} là đáp án đúng`}
                 />
                 <span className="w-5 font-semibold">{o.key}</span>
                 <input
                   className="input"
                   placeholder={`Phương án ${o.key}`}
+                  aria-label={`Câu ${i + 1}, phương án ${o.key}`}
                   value={o.text}
                   onChange={(e) =>
                     updateQ(i, { options: q.options.map((x, xi) => (xi === oi ? { ...x, text: e.target.value } : x)) })
@@ -227,6 +230,7 @@ export default function ProposePage() {
           <textarea
             className="input"
             placeholder="Giải thích đáp án (tuỳ chọn)"
+            aria-label={`Giải thích câu ${i + 1}`}
             value={q.explanation}
             onChange={(e) => updateQ(i, { explanation: e.target.value })}
           />

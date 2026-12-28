@@ -1,3 +1,4 @@
+import { takePath } from '@/lib/returnTo'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { authApi } from '@/api/endpoints'
@@ -40,7 +41,7 @@ export default function LoginPage() {
       })
       const { access_token, refresh_token, ...user } = data
       setAuth(user, access_token, refresh_token)
-      navigate('/')
+      navigate(takePath(user.user_id), { replace: true })
     } catch (err) {
       console.error('[login]', err)
       const msg = err instanceof ApiError && err.code === '9990' ? MESSAGES.loginFailed : (err as Error).message

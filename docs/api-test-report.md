@@ -426,3 +426,27 @@ Chữ và icon hiện ở bên gửi sau khoảng 25 ms; phần còn lại là t
 
 - Ảnh từ 600 KB được thu về cạnh dài 2048 px trước khi tải lên, nên nhận được ảnh gốc tới 20 MB. Người nhận không nhận được ảnh gốc đủ độ phân giải.
 - Sau lần đầu bị kho lưu trữ chặn, web dùng thẳng đường vòng cho tệp nhỏ thay vì thử lại mỗi lần.
+
+## Rà phần còn bỏ sót (28/12/2026, lần 11)
+
+Soát 33 trang ở 320 px và 1366 px, header của trang chính thức, thư viện phụ thuộc và cách web xử lý phiên đăng nhập. Kiểm thử trên máy chủ giả lập.
+
+| Lỗi tìm thấy | Cách sửa |
+|---|---|
+| Đăng xuất hoặc đổi tài khoản ở một thẻ, thẻ kia vẫn dùng người cũ | Các thẻ theo nhau; đổi người thì nạp lại |
+| Liên kết `https://<trang này>//trang-lạ.com` được coi là nội bộ nhưng dẫn ra ngoài | Gộp dấu `/` thừa ở đầu đường dẫn |
+| Mở liên kết khi chưa đăng nhập, đăng nhập xong về trang chủ | Quay lại đúng trang; tự đăng xuất hoặc đổi người thì về trang chủ |
+| Sau khi deploy, thẻ đang mở bấm sang trang chưa tải thì báo lỗi | Tự nạp bản mới một lần; mất mạng thì báo mất mạng |
+| Tệp JS, CSS bị hỏi lại máy chủ ở mỗi lần vào | Cho trình duyệt lưu một năm (tên tệp đổi theo nội dung) |
+| Thiếu header bảo mật | Thêm chống nhúng khung, chống đoán kiểu tệp, giới hạn referrer và quyền thiết bị |
+| axios và follow-redirects có lỗ hổng đã công bố | Nâng lên 1.23.0 và 1.16.3 |
+| Hộp thoại: phím Tab chạy ra trang phía sau, đóng xong mất vị trí | Giữ con trỏ trong hộp, đóng thì trả về nút đã mở |
+| Hơn 20 ô nhập không có nhãn cho trình đọc màn hình | Gắn nhãn |
+| Mọi trang cùng một tên thẻ | Mỗi trang một tên |
+| Bảng tin bị đẩy xuống khi có video hoặc bài mới | Giữ sẵn chỗ, nút bài mới nằm nổi |
+| Trang duyệt tràn ngang ở 320 px | Hàng nút tự xuống dòng |
+| Docker và README trỏ về backend cũ | Đổi sang `hieudv.id.vn` (chưa dựng thử container) |
+
+**Kết quả:** bộ mới 12/12; các bộ cũ đạt hết (chat 44/44, thêm sửa xoá 25/25, tình huống khó 38/38, các bộ còn lại 111/111).
+
+**Để lại:** `react-router` 6 còn cảnh báo bảo mật, bản vá chỉ có ở phiên bản 7 (thay đổi lớn). Nhánh lỗi dùng khi dựng trang trên máy chủ không áp dụng cho web này; nhánh liên kết dẫn ra ngoài đã chặn ở chỗ xử lý liên kết người dùng nhập.

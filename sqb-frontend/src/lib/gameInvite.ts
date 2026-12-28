@@ -7,11 +7,12 @@ export function publicOrigin(): string {
   return /^(localhost|127\.|\[::1\])/.test(location.hostname) ? PUBLIC_ORIGIN : location.origin
 }
 
+// Gộp dấu / ở đầu: "//trang-khac.com" sẽ bị router hiểu là địa chỉ của trang khác.
 // Liên kết nội bộ -> trả về đường dẫn để điều hướng trong app; liên kết ngoài -> null
 export function internalPath(url: string): string | null {
   try {
     const u = new URL(url)
-    return u.origin === location.origin || u.origin === PUBLIC_ORIGIN ? u.pathname + u.search + u.hash : null
+    return u.origin === location.origin || u.origin === PUBLIC_ORIGIN ? u.pathname.replace(/^[\\/]+/, '/') + u.search + u.hash : null
   } catch {
     return null
   }

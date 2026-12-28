@@ -221,7 +221,7 @@ export default function CommentThread({
         <input
           ref={inputRef}
           className="input !py-1.5 text-sm"
-          placeholder="Viết bình luận..."
+          placeholder="Viết bình luận..." aria-label="Viết bình luận"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && submit()}

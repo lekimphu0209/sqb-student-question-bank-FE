@@ -143,7 +143,7 @@ function QuestionExtras({ q, onChanged }: { q: ReviewQuestion; onChanged: () => 
                   </span>
                 </label>
               )}
-              <div className="flex gap-2 pt-1">
+              <div className="flex flex-wrap gap-2 pt-1">
                 <button className="btn-ghost text-xs" onClick={() => setAiRefined(null)}>
                   Bỏ qua
                 </button>
@@ -193,8 +193,8 @@ function EditQuestionModal({
     <Modal open onClose={onClose} title={`Sửa câu #${q.question_id}`}>
       <div className="space-y-3">
         <div>
-          <label className="label">Nội dung câu hỏi</label>
-          <textarea className="input min-h-[80px]" value={content} onChange={(e) => setContent(e.target.value)} />
+          <label className="label" htmlFor="lecturer-review-detail-page-1">Nội dung câu hỏi</label>
+          <textarea id="lecturer-review-detail-page-1" className="input min-h-[80px]" value={content} onChange={(e) => setContent(e.target.value)} />
         </div>
         <div>
           <label className="label">Đáp án (chọn đáp án đúng)</label>
@@ -203,7 +203,7 @@ function EditQuestionModal({
               <div key={o.key} className="flex flex-wrap items-center gap-2">
                 <input
                   type="radio"
-                  name="correct"
+                  name="correct" aria-label={`${o.key} là đáp án đúng`}
                   className="accent-success"
                   checked={!!o.is_correct}
                   onChange={() => setOpts((s) => s.map((x, j) => ({ ...x, is_correct: j === i })))}
@@ -220,8 +220,8 @@ function EditQuestionModal({
           </div>
         </div>
         <div>
-          <label className="label">Giải thích</label>
-          <textarea
+          <label className="label" htmlFor="lecturer-review-detail-page-2">Giải thích</label>
+          <textarea id="lecturer-review-detail-page-2"
             className="input min-h-[60px]"
             value={explanation}
             onChange={(e) => setExplanation(e.target.value)}
@@ -336,7 +336,7 @@ function QuestionReviewCard({
             </div>
           )}
           {!locked && (
-            <div className="flex gap-2 pt-1">
+            <div className="flex flex-wrap gap-2 pt-1">
               <button className={q.status === 'APPROVED' ? 'btn-ghost' : 'btn-primary'} disabled={busy || q.status === 'APPROVED'} onClick={onApprove}>
                 <Check size={15} className="mr-1" />{q.status === 'APPROVED' ? 'Đã chọn vào ngân hàng' : 'Đưa vào ngân hàng đề'}
               </button>
@@ -470,7 +470,8 @@ export default function LecturerReviewDetailPage() {
 
   return (
     <>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="sr-only">Duyệt phiên câu hỏi</h1>
         <Link to="/lecturer/review" className="text-sm text-textMuted hover:text-primary inline-flex items-center gap-1"><ArrowLeft size={14} /> Danh sách chờ duyệt</Link>
         {!locked && (
           <button className="btn-primary" onClick={() => { clearMessages(); setConfirmOpen(true) }} disabled={busy || items.length === 0 || pendingItems.length > 0}>
@@ -504,7 +505,7 @@ export default function LecturerReviewDetailPage() {
               <li key={i}>
                 Câu #{w.question_id} giống câu #{w.similar_question_id}
                 {w.similarity_score != null && ` (${Math.round(w.similarity_score * 100)}%)`}{' '}
-                <button className="text-primary hover:underline" onClick={() => setMatchFor(w.question_id)}>So sánh</button>
+                <button className="text-primary hover:underline py-1" onClick={() => setMatchFor(w.question_id)}>So sánh</button>
               </li>
             ))}
           </ul>
@@ -515,7 +516,7 @@ export default function LecturerReviewDetailPage() {
 
       {/* Thanh action nổi */}
       {!locked && ids.length > 0 && (
-        <div className="card sticky top-16 z-10 flex items-center justify-between border-primary">
+        <div className="card sticky top-16 z-10 flex flex-wrap gap-2 items-center justify-between border-primary">
           <span className="text-sm font-semibold">Đã chọn {ids.length} câu</span>
           <div className="flex gap-2">
             <button className="btn-primary" disabled={approve.isPending} onClick={() => { clearMessages(); approve.mutate(ids) }}>
@@ -591,7 +592,7 @@ export default function LecturerReviewDetailPage() {
       <Modal open={rejectIds.length > 0} onClose={closeReject} title={`Từ chối ${rejectIds.length} câu hỏi`}>
         <textarea
           className="input min-h-[80px]"
-          placeholder="Lý do từ chối (bắt buộc)..."
+          placeholder="Lý do từ chối (bắt buộc)..." aria-label="Lý do từ chối"
           maxLength={1000}
           value={reason}
           onChange={(e) => setReason(e.target.value)}

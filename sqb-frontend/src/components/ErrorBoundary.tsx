@@ -8,8 +8,8 @@ function friendlyMessage(err: unknown): string {
   if (err instanceof ApiError) return `${err.message} (mã ${err.code})`
   if (err instanceof Error) {
     // Lỗi lazy-load chunk khi deploy bản mới — user chỉ cần tải lại trang
-    if (/loading chunk|dynamically imported module|importing a module script/i.test(err.message))
-      return 'Ứng dụng vừa cập nhật phiên bản mới. Vui lòng tải lại trang.'
+    if (/loading chunk|dynamically imported module|importing a module script|unable to preload/i.test(err.message))
+      return !navigator.onLine ? 'Mất kết nối mạng nên chưa mở được trang này. Có mạng lại hãy bấm tải lại trang.' : 'Ứng dụng vừa cập nhật phiên bản mới. Vui lòng tải lại trang.'
     return 'Đã xảy ra lỗi không mong muốn. Vui lòng thử tải lại trang.'
   }
   return 'Đã xảy ra lỗi không mong muốn.'

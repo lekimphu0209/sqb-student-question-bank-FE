@@ -20,3 +20,20 @@ export async function fetchLiveVersion(): Promise<string | null> {
     return null
   }
 }
+
+// Bấm sang trang chưa tải mà bản đang chạy đã bị thay: tệp cũ không còn, nạp lại một lần để lấy bản mới.
+// Mất mạng cũng làm hỏng tệp, nên chỉ nạp lại khi chắc chắn máy chủ có bản khác.
+export function reloadOnStaleChunk() {
+  window.addEventListener('vite:preloadError', async () => {
+    const KEY = 'sqb-stale-reload'
+    try {
+      if (Date.now() - Number(sessionStorage.getItem(KEY) ?? 0) < 60_000) return
+      const live = await fetchLiveVersion()
+      if (!RUNNING_VERSION || !live || live === RUNNING_VERSION) return
+      sessionStorage.setItem(KEY, String(Date.now()))
+      window.location.reload()
+    } catch {
+      // không ghi được sessionStorage: bỏ qua để tránh nạp lại vòng lặp
+    }
+  })
+}

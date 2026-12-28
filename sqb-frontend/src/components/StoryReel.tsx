@@ -13,6 +13,8 @@ export default function StoryReel() {
   const [active, setActive] = useState<number | null>(null)
 
   const items = q.data?.items ?? []
+  // Giữ sẵn chỗ khi đang tải để bài viết bên dưới không bị đẩy xuống
+  if (q.isPending) return <div className="h-[204px] flex gap-2 overflow-hidden" aria-hidden>{[0, 1, 2].map((i) => <div key={i} className="w-[112px] h-[200px] shrink-0 rounded-xl bg-secondaryBtn animate-pulse" />)}</div>
   if (!q.isSuccess || items.length === 0) return null
 
   return (

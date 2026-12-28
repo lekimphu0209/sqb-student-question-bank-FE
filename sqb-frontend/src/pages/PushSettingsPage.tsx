@@ -116,14 +116,14 @@ export default function PushSettingsPage() {
           {form.quiet_hours?.enabled && (
             <div className="flex items-center gap-2 mt-2 text-sm">
               <input
-                type="time"
+                type="time" aria-label="Giờ bắt đầu yên lặng"
                 className="input w-auto"
                 value={form.quiet_hours.start_time?.slice(0, 5) ?? '22:00'}
                 onChange={(e) => patch({ quiet_hours: { ...form.quiet_hours, start_time: e.target.value } })}
               />
               <span className="text-textMuted">đến</span>
               <input
-                type="time"
+                type="time" aria-label="Giờ kết thúc yên lặng"
                 className="input w-auto"
                 value={form.quiet_hours.end_time?.slice(0, 5) ?? '07:00'}
                 onChange={(e) => patch({ quiet_hours: { ...form.quiet_hours, end_time: e.target.value } })}

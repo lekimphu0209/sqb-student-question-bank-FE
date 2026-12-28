@@ -1,6 +1,6 @@
 # SQB – Social Network for Student-Generated Question Bank (BTL IT4409)
 
-Frontend Web + bộ test kiểm chứng backend `https://snsqb.duckdns.org/api/v1`.
+Frontend Web + bộ test kiểm chứng backend `https://hieudv.id.vn/api/v1`.
 
 ## Cấu trúc
 ```

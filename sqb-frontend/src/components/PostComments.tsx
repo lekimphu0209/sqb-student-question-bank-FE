@@ -414,7 +414,7 @@ export default function PostComments({
           <input
             ref={setInputRefs}
             className="input-pill !pr-28"
-            placeholder="Viết bình luận..."
+            placeholder="Viết bình luận..." aria-label="Viết bình luận"
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && submit()}

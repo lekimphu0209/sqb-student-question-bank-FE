@@ -17,6 +17,7 @@ export default function PostDetailPage() {
     <>
       <PostCard post={post.data} />
       <PostComments postId={postId} />
+      <h1 className="sr-only">Bài viết của {post.data.author?.full_name ?? 'người dùng'}</h1>
     </>
   )
 }

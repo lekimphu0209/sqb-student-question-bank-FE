@@ -1,3 +1,5 @@
+import { markManualLogout } from '@/lib/returnTo'
+import { usePageTitle } from '@/lib/pageTitle'
 import { toast } from '@/lib/toast'
 import { useEffect, useState } from 'react'
 import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -171,6 +173,7 @@ export default function Layout() {
   const location = useLocation()
   const myName = useMyName()
   useSyncMyFrame()
+  usePageTitle(location.pathname)
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuDd, setMenuDd] = useState(false)
   const [avatarDd, setAvatarDd] = useState(false)
@@ -200,6 +203,7 @@ export default function Layout() {
     } catch {
       // vẫn đăng xuất phía client
     }
+    markManualLogout()
     logout()
     navigate('/login')
   }

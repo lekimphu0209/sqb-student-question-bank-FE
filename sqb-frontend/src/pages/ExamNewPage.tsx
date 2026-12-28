@@ -80,8 +80,8 @@ export default function ExamNewPage() {
       <div className="card space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="label">Môn học *</label>
-            <select className="input" value={subjectId} onChange={(e) => { setSubjectId(Number(e.target.value) || ''); setClassIds(new Set()) }}>
+            <label className="label" htmlFor="exam-new-page-1">Môn học *</label>
+            <select id="exam-new-page-1" className="input" value={subjectId} onChange={(e) => { setSubjectId(Number(e.target.value) || ''); setClassIds(new Set()) }}>
               <option value="">-- Chọn môn --</option>
               {subjects.data?.map((s) => (
                 <option key={s.subject_id} value={s.subject_id}>{s.code} - {s.name}</option>
@@ -89,8 +89,8 @@ export default function ExamNewPage() {
             </select>
           </div>
           <div>
-            <label className="label">Số câu hỏi *</label>
-            <input className="input" type="number" min={1} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+            <label className="label" htmlFor="exam-new-page-2">Số câu hỏi *</label>
+            <input id="exam-new-page-2" className="input" type="number" min={1} value={count} onChange={(e) => setCount(Number(e.target.value))} />
           </div>
         </div>
 
@@ -107,8 +107,8 @@ export default function ExamNewPage() {
           </div>
         )}
         <div>
-          <label className="label">Tiêu đề đề thi</label>
-          <input className="input" placeholder="VD: Giữa kỳ 2025.1 (để trống hệ thống tự đặt)" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <label className="label" htmlFor="exam-new-page-3">Tiêu đề đề thi</label>
+          <input id="exam-new-page-3" className="input" placeholder="VD: Giữa kỳ 2025.1 (để trống hệ thống tự đặt)" value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
 
         <div>

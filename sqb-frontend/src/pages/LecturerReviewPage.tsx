@@ -82,7 +82,7 @@ function PendingSessions() {
             </option>
           ))}
         </select>
-        <select className="input w-auto" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+        <select className="input w-auto" aria-label="Sắp xếp" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
           {SORTS.map((s) => (
             <option key={s.key} value={s.key}>{s.label}</option>
           ))}
