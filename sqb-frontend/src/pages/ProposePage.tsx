@@ -24,6 +24,7 @@ export default function ProposePage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const myId = useAuthStore((s) => s.user?.user_id ?? 0)
+  const teaches = useAuthStore((s) => s.user?.role !== 'STUDENT') // sinh viên gọi sẽ bị 403
   const [draft] = useState(() => loadDraft(myId))
   const [restored, setRestored] = useState(!!draft)
   // Verified live 2026-12-27: propose BẮT BUỘC course_class_id (không có -> 400) — không có
@@ -31,7 +32,7 @@ export default function ProposePage() {
   // (/sessions/my-enrolled-course-classes) + lớp giảng viên phụ trách (probe: GV propose
   // vào lớp mình dạy được chấp nhận, 201). Truy vấn lớp GV lỗi 403 với sinh viên -> bỏ qua lỗi.
   const enrolled = useQuery({ queryKey: ['enrolled-classes'], queryFn: enrolledApi.classes })
-  const teaching = useQuery({ queryKey: ['my-classes'], queryFn: classApi.myClasses, retry: false })
+  const teaching = useQuery({ queryKey: ['my-classes'], queryFn: classApi.myClasses, retry: false, enabled: teaches })
   // Gộp + khử trùng theo course_class_id
   const classes = (() => {
     const map = new Map<number, { course_class_id: number; subject_id: number; label: string }>()

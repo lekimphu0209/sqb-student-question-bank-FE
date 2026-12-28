@@ -8,7 +8,7 @@ export const MESSAGES = {
   postEmpty: 'Nội dung bài viết không được để trống.',
   commentTooLong: 'Bình luận tối đa 500 từ.',
   tooManyImages: 'Chỉ được đính kèm tối đa 4 ảnh.',
-  imageTooLarge: 'Ảnh tối đa 4MB.',
+  imageTooLarge: 'Ảnh tối đa 20MB.',
   loginFailed: 'Tài khoản hoặc mật khẩu không chính xác.',
   noMoreData: 'Đã hiển thị hết nội dung.',
   notFound: 'Nội dung không tồn tại hoặc đã bị xoá.',

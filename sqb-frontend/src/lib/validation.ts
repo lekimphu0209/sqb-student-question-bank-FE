@@ -11,7 +11,8 @@ export const LIMITS = {
   postWords: 500,
   commentWords: 500,
   maxImages: 4,
-  maxImageBytes: 4 * 1024 * 1024,
+  maxImageBytes: 4 * 1024 * 1024, // mức của máy chủ
+  maxPhotoBytes: 20 * 1024 * 1024, // ảnh gốc người dùng chọn, được thu nhỏ trước khi tải lên
   maxVideoBytes: 100 * 1024 * 1024,
 }
 

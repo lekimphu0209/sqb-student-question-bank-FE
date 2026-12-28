@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
+import UserLink from '@/components/UserLink'
 import { ArrowUp, BookOpenCheck, MessageCircle, Newspaper, ThumbsUp } from 'lucide-react'
 import { feedApi, postApi, reactApi } from '@/api/endpoints'
 import type { FeedItem, Post } from '@/api/types'
@@ -97,13 +98,13 @@ function SessionFeedCard({ item }: { item: FeedItem }) {
     <div className="card space-y-3">
       {/* Header giống PostCard: avatar + tên tác giả + thời gian */}
       <div className="flex items-center gap-3">
-        <Link to={`/users/${item.actor.user_id}`} className="shrink-0">
+        <UserLink id={item.actor.user_id} className="shrink-0">
           <Avatar src={item.actor.avatar_url} frame={item.actor.frame_url} name={item.actor.full_name} size={40} />
-        </Link>
+        </UserLink>
         <div className="leading-tight flex-1 min-w-0">
-          <Link to={`/users/${item.actor.user_id}`} className="font-semibold hover:underline">
+          <UserLink id={item.actor.user_id} className="font-semibold hover:underline">
             {item.actor.full_name}
-          </Link>
+          </UserLink>
           <div className="text-xs text-textMuted mt-0.5 flex items-center gap-1">
             {timeAgo(item.created_at)}
             <span>·</span>
@@ -180,13 +181,13 @@ function ActivityFeedCard({ item }: { item: FeedItem }) {
   return (
     <div className="card space-y-3">
       <div className="flex items-center gap-3">
-        <Link to={`/users/${item.actor.user_id}`} className="shrink-0">
+        <UserLink id={item.actor.user_id} className="shrink-0">
           <Avatar src={item.actor.avatar_url} frame={item.actor.frame_url} name={item.actor.full_name} size={40} />
-        </Link>
+        </UserLink>
         <div className="leading-tight">
-          <Link to={`/users/${item.actor.user_id}`} className="font-semibold hover:underline">
+          <UserLink id={item.actor.user_id} className="font-semibold hover:underline">
             {item.actor.full_name}
-          </Link>
+          </UserLink>
           <div className="text-xs text-textMuted mt-0.5">
             {label[item.action_type] ?? item.action_type.toLowerCase().replace(/_/g, ' ')} · {timeAgo(item.created_at)}
           </div>

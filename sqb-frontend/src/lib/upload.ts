@@ -17,13 +17,13 @@ export function previewUrl(file: File): string {
 
 const PROXY_MAX_BYTES = 4.4 * 1024 * 1024
 
-// Validate file ảnh phía client TRƯỚC khi upload (rule: ≤4 ảnh, ≤4MB, không gif)
+// Validate file ảnh phía client TRƯỚC khi upload (rule: ≤4 ảnh, không gif; ảnh gốc ≤20MB, sau khi thu nhỏ ≤4MB)
 export function validateImages(files: File[], max = LIMITS.maxImages): string | null {
   if (files.length > max) return MESSAGES.tooManyImages
   for (const f of files) {
     if (!f.type.startsWith('image/')) return MESSAGES.imageOnly
     if (f.type === 'image/gif') return MESSAGES.gifNotAllowed
-    if (f.size > LIMITS.maxImageBytes) return MESSAGES.imageTooLarge
+    if (f.size > LIMITS.maxPhotoBytes) return MESSAGES.imageTooLarge
   }
   return null
 }
@@ -42,20 +42,26 @@ export function validatePostMedia(files: File[], max = LIMITS.maxImages): string
     }
     if (!f.type.startsWith('image/')) return MESSAGES.imageOnly
     if (f.type === 'image/gif') return MESSAGES.gifNotAllowed
-    if (f.size > LIMITS.maxImageBytes) return MESSAGES.imageTooLarge
+    if (f.size > LIMITS.maxPhotoBytes) return MESSAGES.imageTooLarge
   }
   return null
 }
 
-const SHRINK_FROM = 600 * 1024
-const MAX_SIDE = 2048
-// Ảnh chụp điện thoại 3-10MB gửi trong chat chỉ hiện nhỏ: thu về cạnh dài 2048px trước khi tải lên cho nhanh.
+// Cạnh dài tối đa và cỡ bắt đầu thu nhỏ theo nơi hiện ảnh. Ảnh đại diện chỉ hiện tối đa khoảng 170px nhưng xuất hiện
+// hàng chục lần mỗi trang, để nguyên ảnh gốc 3840px thì trang nặng và cuộn giật.
+const SHRINK: Partial<Record<MediaPurpose, { side: number; from: number }>> = {
+  AVATAR: { side: 512, from: 60 * 1024 },
+  COVER: { side: 1600, from: 400 * 1024 },
+}
+const SHRINK_DEFAULT = { side: 2048, from: 600 * 1024 }
+// Ảnh chụp điện thoại 3-10MB: thu nhỏ trước khi tải lên cho nhanh.
 // Không thu nhỏ được hoặc kết quả không nhẹ hơn thì dùng nguyên ảnh gốc.
-export async function shrinkImage(file: File): Promise<File> {
-  if (file.size < SHRINK_FROM || !/^image\/(jpeg|png|webp)$/.test(file.type)) return file
+async function shrinkImage(file: File, purpose: MediaPurpose): Promise<File> {
+  const { side, from } = SHRINK[purpose] ?? SHRINK_DEFAULT
+  if (file.size < from || !/^image\/(jpeg|png|webp)$/.test(file.type)) return file
   try {
     const bmp = await createImageBitmap(file) // đã xoay đúng chiều theo EXIF
-    const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
+    const k = Math.min(1, side / Math.max(bmp.width, bmp.height))
     const canvas = document.createElement('canvas')
     canvas.width = Math.round(bmp.width * k)
     canvas.height = Math.round(bmp.height * k)
@@ -76,8 +82,14 @@ let storageBlocked = false
 
 // Flow backend thực tế: POST /medias/presign -> PUT từng file lên R2 -> POST /medias/verify
 // Fallback: POST /medias/upload trực tiếp qua backend khi presign lỗi.
-export async function uploadImages(files: File[], purpose: MediaPurpose = 'POST'): Promise<string[]> {
-  if (files.length === 0) return []
+export async function uploadImages(originals: File[], purpose: MediaPurpose = 'POST'): Promise<string[]> {
+  if (originals.length === 0) return []
+  const files: File[] = []
+  for (const f of originals) {
+    const small = await shrinkImage(f, purpose) // lần lượt từng ảnh để điện thoại yếu không hết bộ nhớ
+    if (f.type.startsWith('image/') && small.size > LIMITS.maxImageBytes) throw new Error(`Ảnh "${f.name}" vượt quá 4MB và không thu nhỏ được.`)
+    files.push(small)
+  }
   try {
     if (storageBlocked && files.every((f) => f.size <= PROXY_MAX_BYTES)) throw new Error('storage blocked')
     const { presigned_urls } = await mediaApi.presign(

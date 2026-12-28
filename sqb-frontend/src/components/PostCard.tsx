@@ -1,6 +1,7 @@
 import { applyEmotes } from '@/lib/emote'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import UserLink from '@/components/UserLink'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Post } from '@/api/types'
 import { postApi, reactApi } from '@/api/endpoints'
@@ -190,9 +191,9 @@ export default function PostCard({ post, showComments = false }: { post: Post; s
         <Avatar src={post.author?.avatar_url} frame={post.author?.frame_url} name={post.author?.full_name ?? '?'} />
         <div className="leading-tight flex-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <Link to={`/users/${post.author?.user_id}`} className="font-semibold hover:underline">
+            <UserLink id={post.author?.user_id} className="font-semibold hover:underline">
               {post.author?.full_name}
-            </Link>
+            </UserLink>
             {postTypeLabel(post.post_type) && <Badge tone="muted">{postTypeLabel(post.post_type)}</Badge>}
           </div>
           <div className="text-xs text-textMuted flex items-center gap-1">

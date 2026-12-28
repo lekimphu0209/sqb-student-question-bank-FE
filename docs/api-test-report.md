@@ -450,3 +450,32 @@ Soát 33 trang ở 320 px và 1366 px, header của trang chính thức, thư vi
 **Kết quả:** bộ mới 12/12; các bộ cũ đạt hết (chat 44/44, thêm sửa xoá 25/25, tình huống khó 38/38, các bộ còn lại 111/111).
 
 **Để lại:** `react-router` 6 còn cảnh báo bảo mật, bản vá chỉ có ở phiên bản 7 (thay đổi lớn). Nhánh lỗi dùng khi dựng trang trên máy chủ không áp dụng cho web này; nhánh liên kết dẫn ra ngoài đã chặn ở chỗ xử lý liên kết người dùng nhập.
+
+## Thử trên máy chủ thật bằng tài khoản sinh viên (28/12/2026, lần 12)
+
+Chủ tài khoản tự đăng nhập và đồng ý cho gửi thử. Mọi tin đã thu hồi, mọi bài và bình luận thử đã xoá, kiểm tra lại sau khi tải lại trang.
+
+**Chat** (gửi 6 tin tới một người, đo từ lúc bấm gửi)
+
+| Loại | Hiện ở bên gửi | Máy chủ xác nhận |
+|---|---|---|
+| Chữ có dấu và icon | 0,03 giây | 1,8 giây |
+| Ảnh PNG | 1,3 giây | 2,3 giây |
+| GIF | 0,7 giây | 1,6 giây |
+| Video MP4 | 0,5 giây | 1,4 giây |
+| PDF | 0,6 giây | 1,5 giây |
+| Word | 1,2 giây | 4,0 giây |
+
+Mỗi loại chỉ gửi một lần, tệp dưới 15 KB. Thu hồi mất khoảng 0,3 giây mỗi tin. Sau khi thu hồi, liên kết trực tiếp tới tệp PDF và Word vẫn mở được vì backend không xoá tệp.
+
+**Bảng tin:** đăng bài có ảnh (1,3 giây), đăng bài có video (1,0 giây), thích, bỏ thích, bình luận kèm icon và ảnh (0,9 giây), trả lời, sửa bình luận, xoá bình luận, sửa bài và gỡ ảnh, xoá bài: đều đạt.
+
+**15 trang chỉ xem:** không lỗi JavaScript, không ảnh hỏng, API chậm nhất 0,41 giây.
+
+| Lỗi chỉ lộ ra với dữ liệu thật | Cách sửa |
+|---|---|
+| Bài của "Hệ thống" dẫn tới `/users/null` | Chỉ hiện tên, không gắn liên kết |
+| Ảnh đại diện 3840 px tải nguyên cỡ để hiện 40 px | Thu về 512 px khi tải lên; ảnh bìa 1600 px; ảnh bài viết và bình luận 2048 px. Nhận ảnh gốc tới 20 MB |
+| Trang đề xuất gọi API của giảng viên, sinh viên bị 403 | Sinh viên không gọi nữa |
+
+Ảnh đại diện đã tải lên từ trước vẫn giữ cỡ cũ cho tới khi đổi ảnh. Bộ kiểm thử thêm, sửa, xoá nay là 28/28, các bộ khác đạt hết.

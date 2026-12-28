@@ -19,9 +19,8 @@ import { applyEmotes, insertAtCursor } from '@/lib/emote'
 import {
   CHAT_ACCEPT, chatFileKind, chatPurpose, docMessage, MAX_CHAT_FILES, messageSummary, parseDocMessage, validateChatFile, withType,
 } from '@/lib/chatFiles'
-import { previewUrl, shrinkImage, uploadImages } from '@/lib/upload'
+import { previewUrl, uploadImages } from '@/lib/upload'
 import { toast } from '@/lib/toast'
-import { LIMITS } from '@/lib/validation'
 import { Avatar, ConfirmModal, ErrorBox, mediaType, mediaUrl, Modal, resolveMediaUrl, Spinner } from '@/components/ui'
 import ChatMembersModal from '@/components/ChatMembersModal'
 import EmoteButton from '@/components/EmoteButton'
@@ -68,13 +67,6 @@ function IconBtn({ label, onClick, children }: { label: string; onClick: () => v
       {children}
     </button>
   )
-}
-
-async function uploadOne(f: File): Promise<string[]> {
-  const kind = chatFileKind(f)!
-  const file = await shrinkImage(f)
-  if (kind === 'IMAGE' && file.size > LIMITS.maxImageBytes) throw new Error(`Ảnh "${f.name}" vượt quá 4MB và không thu nhỏ được.`)
-  return uploadImages([file], chatPurpose(kind))
 }
 
 function DocCard({ name, url, note }: { name: string; url: string; note: string }) {
@@ -523,7 +515,7 @@ export default function ChatThread({
       setUploading(true)
       try {
         // Tải xong hết mới gửi: một tệp hỏng thì chưa có gì gửi đi, chữ và tệp vẫn còn nguyên để thử lại
-        urls = (await Promise.all(sent.map(uploadOne))).map((u) => u[0])
+        urls = (await Promise.all(sent.map((f) => uploadImages([f], chatPurpose(chatFileKind(f)!))))).map((u) => u[0])
       } catch (e) {
         toast(e instanceof Error ? e.message : 'Không gửi được tệp', 'error')
         return

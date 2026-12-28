@@ -3,7 +3,7 @@ import { LIMITS } from './validation'
 
 export const MAX_CHAT_FILES = 4
 const MAX_DOC_BYTES = 20 * 1024 * 1024
-const MAX_PHOTO_BYTES = 20 * 1024 * 1024
+
 const DOC_TYPES: Record<string, string> = {
   pdf: 'application/pdf',
   doc: 'application/msword',
@@ -40,7 +40,7 @@ export function validateChatFile(f: File): string | null {
   if (f.size === 0) return `Tệp "${f.name}" trống.`
   if (kind === 'GIF' && f.size > LIMITS.maxImageBytes) return `Ảnh "${f.name}" vượt quá 4MB.`
   // Ảnh thường được thu nhỏ trước khi tải lên nên nhận được ảnh gốc lớn hơn mức 4MB của máy chủ
-  if (kind === 'IMAGE' && f.size > MAX_PHOTO_BYTES) return `Ảnh "${f.name}" vượt quá 20MB.`
+  if (kind === 'IMAGE' && f.size > LIMITS.maxPhotoBytes) return `Ảnh "${f.name}" vượt quá 20MB.`
   if (kind === 'VIDEO' && f.size > LIMITS.maxVideoBytes) return `Video "${f.name}" vượt quá 100MB.`
   if (kind === 'DOCUMENT' && f.size > MAX_DOC_BYTES) return `Tệp "${f.name}" vượt quá 20MB.`
   return null
