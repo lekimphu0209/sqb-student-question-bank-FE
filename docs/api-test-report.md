@@ -488,3 +488,14 @@ Mỗi loại chỉ gửi một lần, tệp dưới 15 KB. Thu hồi mất kho�
 - Sửa thêm: bấm dồn nút Thích từng gửi nhiều yêu cầu, nay chỉ gửi một.
 
 **Kết quả trên máy chủ giả lập:** bộ mới 10/10, các bộ cũ 233/233. Chưa thả Yêu thích, Ngạc nhiên thật trên trang chính thức. Test script theo yêu cầu giảng viên: [test-script.md](test-script.md).
+
+## Rà phần sinh viên bằng tài khoản thật (28/12/2026, lần 14)
+
+- Mở 21 trang bằng tài khoản phu.lk trên trang chính thức: không lỗi API, không lỗi JavaScript, không ảnh hỏng, không tràn ngang.
+- Thả Yêu thích và Ngạc nhiên, bình luận có icon, sửa, xoá bài, trả lời câu luyện tập: chạy đúng trên máy chủ thật.
+- **Sửa:** trang Thông báo đẩy thiếu 4 công tắc mà backend có (bình luận, trả lời, lời mời kết bạn, lời mời được chấp nhận), nên ai đang tắt mục nào thì không bật lại được trên web.
+- **Sửa:** form hồ sơ giới hạn họ tên 100 ký tự, giới thiệu 500 ký tự, đúng như backend.
+- 7 lần "mất trang" ở trang Đề thi khi bấm tự động là do kho tệp giả lập trả về ảnh thay vì tệp tải xuống, không phải lỗi web.
+- Thêm `scripts/demo-sinh-vien.cjs` và hai kịch bản demo: [trên máy](demo-test-script.md), [trên Swagger](demo-swagger.md).
+
+**Kết quả trên máy chủ giả lập:** bộ mới 9/9, các bộ liên quan 88/88, phân quyền theo vai 108/108, script demo đúng trong 13 tình huống. Một ca đăng bài trượt một lần khi chạy song song, chạy riêng đạt 28/28 trên cả bản cũ và bản mới. Chưa gửi, sửa, rút một phiên thật bằng script.
